@@ -70,7 +70,7 @@ val listenTogetherServer: String = (
 val betaSuffix = ""
 
 android {
-    namespace = "com.music.bitchord"
+    namespace = "com.music.ochord"
     // InnerTubeX's AAR requires compiling against 37; targetSdk (runtime behaviour) stays 36.
     compileSdk = 37
 
@@ -85,7 +85,7 @@ android {
     defaultConfig {
         // Its own id, so the TV app is a separate install from the phone app
         // rather than an upgrade over it (or under it).
-        applicationId = "com.music.bitchord.tv"
+        applicationId = "com.music.ochord.tv"
         // 26 keeps reach wide; real-time blur (RenderEffect) kicks in on API 31+,
         // Haze falls back to a translucent scrim below that.
         minSdk = 26
@@ -395,7 +395,7 @@ dependencies {
     // a camera scanner and an Activity with it, and nothing here reads a code —
     // a party is joined by tapping somebody else's link or typing six
     // characters. This produces the bit matrix; the drawing is ours, in
-    // [com.music.bitchord.ui.components.QrCode], so the result is styled like
+    // [com.music.ochord.ui.components.QrCode], so the result is styled like
     // the rest of the app rather than a stock black-and-white bitmap.
     implementation("com.google.zxing:core:3.5.3")
 
@@ -455,25 +455,17 @@ dependencies {
     // ---- SMB file shares: pure-Java SMB2/3 client (listing + streaming) ----
     implementation("com.hierynomus:smbj:0.15.0")
 
-    // ---- Automix: on-device beat/downbeat model (Beat This!, MIT-licensed) ----
-    // onnxruntime-android 1.28.0 with libonnxruntime.so rebuilt from the same
-    // tag holding only the operators Automix's two models use: ~25 MB less per
-    // ABI than the published AAR, which carries every operator plus the WebGPU,
-    // NNAPI and XNNPACK providers. Its Java API and JNI library are the official
-    // ones. Rebuilt by native/onnxruntime/build.sh; rerun it when a model changes.
-    implementation(files("../app/libs/onnxruntime-android-1.28.0-automix.aar"))
-
     // ---- Casting: Google Cast sender + the route discovery it sits on ----
     // The framework and the router only. media3-cast is left out on purpose:
     // its CastPlayer hands the receiver whatever URI a MediaItem carries, and
     // ours are `bitchord://` addresses that only the service's resolver can
-    // turn into a real stream — see [com.music.bitchord.playback.cast.CastPlayback].
+    // turn into a real stream — see [com.music.ochord.playback.cast.CastPlayback].
     implementation("com.google.android.gms:play-services-cast-framework:22.2.0")
     implementation("androidx.mediarouter:mediarouter:1.8.1")
 
     // ---- Google Drive backup ----
     // The TV compiles the phone's sources, which include
-    // com.music.bitchord.data.backup.DriveAuth; same dependency as the phone.
+    // com.music.ochord.data.backup.DriveAuth; same dependency as the phone.
     implementation("com.google.android.gms:play-services-auth:21.3.0")
 
     testImplementation("junit:junit:4.13.2")

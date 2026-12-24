@@ -3,11 +3,11 @@ set -euo pipefail
 
 ADB="${ADB:-adb}"
 APP="${APP:-com.dev.bitchord}"
-RECEIVER="$APP/com.music.bitchord.download.DownloadTestReceiver"
-ACTIVITY="$APP/com.music.bitchord.MainActivity"
-SEED="com.music.bitchord.debug.SEED_DOWNLOAD_DEATH_TEST"
-VERIFY="com.music.bitchord.debug.VERIFY_DOWNLOAD_DEATH_TEST"
-CLEAN="com.music.bitchord.debug.CLEAN_DOWNLOAD_DEATH_TEST"
+RECEIVER="$APP/com.music.ochord.download.DownloadTestReceiver"
+ACTIVITY="$APP/com.music.ochord.MainActivity"
+SEED="com.music.ochord.debug.SEED_DOWNLOAD_DEATH_TEST"
+VERIFY="com.music.ochord.debug.VERIFY_DOWNLOAD_DEATH_TEST"
+CLEAN="com.music.ochord.debug.CLEAN_DOWNLOAD_DEATH_TEST"
 
 device_cat() {
   "$ADB" shell run-as "$APP" cat "files/$1" 2>/dev/null | tr -d '\r'

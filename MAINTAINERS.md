@@ -1,20 +1,16 @@
 # Maintainers
 
-This document lists the maintainers responsible for BitChord.
+This document lists the maintainer of the **OCHORD** fork.
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|
-| Kushagra Singh | [@kushagrasinghx](https://github.com/kushagrasinghx) | Project creator, core architecture, release management, and PR reviews |
+| Mohammad Aajib | [@aajib-mohammad](https://github.com/aajib-mohammad) | OCHORD fork maintenance, feature changes, UI/performance tuning, and releases |
 
-## Responsibilities
+## Upstream Attribution
 
-Maintainers oversee project direction, repository maintenance, review and merging of contributions, and release management.
+OCHORD is forked from [**BitChord**](https://github.com/kushagrasinghx/BitChord), originally created by [@kushagrasinghx](https://github.com/kushagrasinghx) and maintained with the help of all upstream contributors.
 
-## Contributors
-
-This list is automatically generated from GitHub repository contributor data.
-
-<!-- BEGIN CONTRIBUTORS -->
+<!-- BEGIN UPSTREAM CONTRIBUTORS -->
 - [@kushagrasinghx](https://github.com/kushagrasinghx)
 - [@Galaxyyss](https://github.com/Galaxyyss)
 - [@KabirSinghBhatia](https://github.com/KabirSinghBhatia)
@@ -62,4 +58,4 @@ This list is automatically generated from GitHub repository contributor data.
 - [@BernoldM](https://github.com/BernoldM)
 - [@bazilbycom](https://github.com/bazilbycom)
 - [@Aimar-18](https://github.com/Aimar-18)
-<!-- END CONTRIBUTORS -->
+<!-- END UPSTREAM CONTRIBUTORS -->

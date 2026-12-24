@@ -2,21 +2,21 @@
 # only a trusted controller such as Android Auto may bind the library session, so the generator
 # can't record it. Without these rules the car path is only precompiled while a blanket
 # wildcard profile is in place.
-HSPLcom/music/bitchord/playback/PlaybackService$MediaLibraryCallback;->**(**)**
-HSPLcom/music/bitchord/playback/PlaybackService$MediaLibraryCallback$*;->**(**)**
-HSPLcom/music/bitchord/playback/CarArtwork;->**(**)**
-HSPLcom/music/bitchord/playback/CarArtworkProvider;->**(**)**
-HSPLcom/music/bitchord/playback/ShortLivedCache;->**(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*forCar*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*withInlineCovers*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*createFolderItem*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*createGridPlaylistItem*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*createInfoItem*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*loadFailedItem*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*autoBrowseItems*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*browsePage*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*fetchBrowsePage*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*browseItemToGridItem*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*buildContentStyleBundle*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*playableStyleFor*(**)**
-HSPLcom/music/bitchord/playback/PlaybackService;->*paginate*(**)**
+HSPLcom/music/ochord/playback/PlaybackService$MediaLibraryCallback;->**(**)**
+HSPLcom/music/ochord/playback/PlaybackService$MediaLibraryCallback$*;->**(**)**
+HSPLcom/music/ochord/playback/CarArtwork;->**(**)**
+HSPLcom/music/ochord/playback/CarArtworkProvider;->**(**)**
+HSPLcom/music/ochord/playback/ShortLivedCache;->**(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*forCar*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*withInlineCovers*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*createFolderItem*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*createGridPlaylistItem*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*createInfoItem*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*loadFailedItem*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*autoBrowseItems*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*browsePage*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*fetchBrowsePage*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*browseItemToGridItem*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*buildContentStyleBundle*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*playableStyleFor*(**)**
+HSPLcom/music/ochord/playback/PlaybackService;->*paginate*(**)**
