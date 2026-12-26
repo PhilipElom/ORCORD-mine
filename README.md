@@ -20,7 +20,7 @@
 
 <br/>
 
-[**Website**](https://moaajib.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
+[**Website**](https://moaajib.github.io/OCHORD/) · [**Mockups**](#screenshots--mockups) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
 
 </div>
 
@@ -35,7 +35,35 @@ If you love **Apple Music's clean interface, fluid animations, dynamic album-art
 
 Heavy, rarely used features from upstream BitChord have been trimmed out and core UI surfaces redesigned so OCHORD stays light, fast, and responsive at up to **144 Hz**.
 
-> 🌐 **Explore live mockups, interactive demos, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
+> 🌐 **Explore interactive demos, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
+
+---
+
+## Screenshots & Mockups
+
+<p align="center">
+  <img src="website/public/mockups/ochord-banner.jpg" alt="OCHORD showcase banner showing Synced Lyrics, Now Playing, and Dolby Atmos info popup" width="100%" />
+</p>
+
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <img src="website/public/mockups/lyrics-blinding-lights.png" alt="OCHORD Synced Lyrics screen saved offline" width="240" /><br/>
+      <strong>Synced Lyrics</strong><br/>
+      <sub>Saved right alongside offline downloads</sub>
+    </td>
+    <td width="34%" align="center" valign="top">
+      <img src="website/public/mockups/now-playing-blinding-lights.png" alt="OCHORD Now Playing screen with Blinding Lights and Dolby Atmos badge" width="240" /><br/>
+      <strong>Now Playing</strong><br/>
+      <sub>Adaptive gradients · Solid-white controls</sub>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="website/public/mockups/dolby-atmos-popup.png" alt="OCHORD Dolby Atmos info popup displaying E-AC-3 JOC 768 kbps" width="240" /><br/>
+      <strong>Audio Quality Info</strong><br/>
+      <sub>Tap the badge to inspect live codec info</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
