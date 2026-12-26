@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Only the latest release of **OCHORD** receives fixes. Update from the [Releases](https://github.com/aajib-mohammad/OCHORD/releases) page before reporting an issue.
+Only the latest release of **OCHORD** receives fixes. Update from the [Releases](https://github.com/moaajib/OCHORD/releases) page before reporting an issue.
 
 | Version | Supported |
 |---|---|

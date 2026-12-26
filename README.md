@@ -12,14 +12,14 @@
 
 <br/>
 
-[![Website](https://img.shields.io/badge/Website-OCHORD%20Pages-FA233B?style=for-the-badge&labelColor=0d1117)](https://aajib-mohammad.github.io/OCHORD/)
-[![Latest release](https://img.shields.io/github/v/release/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/releases/latest)
-[![License](https://img.shields.io/github/license/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
-[![Downloads](https://img.shields.io/github/downloads/aajib-mohammad/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/releases)
+[![Website](https://img.shields.io/badge/Website-OCHORD%20Pages-FA233B?style=for-the-badge&labelColor=0d1117)](https://moaajib.github.io/OCHORD/)
+[![Latest release](https://img.shields.io/github/v/release/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases/latest)
+[![License](https://img.shields.io/github/license/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![Downloads](https://img.shields.io/github/downloads/moaajib/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases)
 
 <br/>
 
-[**Website**](https://aajib-mohammad.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Credits & License**](#credits)
+[**Website**](https://moaajib.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Credits & License**](#credits)
 
 </div>
 
@@ -34,7 +34,7 @@ If you love **Apple Music's clean interface, fluid animations, dynamic album-art
 
 Heavy, rarely used features from upstream BitChord have been trimmed out and core UI surfaces redesigned so OCHORD stays light, fast, and responsive at up to **144 Hz**.
 
-> 🌐 **Explore live mockups, interactive demos, all 21 icons, and direct downloads:** [**aajib-mohammad.github.io/OCHORD**](https://aajib-mohammad.github.io/OCHORD/)
+> 🌐 **Explore live mockups, interactive demos, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
 
 ---
 
@@ -102,7 +102,7 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ## Download
 
-Download **OCHORD v1.0** from [**Releases**](https://github.com/aajib-mohammad/OCHORD/releases/latest) or via the [**Website**](https://aajib-mohammad.github.io/OCHORD/):
+Download **OCHORD v1.0** from [**Releases**](https://github.com/moaajib/OCHORD/releases/latest) or via the [**Website**](https://moaajib.github.io/OCHORD/):
 
 | APK File | Best For |
 |---|---|
@@ -117,7 +117,7 @@ Download **OCHORD v1.0** from [**Releases**](https://github.com/aajib-mohammad/O
 
 - **Android Phone & Tablet only** (Android 8.0+).
 - **Public Addons:** Addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require configuring `ADDON_AUTH_SERVER` at build time.
-- **Website:** Hosted directly on GitHub Pages from `website/public` at [https://aajib-mohammad.github.io/OCHORD/](https://aajib-mohammad.github.io/OCHORD/).
+- **Website:** Hosted directly on GitHub Pages from `website/public` at [https://moaajib.github.io/OCHORD/](https://moaajib.github.io/OCHORD/).
 
 ---
 

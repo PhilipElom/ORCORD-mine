@@ -6,7 +6,7 @@
  * served straight from Cloudflare's edge via the ASSETS binding (see wrangler.jsonc).
  */
 
-const GITHUB_REPO = "aajib-mohammad/OCHORD";
+const GITHUB_REPO = "moaajib/OCHORD";
 const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const ALLOWED_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
@@ -61,7 +61,7 @@ async function handleLatestRelease(request, ctx) {
     const upstream = await fetch(GITHUB_API_URL, {
       headers: {
         Accept: "application/vnd.github+json",
-        "User-Agent": "OCHORD-Web-Worker/1.0 (+https://github.com/aajib-mohammad/OCHORD)",
+        "User-Agent": "OCHORD-Web-Worker/1.0 (+https://github.com/moaajib/OCHORD)",
         "X-GitHub-Api-Version": "2022-11-28",
       },
     });

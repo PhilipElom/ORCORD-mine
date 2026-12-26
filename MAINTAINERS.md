@@ -4,7 +4,7 @@ This document lists the maintainer of the **OCHORD** fork.
 
 | Maintainer | GitHub | Responsibilities |
 |---|---|---|
-| Mohammad Aajib | [@aajib-mohammad](https://github.com/aajib-mohammad) | OCHORD fork maintenance, feature changes, UI/performance tuning, and releases |
+| Mohammad Aajib | [@moaajib](https://github.com/moaajib) | OCHORD fork maintenance, feature changes, UI/performance tuning, and releases |
 
 ## Upstream Attribution
 

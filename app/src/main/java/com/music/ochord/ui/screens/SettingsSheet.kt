@@ -2099,7 +2099,7 @@ fun SettingsScreen(
                 version = version,
                 updateVersion = updateNoticeVersion,
                 onUpdateClick = onUpdateClick,
-                onOpenGitHub = { uriHandler.openUri("https://github.com/aajib-mohammad/OCHORD") },
+                onOpenGitHub = { uriHandler.openUri("https://github.com/moaajib/OCHORD") },
                 onViewLicense = { showLicenseDialog = true },
                 onViewCredits = { showCreditsDialog = true },
             )
@@ -2210,7 +2210,7 @@ fun SettingsScreen(
                 Text(
                     text = "OCHORD is free software distributed under the GNU General Public License v3.0.\n\n" +
                         "You may copy, modify, and redistribute it under the terms of the GPL v3.0, with no warranty. " +
-                        "Source code and full license text are available at https://github.com/aajib-mohammad/OCHORD.",
+                        "Source code and full license text are available at https://github.com/moaajib/OCHORD.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             },
@@ -2236,7 +2236,7 @@ fun SettingsScreen(
             title = { Text("Credits & Notices") },
             text = {
                 Text(
-                    text = "OCHORD — Maintained by Mohammad Aajib (aajib-mohammad).\n\n" +
+                    text = "OCHORD — Maintained by Mohammad Aajib (moaajib).\n\n" +
                         "Forked from BitChord (GNU GPL v3.0) with custom performance, library, navigation, and audio-only Android enhancements.\n\n" +
                         "Built with Jetpack Compose, Media3 / ExoPlayer, OkHttp, Ktor, Coil, Haze, and Material Symbols.",
                     style = MaterialTheme.typography.bodyMedium,
