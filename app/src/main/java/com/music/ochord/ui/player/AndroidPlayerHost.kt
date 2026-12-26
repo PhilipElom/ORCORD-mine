@@ -91,6 +91,7 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
+        override val swipeToChangeTrack get() = AppSettings.swipeToChangeTrack
         override val qualityBadgeOpacity get() = AppSettings.qualityBadgeOpacity
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)

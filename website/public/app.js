@@ -86,6 +86,8 @@
   function showSlide(nextIdx) {
     slideIdx = ((nextIdx % slides.length) + slides.length) % slides.length;
     slides.forEach((s, i) => { s.hidden = i !== slideIdx; });
+    const stageEl = one('#carousel-stage');
+    if (stageEl) stageEl.classList.toggle('is-wide-active', slides[slideIdx].classList.contains('is-wide-hero'));
     counterEl.textContent = `${String(slideIdx + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
     titleEl.textContent = slides[slideIdx].dataset.name || '';
     if (captionEl) captionEl.textContent = slides[slideIdx].dataset.caption || '';
@@ -97,6 +99,8 @@
       );
     }
   }
+  const initStage = one('#carousel-stage');
+  if (initStage && slides[0]?.classList.contains('is-wide-hero')) initStage.classList.add('is-wide-active');
   syncRear();
   one('.next').addEventListener('click', () => showSlide(slideIdx + 1));
   one('.prev').addEventListener('click', () => showSlide(slideIdx - 1));
@@ -254,7 +258,7 @@
     if (sourceTag) sourceTag.textContent = sourceLabel || '';
   }
 
-  renderBuilds('v1.0', [], '');
+  renderBuilds('v1.2', [], '');
   fetch('https://api.github.com/repos/moaajib/OCHORD/releases/latest', {
     headers: { Accept: 'application/vnd.github+json' },
   })

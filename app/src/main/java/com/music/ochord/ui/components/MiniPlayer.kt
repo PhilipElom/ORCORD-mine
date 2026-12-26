@@ -11,11 +11,14 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,12 +26,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.RepeatOne
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
+import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.player.RepeatModes
+import com.music.ochord.ui.theme.LocalAccentColor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -225,6 +235,8 @@ internal fun Modifier.miniPlayerGestures(
     val currentLocked by rememberUpdatedState(locked)
     val currentOnBlocked by rememberUpdatedState(onBlocked)
     val scope = rememberCoroutineScope()
+    val swipeToChangeTrack by AppSettings.swipeToChangeTrack.collectAsStateWithLifecycle()
+    val currentSwipeEnabled by rememberUpdatedState(swipeToChangeTrack)
     // Read at draw only, in the layer below: a pull moves the bar without
     // recomposing it.
     val lift = remember { mutableFloatStateOf(0f) }
@@ -239,6 +251,7 @@ internal fun Modifier.miniPlayerGestures(
             // Up to the slop: which way this is heading, or nothing at all.
             var start: PointerInputChange? = null
             var vertical = false
+            var horizontal = false
             while (start == null) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == pointer }
                     ?: return@awaitEachGesture
@@ -247,13 +260,31 @@ internal fun Modifier.miniPlayerGestures(
                 val moved = change.position - down.position
                 if (moved.getDistance() < viewConfiguration.touchSlop) continue
                 vertical = moved.y < 0f && abs(moved.x) < -moved.y * PULL_BIAS
-                // Only vertical pull-up is handled; horizontal swipe-to-skip is disabled
-                // so dragging never changes the track.
-                if (!vertical || currentPull == null) return@awaitEachGesture
+                horizontal = currentSwipeEnabled && abs(moved.x) > abs(moved.y) * 1.15f
+                if (!vertical && !horizontal) return@awaitEachGesture
+                if (vertical && currentPull == null) return@awaitEachGesture
                 change.consume()
                 start = change
             }
             val slopped = start ?: return@awaitEachGesture
+
+            if (horizontal) {
+                var totalX = slopped.position.x - down.position.x
+                val finished = drag(pointer) { change ->
+                    totalX += change.positionChange().x
+                    change.consume()
+                }
+                if (finished && abs(totalX) >= trackThreshold) {
+                    if (currentLocked) {
+                        currentOnBlocked()
+                    } else if (totalX < 0f) {
+                        currentOnNext()
+                    } else {
+                        currentOnPrevious()
+                    }
+                }
+                return@awaitEachGesture
+            }
 
             val target = currentPull ?: return@awaitEachGesture
             settle[0]?.cancel()
@@ -325,7 +356,22 @@ internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
 private val VIDEO_ART_WIDTH = 71.dp
 
-/** Frosted mini player that rides just above the floating tab bar. */
+/**
+ * Extra callbacks and states used by the Apple Music–style 3-zone Tablet Mode
+ * Mini-Player in both [MiniPlayer] (Liquid Glass OFF) and [GlassNavBar] (ON).
+ */
+data class TabletMiniPlayerState(
+    val shuffleEnabled: Boolean = false,
+    val repeatMode: Int = RepeatModes.OFF,
+    val autoplayEnabled: Boolean = false,
+    val onToggleShuffle: () -> Unit = {},
+    val onCycleRepeat: () -> Unit = {},
+    val onToggleAutoplay: () -> Unit = {},
+    val onOpenLyrics: () -> Unit = {},
+    val onOpenMenu: () -> Unit = {},
+)
+
+/** Frosted mini player that rides just above the floating tab bar (or alone at bottom in Top Nav Tablet Mode). */
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun MiniPlayer(
@@ -346,56 +392,80 @@ fun MiniPlayer(
     pull: MiniPlayerPull? = null,
     /** False while the expanded player covers this bar. */
     animationsActive: Boolean = true,
+    /** Tablet Mode extra controls (Shuffle/Repeat/Menu/Lyrics/Autoplay). */
+    tabletState: TabletMiniPlayerState? = null,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
     val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-    val rimColor = Color.White.copy(alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness)
-    val widthFraction by AppSettings.miniPlayerWidthFraction.collectAsStateWithLifecycle()
+    val rimColor = rimColorSetting.resolve(
+        isLight = isLight,
+        alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness,
+    )
+    val widthDp by AppSettings.miniPlayerWidthDp.collectAsStateWithLifecycle()
     val miniHeightDp by AppSettings.miniPlayerHeightDp.collectAsStateWithLifecycle()
+    val miniIconSizeDp by AppSettings.miniPlayerIconSizeDp.collectAsStateWithLifecycle()
+    val contentOffsetDp by AppSettings.miniPlayerContentOffsetDp.collectAsStateWithLifecycle()
     val artSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
-    val artSize = artSizeDp.dp
-    val effectiveBarHeightDp = maxOf(miniHeightDp, artSizeDp + 8)
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val showShuffleRepeat by AppSettings.tabletMiniShowShuffleRepeat.collectAsStateWithLifecycle()
+    val showMenu by AppSettings.tabletMiniShowMenu.collectAsStateWithLifecycle()
+    val showLyrics by AppSettings.tabletMiniShowLyrics.collectAsStateWithLifecycle()
+    val showAutoplay by AppSettings.tabletMiniShowAutoplay.collectAsStateWithLifecycle()
+    val barHeightDp = miniHeightDp.coerceIn(AppSettings.MIN_MINI_PLAYER_HEIGHT_DP, AppSettings.MAX_MINI_PLAYER_HEIGHT_DP)
+    val heightT = ((barHeightDp - 20f) / 40f).coerceIn(0f, 1f)
+    val effectiveArtDp = minOf(artSizeDp, (barHeightDp - 4).coerceAtLeast(14))
+    val artSize = effectiveArtDp.dp
+    val hideArtistLine = barHeightDp < 28
+    val maxFitIcon = (barHeightDp - 6).coerceAtLeast(12).toFloat()
+    val baseIcon = minOf(miniIconSizeDp.toFloat(), maxFitIcon)
+    val slotW = (baseIcon + 4f + 6f * heightT).dp
+    val slotH = (barHeightDp - 2).coerceAtLeast(18).dp
+    val playGlyphSize = minOf(baseIcon * 1.18f, (barHeightDp - 4).coerceAtLeast(12).toFloat()).dp
+    val spinnerSize = (baseIcon * 0.82f).coerceAtLeast(11f).dp
+    val nextGlyphSize = baseIcon.dp
     val artStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
     val spinningArt by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
     val artShape = miniPlayerArtShape(artStyle, artSize)
     val haptics = rememberHaptics()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = false)
+    val prevMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = false)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
         reduceMotion = false,
     )
-    // percent rather than a dp figure, so the corner stays exactly half the
-    // height if the row's contents ever change it — which is what keeps a pill
-    // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
-    // directly below it, so the two shapes are the same family.
+    val accent = LocalAccentColor.current
     val shape = RoundedCornerShape(percent = 50)
-    // Stay hidden while the expanded player owns the screen, then smoothly
-    // cross-fade in as the shrinking cover art docks into the 40dp slot.
     // Synchronized top/bottom split transition: as the Main Player opens, the
     // Mini-Player glides smoothly upward and fades out simultaneously with the
     // Navigation Bar gliding downward; reversing cleanly on collapse.
-    // Geometry stays stationary (GPU graphicsLayer only) so dock coordinates never drift.
     val slideUpPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
     val miniReveal: () -> Float = {
         val open = dock?.openFraction() ?: 0f
         val x = ((0.55f - open) / 0.55f).coerceIn(0f, 1f)
         x * x * (3f - 2f * x)
     }
+    val useTabletLayout = tabletMode && tabletState != null
+    val contentOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { contentOffsetDp.dp.toPx() }
+    BoxWithConstraints(
+        contentAlignment = Alignment.BottomCenter,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+    val maxBarWidth = (maxWidth - BAR_GUTTER * 2).coerceAtLeast(0.dp)
+    val targetWidth = widthDp.dp.coerceAtMost(maxBarWidth)
     Box(
-        modifier = modifier
-            .padding(horizontal = BAR_GUTTER)
-            .fillMaxWidth(widthFraction)
+        modifier = Modifier
+            .width(targetWidth)
             .graphicsLayer {
                 val r = miniReveal()
                 alpha = r
                 translationY = -(1f - r) * slideUpPx
             }
-            // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -429,20 +499,343 @@ fun MiniPlayer(
                     Modifier
                 },
             )
-            // Deliberately silent: the whole bar is the target, so it catches
-            // stray taps meant for the page behind it, and the sheet rising is
-            // its own confirmation. The glyphs on it still buzz.
             .clickable(onClick = onExpand),
     ) {
+        if (useTabletLayout && tabletState != null) {
+            TabletMiniPlayerContent(
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                controlsLocked = controlsLocked,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                secondaryColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                accentColor = accent,
+                barHeightDp = barHeightDp,
+                artSize = artSize,
+                artStyle = artStyle,
+                artShape = artShape,
+                spinning = spinningArt && isPlaying && animationsActive,
+                contentOffsetPx = contentOffsetPx,
+                showShuffleRepeat = showShuffleRepeat,
+                showMenu = showMenu,
+                showLyrics = showLyrics,
+                showAutoplay = showAutoplay,
+                tabletState = tabletState,
+                playPauseMotion = playPauseMotion,
+                nextMotion = nextMotion,
+                prevMotion = prevMotion,
+                dock = dock,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                autoMixArtwork = autoMixArtwork,
+            )
+        } else {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = effectiveBarHeightDp.dp)
-                .padding(
-                    horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ((effectiveBarHeightDp - artSizeDp) / 2f).coerceAtLeast(4f).dp,
-                ),
+                .height(barHeightDp.dp)
+                .padding(horizontal = (8f + 6f * heightT).dp),
             verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .weight(1f)
+                    .graphicsLayer { translationX = contentOffsetPx },
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(artSize)
+                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
+                        .clip(artShape)
+                        .thumbnailBorder(artShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    MiniPlayerArtwork(
+                        song = song,
+                        autoMixArtwork = autoMixArtwork,
+                        spinning = spinningArt && isPlaying && animationsActive,
+                    )
+                }
+                Spacer(Modifier.width((6f + 4f * heightT).dp))
+                Column(Modifier.weight(1f)) {
+                    val titleSp = 10.5f + 3.5f * heightT
+                    val titleLh = titleSp + 2.5f
+                    ExplicitSongTitle(
+                        song = song,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(titleSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                            lineHeight = androidx.compose.ui.unit.TextUnit(titleLh, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fadeOverflow = true,
+                    )
+                    if (!hideArtistLine) {
+                        val artistSp = 9f + 3f * heightT
+                        val artistLh = artistSp + 2.5f
+                        FadingLine(
+                            text = song.artist,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = androidx.compose.ui.unit.TextUnit(artistSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                                lineHeight = androidx.compose.ui.unit.TextUnit(artistLh, androidx.compose.ui.unit.TextUnitType.Sp),
+                            ),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            if (isLoading) {
+                Box(Modifier.size(width = slotW, height = slotH), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.onBackground,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(spinnerSize),
+                    )
+                }
+            } else {
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                        playPauseMotion.onTap()
+                        onPlayPause()
+                    },
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    PlayerPlayPauseGlyph(
+                        motion = playPauseMotion,
+                        play = Icons.Rounded.PlayArrow,
+                        pause = Icons.Rounded.Pause,
+                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        tint = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.size(playGlyphSize),
+                    )
+                }
+            }
+            Spacer(Modifier.width((2f + 6f * heightT).dp))
+            MiniPlayerIconTap(
+                onClick = {
+                    haptics.play(Haptic.SkipNext)
+                    nextMotion.onTap()
+                    onNext()
+                },
+                enabled = !controlsLocked,
+                modifier = Modifier.size(width = slotW, height = slotH),
+            ) {
+                MiniPlayerNextGlyph(
+                    motion = nextMotion,
+                    tint = MaterialTheme.colorScheme.onBackground
+                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
+                    glyphSize = nextGlyphSize,
+                )
+            }
+        }
+        }
+    }
+    }
+}
+
+/** Plain ripple-free, pill-free clickable slot for all Mini-Player action icons. */
+@Composable
+internal fun MiniPlayerIconTap(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier.clickable(
+            interactionSource = remember { MutableInteractionSource() },
+            indication = null,
+            enabled = enabled,
+            role = Role.Button,
+            onClick = onClick,
+        ),
+    ) {
+        content()
+    }
+}
+
+/**
+ * Apple Music–style 3-zone Tablet Mode Mini-Player content shared verbatim
+ * between [MiniPlayer] (Liquid Glass OFF) and [GlassNavBar] (Liquid Glass ON).
+ */
+@Composable
+internal fun TabletMiniPlayerContent(
+    song: Song,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    controlsLocked: Boolean,
+    contentColor: Color,
+    secondaryColor: Color,
+    accentColor: Color,
+    barHeightDp: Int,
+    artSize: Dp,
+    artStyle: MiniPlayerArtStyle,
+    artShape: RoundedCornerShape,
+    spinning: Boolean,
+    contentOffsetPx: Float,
+    showShuffleRepeat: Boolean,
+    showMenu: Boolean,
+    showLyrics: Boolean,
+    showAutoplay: Boolean,
+    tabletState: TabletMiniPlayerState,
+    playPauseMotion: com.music.ochord.ui.player.PlayerPlayPauseMotion,
+    nextMotion: PlayerSkipMotion,
+    prevMotion: PlayerSkipMotion,
+    dock: PlayerDock?,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
+) {
+    val haptics = rememberHaptics()
+    val miniIconSizeDp by AppSettings.miniPlayerIconSizeDp.collectAsStateWithLifecycle()
+    val heightT = ((barHeightDp - 20f) / 40f).coerceIn(0f, 1f)
+    val hideArtistLine = barHeightDp < 28
+    val maxFitIcon = (barHeightDp - 6).coerceAtLeast(12).toFloat()
+    val baseIcon = minOf(miniIconSizeDp.toFloat(), maxFitIcon)
+    val slotW = (maxOf(baseIcon, 18f) + 8f * heightT).dp
+    val slotH = (barHeightDp - 2).coerceAtLeast(18).dp
+    val iconSize = baseIcon.dp
+    val skipSize = (baseIcon * 1.06f).coerceAtMost((barHeightDp - 4).coerceAtLeast(12).toFloat()).dp
+    val playSize = (baseIcon * 1.24f).coerceAtMost((barHeightDp - 4).coerceAtLeast(12).toFloat()).dp
+    val spinnerSize = (baseIcon * 0.85f).coerceAtLeast(10f).dp
+    val enabledAlpha = if (controlsLocked) 0.3f else 1f
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(barHeightDp.dp)
+            .padding(horizontal = (8f + 6f * heightT).dp),
+    ) {
+        // Left zone: Shuffle · Previous · Play/Pause · Next · Repeat
+        val iconGap = (4f + 6f * heightT).dp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(iconGap),
+        ) {
+            if (showShuffleRepeat) {
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        tabletState.onToggleShuffle()
+                    },
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Shuffle,
+                        contentDescription = stringResource(R.string.shuffle),
+                        tint = (if (tabletState.shuffleEnabled) accentColor else secondaryColor)
+                            .copy(alpha = if (controlsLocked) 0.3f else if (tabletState.shuffleEnabled) 1f else 0.72f),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+            MiniPlayerIconTap(
+                onClick = {
+                    haptics.play(Haptic.SkipPrevious)
+                    prevMotion.onTap()
+                    onPrevious()
+                },
+                enabled = !controlsLocked,
+                modifier = Modifier.size(width = slotW, height = slotH),
+            ) {
+                PlayerSkipGlyph(
+                    motion = prevMotion,
+                    contentDescription = stringResource(R.string.widget_previous),
+                    tint = contentColor.copy(alpha = enabledAlpha),
+                    modifier = Modifier
+                        .size(skipSize)
+                        .graphicsLayer {
+                            scaleX = -1f
+                            scaleY = 0.85f
+                        },
+                )
+            }
+            if (isLoading) {
+                Box(Modifier.size(width = slotW, height = slotH), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator(
+                        color = contentColor,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(spinnerSize),
+                    )
+                }
+            } else {
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
+                        playPauseMotion.onTap()
+                        onPlayPause()
+                    },
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    PlayerPlayPauseGlyph(
+                        motion = playPauseMotion,
+                        play = Icons.Rounded.PlayArrow,
+                        pause = Icons.Rounded.Pause,
+                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
+                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
+                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
+                        tint = contentColor,
+                        modifier = Modifier.size(playSize),
+                    )
+                }
+            }
+            MiniPlayerIconTap(
+                onClick = {
+                    haptics.play(Haptic.SkipNext)
+                    nextMotion.onTap()
+                    onNext()
+                },
+                enabled = !controlsLocked,
+                modifier = Modifier.size(width = slotW, height = slotH),
+            ) {
+                MiniPlayerNextGlyph(
+                    motion = nextMotion,
+                    tint = contentColor.copy(alpha = enabledAlpha),
+                    glyphSize = skipSize,
+                )
+            }
+            if (showShuffleRepeat) {
+                val repeatActive = tabletState.repeatMode != RepeatModes.OFF
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        tabletState.onCycleRepeat()
+                    },
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    Icon(
+                        imageVector = if (tabletState.repeatMode == RepeatModes.ONE) {
+                            Icons.Rounded.RepeatOne
+                        } else {
+                            BitChordIcons.Repeat
+                        },
+                        contentDescription = "Repeat",
+                        tint = (if (repeatActive) accentColor else secondaryColor)
+                            .copy(alpha = if (controlsLocked) 0.3f else if (repeatActive) 1f else 0.72f),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+        }
+
+        Spacer(Modifier.width((6f + 6f * heightT).dp))
+
+        // Center zone: Cover Art + Song Title + Artist (shifted by content position slider)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .weight(1f)
+                .graphicsLayer { translationX = contentOffsetPx },
         ) {
             Box(
                 modifier = Modifier
@@ -455,78 +848,94 @@ fun MiniPlayer(
                 MiniPlayerArtwork(
                     song = song,
                     autoMixArtwork = autoMixArtwork,
-                    spinning = spinningArt && isPlaying && animationsActive,
+                    spinning = spinning,
                 )
             }
-            Spacer(Modifier.width(10.dp))
+            Spacer(Modifier.width((6f + 4f * heightT).dp))
             Column(Modifier.weight(1f)) {
-                // The badge in the artist line's colour and a long line faded
-                // out at its end, as on the glass bar's mini player.
+                val titleSp = 10.5f + 3f * heightT
+                val titleLh = titleSp + 2.5f
                 ExplicitSongTitle(
                     song = song,
                     style = MaterialTheme.typography.titleMedium.copy(
-                        fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        lineHeight = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        fontSize = androidx.compose.ui.unit.TextUnit(titleSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = androidx.compose.ui.unit.TextUnit(titleLh, androidx.compose.ui.unit.TextUnitType.Sp),
                     ),
-                    color = MaterialTheme.colorScheme.onBackground,
-                    badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = contentColor,
+                    badgeColor = secondaryColor,
                     fadeOverflow = true,
                 )
-                FadingLine(
-                    text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium.copy(
-                        fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
-                        lineHeight = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
-                    ),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (isLoading) {
-                Box(Modifier.size(GLYPH_SLOT), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = MaterialTheme.colorScheme.onBackground,
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(SPINNER_SIZE),
+                if (!hideArtistLine) {
+                    val artistSp = 9f + 2.5f * heightT
+                    val artistLh = artistSp + 2.5f
+                    FadingLine(
+                        text = song.artist,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = androidx.compose.ui.unit.TextUnit(artistSp, androidx.compose.ui.unit.TextUnitType.Sp),
+                            lineHeight = androidx.compose.ui.unit.TextUnit(artistLh, androidx.compose.ui.unit.TextUnitType.Sp),
+                        ),
+                        color = secondaryColor,
                     )
                 }
-            } else {
-                IconButton(
+            }
+        }
+
+        Spacer(Modifier.width((4f + 4f * heightT).dp))
+
+        // Right zone: 3-dot Menu · Lyrics · Infinite / Autoplay
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(iconGap),
+        ) {
+            if (showMenu) {
+                MiniPlayerIconTap(
                     onClick = {
-                        haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
-                        playPauseMotion.onTap()
-                        onPlayPause()
+                        haptics.play(Haptic.Tap)
+                        tabletState.onOpenMenu()
                     },
-                    modifier = Modifier.size(GLYPH_SLOT),
+                    modifier = Modifier.size(width = slotW, height = slotH).menuAnchor(),
                 ) {
-                    PlayerPlayPauseGlyph(
-                        motion = playPauseMotion,
-                        play = Icons.Rounded.PlayArrow,
-                        pause = Icons.Rounded.Pause,
-                        playPainter = rememberVectorPainter(Icons.Rounded.PlayArrow),
-                        pausePainter = rememberVectorPainter(Icons.Rounded.Pause),
-                        contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(GLYPH_SIZE),
+                    Icon(
+                        imageVector = Icons.Rounded.MoreVert,
+                        contentDescription = stringResource(R.string.more),
+                        tint = contentColor.copy(alpha = 0.85f),
+                        modifier = Modifier.size(iconSize),
                     )
                 }
             }
-            Spacer(Modifier.width(TRANSPORT_GAP))
-            // Faded and inert rather than removed while the host holds the
-            // controls, so the bar keeps its shape — see [controlsLocked].
-            IconButton(
-                onClick = {
-                    haptics.play(Haptic.SkipNext)
-                    nextMotion.onTap()
-                    onNext()
-                },
-                enabled = !controlsLocked,
-                modifier = Modifier.size(GLYPH_SLOT),
-            ) {
-                MiniPlayerNextGlyph(
-                    motion = nextMotion,
-                    tint = MaterialTheme.colorScheme.onBackground
-                        .copy(alpha = if (controlsLocked) 0.3f else 1f),
-                )
+            if (showLyrics) {
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(Haptic.Tap)
+                        tabletState.onOpenLyrics()
+                    },
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.LyricsQuote,
+                        contentDescription = "Lyrics",
+                        tint = contentColor.copy(alpha = 0.85f),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
+            }
+            if (showAutoplay) {
+                MiniPlayerIconTap(
+                    onClick = {
+                        haptics.play(Haptic.Select)
+                        tabletState.onToggleAutoplay()
+                    },
+                    enabled = !controlsLocked,
+                    modifier = Modifier.size(width = slotW, height = slotH),
+                ) {
+                    Icon(
+                        imageVector = BitChordIcons.Infinity,
+                        contentDescription = "Autoplay",
+                        tint = (if (tabletState.autoplayEnabled) accentColor else secondaryColor)
+                            .copy(alpha = if (controlsLocked) 0.3f else if (tabletState.autoplayEnabled) 1f else 0.72f),
+                        modifier = Modifier.size(iconSize),
+                    )
+                }
             }
         }
     }
@@ -540,7 +949,7 @@ internal fun miniPlayerArtCorner(style: MiniPlayerArtStyle, artSize: Dp = 40.dp)
     MiniPlayerArtStyle.SOFT_PILL -> artSize * 0.36f
 }
 
-internal fun miniPlayerArtShape(style: MiniPlayerArtStyle, artSize: Dp = 40.dp) = when (style) {
+internal fun miniPlayerArtShape(style: MiniPlayerArtStyle, artSize: Dp = 40.dp): RoundedCornerShape = when (style) {
     MiniPlayerArtStyle.ROUNDED -> RoundedCornerShape(artSize * 0.20f)
     MiniPlayerArtStyle.CIRCLE -> CircleShape
     MiniPlayerArtStyle.SQUIRCLE -> RoundedCornerShape(artSize * 0.325f)
@@ -590,13 +999,17 @@ internal fun MiniPlayerArtwork(
  * read as one glyph at two sizes. Shared with the glass bar's docked player.
  */
 @Composable
-internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
+internal fun MiniPlayerNextGlyph(
+    tint: Color,
+    motion: PlayerSkipMotion,
+    glyphSize: Dp = NEXT_GLYPH_SIZE,
+) {
     PlayerSkipGlyph(
         motion = motion,
         contentDescription = stringResource(R.string.widget_next),
         tint = tint,
         modifier = Modifier
-            .size(NEXT_GLYPH_SIZE)
+            .size(glyphSize)
             .graphicsLayer { scaleY = 0.85f },
     )
 }

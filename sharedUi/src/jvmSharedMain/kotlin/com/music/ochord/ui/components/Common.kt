@@ -117,6 +117,26 @@ import androidx.compose.foundation.border
  */
 val PAGE_GUTTER = 20.dp
 
+/** Threshold width (dp) switching between portrait phone and landscape/tablet layouts. */
+val WIDE_LAYOUT_WIDTH = 600.dp
+
+/** Wider Apple Music–style outer horizontal gutter used on tablet/landscape Home screens. */
+val HOME_TABLET_GUTTER = 32.dp
+
+/** Active Home outer horizontal padding; defaults to [PAGE_GUTTER] on all other screens. */
+val LocalHomeGutter = compositionLocalOf { PAGE_GUTTER }
+
+/** Outer horizontal padding for Home: [PAGE_GUTTER] on phone portrait, [HOME_TABLET_GUTTER] on tablet/landscape. */
+fun homePageGutter(screenWidth: Dp): Dp =
+    if (screenWidth >= WIDE_LAYOUT_WIDTH) HOME_TABLET_GUTTER else PAGE_GUTTER
+
+/**
+ * Universal responsive grid column count across the app:
+ * 3 columns on portrait/phone widths, 6 columns on landscape/tablet widths.
+ */
+fun adaptiveGridColumns(availableWidth: Dp): Int =
+    if (availableWidth >= WIDE_LAYOUT_WIDTH) 6 else 3
+
 /**
  * The inset the floating chrome sits at: the mini player, the tab bar and the
  * top bar's controls. The same as [PAGE_GUTTER], so the bars' edges line up
@@ -152,7 +172,7 @@ val NUMBERED_ROW_DIVIDER_INSET = PAGE_GUTTER + TRACK_NUMBER_WIDTH + PAGE_GUTTER
  * Set clear of the widest phone (448dp less the two [PAGE_GUTTER]s is 428dp), so
  * on a phone it does nothing and the bars still line up with the page's content.
  */
-val FLOATING_BAR_MAX_WIDTH = 440.dp
+val FLOATING_BAR_MAX_WIDTH = 1000.dp
 
 /**
  * Width of a card in the compact carousels — home shelves, library shelves and
@@ -224,36 +244,14 @@ private val LIBRARY_GRID_MIN_CARD_WIDTH = 140.dp
 /** Gap between cards in a library grid, in both directions. */
 val LIBRARY_GRID_SPACING = 12.dp
 
-private const val LIBRARY_GRID_MIN_COLUMNS = 2
-
-/** Library shelves never grow past this many across, however wide the screen. */
-private const val LIBRARY_GRID_MAX_COLUMNS = 5
-
 /**
- * How a Library shelf's full "Show all" page lays out as a grid, in
- * [available] dp of row — see `LibraryGridPage`.
- *
- * Columns follow from [LIBRARY_GRID_MIN_CARD_WIDTH] — as many as fit — rather
- * than from a fixed count, so a phone settles on 2 and a tablet fills out
- * towards the 5-column ceiling. This is the same arithmetic `GridCells.Adaptive`
- * runs, at the same minimum, gutter and spacing the Local Music and Downloads
- * grids use, which is what keeps a card here the size of a card there. Every
- * width is already in dp, which is what
- * makes this "based on device width and dpi" rather than a raw pixel count: a
- * dp reads the same physical size on a 420ppi phone as on a 160ppi tablet, so
- * the column count tracks how much room there actually is rather than how
- * many pixels the panel happens to report.
- *
- * The shelf's own preview row on the Library page itself is unrelated — it
- * keeps the fixed [SHELF_CARD_WIDTH] every other shelf uses and a flat
- * five-card cap rather than a width-derived one, so a card is the same size
- * whether the row it's in scrolls or not. See `LibraryGridShelf`.
+ * Universal 3-column (portrait/phone) / 6-column (landscape/tablet) grid spec
+ * shared across Library Pinned, Recently Added, Downloaded, Playlists, Albums,
+ * Artists, Moods, and detail/folder grids.
  */
 fun libraryGrid(available: Dp): LibraryGridSpec {
-    val raw = ((available + LIBRARY_GRID_SPACING) / (LIBRARY_GRID_MIN_CARD_WIDTH + LIBRARY_GRID_SPACING))
-        .toInt()
-    val columns = raw.coerceIn(LIBRARY_GRID_MIN_COLUMNS, LIBRARY_GRID_MAX_COLUMNS)
-    val cardWidth = (available - LIBRARY_GRID_SPACING * (columns - 1)) / columns
+    val columns = adaptiveGridColumns(available)
+    val cardWidth = ((available - LIBRARY_GRID_SPACING * (columns - 1)) / columns).coerceAtLeast(1.dp)
     return LibraryGridSpec(columns, cardWidth)
 }
 

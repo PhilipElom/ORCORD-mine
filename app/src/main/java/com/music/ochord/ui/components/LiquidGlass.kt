@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -34,6 +35,7 @@ import com.music.ochord.ui.components.backdrop.effects.colorControls
 import com.music.ochord.ui.components.backdrop.effects.lens
 import com.music.ochord.ui.components.backdrop.highlight.Highlight
 import com.music.ochord.ui.components.backdrop.highlight.HighlightElement
+import com.music.ochord.ui.components.backdrop.highlight.HighlightStyle
 import com.music.ochord.ui.components.backdrop.internal.ShapeProvider
 import com.music.ochord.ui.components.backdrop.shadow.Shadow
 import androidx.compose.ui.unit.dp
@@ -220,8 +222,10 @@ fun Modifier.liquidGlass(
     if (!isGlassSupported()) return this
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     if (reduceDynamicBlur) {
-        val edgeColor = Color.White.copy(alpha = 0.20f * rimBrightness)
+        val edgeColor = rimColorSetting.resolve(isLight = isLight, alpha = 0.24f * rimBrightness)
         return background(MaterialTheme.colorScheme.surface, shape)
             .border(GLASS_EDGE_WIDTH, edgeColor, shape)
     }
@@ -235,14 +239,25 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
-    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+    val themeTint = if (isLight) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
     val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = barOpacity.coerceIn(0f, 1f))
-    val rimHighlight = remember(rimBrightness) {
-        if (rimBrightness <= 0.01f) null else Highlight(alpha = rimBrightness)
+    val rimHighlight = remember(rimBrightness, rimColorSetting, isLight) {
+        if (rimBrightness <= 0.01f) {
+            null
+        } else {
+            val style = when (rimColorSetting) {
+                com.music.ochord.data.settings.RimColor.WHITE -> HighlightStyle.Default
+                com.music.ochord.data.settings.RimColor.GREY -> HighlightStyle.Default(
+                    color = rimColorSetting.resolve(isLight = isLight, alpha = 0.65f),
+                    blendMode = BlendMode.SrcOver,
+                )
+            }
+            Highlight(alpha = rimBrightness, style = style)
+        }
     }
 
     return drawBackdrop(

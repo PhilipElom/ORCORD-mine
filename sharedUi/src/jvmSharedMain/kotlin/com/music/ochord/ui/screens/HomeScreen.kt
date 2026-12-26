@@ -94,8 +94,11 @@ import com.music.ochord.data.model.TopPickMood
 import com.music.ochord.data.model.UiState
 import java.util.Locale
 import com.music.ochord.data.model.artworkAt
+import com.music.ochord.ui.components.LocalHomeGutter
 import com.music.ochord.ui.components.MessageState
 import com.music.ochord.ui.components.PAGE_GUTTER
+import com.music.ochord.ui.components.WIDE_LAYOUT_WIDTH
+import com.music.ochord.ui.components.homePageGutter
 import com.music.ochord.ui.components.RowMoreButton
 import com.music.ochord.ui.components.PullToRefresh
 import com.music.ochord.ui.components.SHELF_CARD_WIDTH
@@ -205,7 +208,10 @@ fun HomeScreen(
     LaunchedEffect(refreshing) { if (refreshing) moodSeed = Random.nextInt() }
     // Top Picks' pictures and motion wait for the feed — see LocalArtworkImages.
     val feedReady = state !is UiState.Loading
+    BoxWithConstraints(modifier = modifier) {
+    val homeGutter = homePageGutter(maxWidth)
     CompositionLocalProvider(
+        LocalHomeGutter provides homeGutter,
         LocalArtworkMotion provides (artworkMotion && feedReady),
         LocalArtworkImages provides feedReady,
     ) {
@@ -217,7 +223,7 @@ fun HomeScreen(
         refreshing = refreshing,
         onRefresh = onRefresh,
         state = pullState,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
             state = listState,
@@ -234,10 +240,10 @@ fun HomeScreen(
             },
         ) {
             if (title != null) {
-                item { HomeTitle(title, replayYear) }
+                item(key = "home-title") { HomeTitle(title, replayYear) }
             }
             if (!signedIn && onSignIn != null) {
-                item {
+                item(key = "sign-in-banner") {
                     // Read in this item, so a scroll starting or ending
                     // recomposes the banner alone.
                     SignInBanner(
@@ -323,6 +329,7 @@ fun HomeScreen(
 
     }
     }
+    }
 
     if (onLoadMore != null && state is UiState.Success) {
         val loadMore by rememberUpdatedState(onLoadMore)
@@ -356,12 +363,13 @@ private fun HomeChipRow(
     onSelect: (HomeChip?) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
+    val gutter = LocalHomeGutter.current
     LazyRow(
         modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
-        contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+        contentPadding = PaddingValues(horizontal = gutter),
         horizontalArrangement = Arrangement.spacedBy(CHIP_SPACING),
     ) {
-        items(chips) { chip ->
+        items(chips, key = { it.title }) { chip ->
             HomeChipItem(
                 title = chip.title,
                 selected = chip == selected,
@@ -618,12 +626,16 @@ private fun RecentShelf(
         RecentSectionHeader(title = localizeShelfTitle(shelf.title), subtitle = localizeShelfSubtitle(shelf.subtitle))
         val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
         BoxWithConstraints {
+            val gutter = LocalHomeGutter.current
             val columnWidth = trackColumnWidth(maxWidth)
             ShelfRow(
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                contentPadding = PaddingValues(horizontal = gutter),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                items(shelf.items.chunked(RECENT_TRACKS_PER_COLUMN)) { column ->
+                items(
+                    items = shelf.items.chunked(RECENT_TRACKS_PER_COLUMN),
+                    key = { col -> col.joinToString("|") { it.videoId ?: it.browseId ?: it.title } },
+                ) { column ->
                     Column(Modifier.width(columnWidth)) {
                         column.forEach { item ->
                             RecentTrackRow(
@@ -643,9 +655,10 @@ private fun RecentShelf(
 
 @Composable
 private fun RecentSectionHeader(title: String, subtitle: String) {
+    val gutter = LocalHomeGutter.current
     Column(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = gutter, vertical = 10.dp)
             .fillMaxWidth(),
     ) {
         Text(
@@ -762,11 +775,12 @@ private fun HomeTitle(
     replayYear: ReplayYearBadge? = null,
     modifier: Modifier = Modifier,
 ) {
+    val gutter = LocalHomeGutter.current
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(HOME_TITLE_LIFT)
-            .padding(start = PAGE_GUTTER, end = 64.dp),
+            .padding(start = gutter, end = 64.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
         Text(
@@ -824,9 +838,10 @@ internal fun SectionHeader(
 ) {
     val displayTitle = localizeShelfTitle(title)
     val displaySubtitle = localizeShelfSubtitle(subtitle)
+    val gutter = LocalHomeGutter.current
     Row(
         modifier = Modifier
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp)
+            .padding(horizontal = gutter, vertical = 10.dp)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1058,8 +1073,12 @@ internal fun localizeCardSubtitle(subtitle: String): String {
  * Apple Music's uniform large 1:1 Home card width: ~2 full cards sit side by
  * side with the 3rd card cleanly peeking on the right edge.
  */
-internal fun homeSquareCardWidth(availableWidth: Dp): Dp =
-    ((availableWidth - PAGE_GUTTER - 24.dp) * 0.455f).coerceIn(150.dp, 210.dp)
+internal fun homeSquareCardWidth(availableWidth: Dp, gutter: Dp = PAGE_GUTTER): Dp =
+    if (availableWidth >= WIDE_LAYOUT_WIDTH) {
+        ((availableWidth - gutter * 2 - 12.dp * 5) / 5.5f).coerceIn(155.dp, 200.dp)
+    } else {
+        ((availableWidth - gutter - 24.dp) * 0.455f).coerceIn(150.dp, 210.dp)
+    }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -1075,18 +1094,21 @@ internal fun Shelf(
     /** Uniform large 1:1 horizontal-scroll cards for Apple Music Home parity. */
     uniformSquareHome: Boolean = false,
 ) {
+    val gutter = LocalHomeGutter.current
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(shelf.title, shelf.subtitle, large = largeHeader)
-        val isCurrentItem = shelf.items.playingItemMatcher(currentSong)
+        val isCurrentItem = remember(shelf.items, currentSong) { shelf.items.playingItemMatcher(currentSong) }
+        val cardKeys = remember(shelf.items) { shelfCardKeys(shelf.items) }
         if (uniformSquareHome) {
             BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val cardWidth = homeSquareCardWidth(maxWidth)
+                val cardWidth = homeSquareCardWidth(maxWidth, gutter)
                 ShelfRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    contentPadding = PaddingValues(horizontal = gutter),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     leadingCard?.let { card -> item(key = "leading") { card() } }
-                    items(shelf.items) { item ->
+                    items(count = shelf.items.size, key = { cardKeys[it] }) { idx ->
+                        val item = shelf.items[idx]
                         ShelfCard(
                             item = item,
                             onClick = { onItemClick(item) },
@@ -1104,7 +1126,8 @@ internal fun Shelf(
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 leadingCard?.let { card -> item(key = "leading") { card() } }
-                items(shelf.items) { item ->
+                items(count = shelf.items.size, key = { cardKeys[it] }) { idx ->
+                    val item = shelf.items[idx]
                     if (shelf.layout == ShelfLayout.VIDEO) {
                         VideoShelfCard(
                             item = item,

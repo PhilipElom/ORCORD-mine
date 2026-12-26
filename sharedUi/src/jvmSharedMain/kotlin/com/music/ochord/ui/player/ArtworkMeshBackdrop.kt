@@ -479,6 +479,10 @@ private data class ThemeStops(
     val light: Color,
 )
 
+private val themeStopsCache = object : LinkedHashMap<String, ThemeStops>(0, 0.75f, true) {
+    override fun removeEldestEntry(eldest: Map.Entry<String, ThemeStops>) = size > 128
+}
+
 @Composable
 internal fun PlayerStyledBackdrop(
     imageUrl: String?,
@@ -489,10 +493,24 @@ internal fun PlayerStyledBackdrop(
 ) {
     val mesh = rememberArtworkMesh(imageUrl = imageUrl, artPx = artPx)
     val rawPalette = rememberArtworkColors(imageUrl = imageUrl)
-    val targetStops = remember(mesh, rawPalette, mode) {
-        extractThemeStops(mesh?.image, rawPalette.colors)
+    val cachedPalette = remember(imageUrl) { cachedArtworkPalette(imageUrl) }
+    val lastValidStops = remember { arrayOfNulls<ThemeStops>(1) }
+    val targetStops = remember(imageUrl, mesh, rawPalette, cachedPalette) {
+        val cached = imageUrl?.let(themeStopsCache::get)
+        val hasRealData = mesh != null || cachedPalette != null
+        val resolved = when {
+            cached != null -> cached
+            hasRealData -> extractThemeStops(mesh?.image, rawPalette.colors).also { stops ->
+                if (imageUrl != null && mesh != null) {
+                    themeStopsCache[imageUrl] = stops
+                }
+            }
+            else -> lastValidStops[0] ?: extractThemeStops(null, rawPalette.colors)
+        }
+        lastValidStops[0] = resolved
+        resolved
     }
-    val spec = tween<Color>(durationMillis = 550, easing = FastOutSlowInEasing)
+    val spec = tween<Color>(durationMillis = 380, easing = FastOutSlowInEasing)
     val top by androidx.compose.animation.animateColorAsState(targetStops.top, spec, label = "tt")
     val mid by androidx.compose.animation.animateColorAsState(targetStops.mid, spec, label = "tm")
     val bottom by androidx.compose.animation.animateColorAsState(targetStops.bottom, spec, label = "tb")
@@ -809,11 +827,11 @@ private val FallbackBackdrop = Color(0xFF121212)
 private const val FULL_BLUR_SOURCE_PX = 128
 private const val FULL_BLUR_PASSES = 3
 
-/** A handful of recent covers; each entry is only 64 KiB at 128x128 ARGB. */
+/** Keep recent pre-blurred covers warm for instant track skips and reopen. */
 internal fun cachedFullArtworkBlur(imageUrl: String?): ImageBitmap? = imageUrl?.let(fullBlurCache::get)
 
 private val fullBlurCache = object : LinkedHashMap<String, ImageBitmap>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 8
+    override fun removeEldestEntry(eldest: Map.Entry<String, ImageBitmap>) = size > 32
 }
 
 /** Three small box passes approximate a broad Gaussian blur at thumbnail scale. */

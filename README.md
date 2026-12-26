@@ -20,26 +20,30 @@
 
 <br/>
 
-[**Website**](https://moaajib.github.io/OCHORD/) · [**Mockups**](#screenshots--mockups) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
+[**Website**](https://moaajib.github.io/OCHORD/) · [**Mockups**](#screenshots--mockups) · [**Download v1.2**](#download) · [**What's New in v1.2**](#whats-new-in-v12) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
 
 </div>
 
 > [!IMPORTANT]
-> **OCHORD** (`com.music.ochord`, **v1.0**) is an independent Android phone & tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord) under **GNU GPL v3.0**. It is not affiliated with or endorsed by Apple, Google, YouTube Music, Spotify, or Deezer.
+> **OCHORD** (`com.music.ochord`, **v1.2**) is an independent Android phone & tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord) under **GNU GPL v3.0**. It is not affiliated with or endorsed by Apple, Google, YouTube Music, Spotify, or Deezer.
 
 ---
 
 ## Why OCHORD?
 
-If you love **Apple Music's clean interface, fluid animations, dynamic album-art styling, and lossless sound** — and want to experience that level of polish **for free on Android** — **OCHORD v1.0** was built specifically for you.
+If you love **Apple Music's clean interface, fluid animations, dynamic album-art styling, and lossless sound** — and want to experience that level of polish **for free on both Android phones & tablets** — **OCHORD v1.2** was built specifically for you.
 
 Heavy, rarely used features from upstream BitChord have been trimmed out and core UI surfaces redesigned so OCHORD stays light, fast, and responsive at up to **144 Hz**.
 
-> 🌐 **Explore interactive demos, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
+> 🌐 **Explore interactive demos, Tablet Mode previews, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
 
 ---
 
 ## Screenshots & Mockups
+
+<p align="center">
+  <img src="website/public/mockups/ochord-v1.2-tablet-banner.jpg" alt="OCHORD v1.2 Phone and Tablet showcase banner with Tablet Mode, Top Nav Pill, and Frosted Sidebar" width="100%" />
+</p>
 
 <p align="center">
   <img src="website/public/mockups/ochord-banner.jpg" alt="OCHORD showcase banner showing Synced Lyrics, Now Playing, and Dolby Atmos info popup" width="100%" />
@@ -67,6 +71,20 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ---
 
+## What's New in v1.2
+
+- **Apple Music–style Tablet Mode** — master toggle enabling a 3-zone Mini-Player (`Shuffle / Prev / Play / Next / Repeat` · center art/title/artist · `⋮ / Lyrics / Autoplay`), sticky **Top Center Navigation Pill** across **every** page (Home, Explore, Radio, Library, Search, Album, Artist, Playlist & Settings), and a frosted/liquid-glass **Tablet Sidebar** (`≡`).
+- **Independent Phone vs. Tablet bar dimensions** — switching Tablet Mode ON/OFF restores each mode's saved widths, heights, artwork sizes, icon sizes, and horizontal offsets cleanly without overwriting the other.
+- **Universal 3× portrait / 6× landscape grids** — adaptive grids across Library, Downloaded, Playlists, Albums & Artists, plus Grid/List toggles and a left-aligned **5-page 3×3 Speed Dial** (with optional Mixes Dial page).
+- **New `Customisations` Settings section** — houses Navigation Bar & Mini-Player tuning, **Rim Color (`White | Grey`)**, **Rim Brightness**, **Top Nav Bar Size & Depth** linked slider, smooth continuous **Mini-Player height scaling (`20–152 dp`)**, and **Mini-Player Icon Size & Horizontal Offset sliders**.
+- **Smart bar mode sync & Liquid Glass polish** — toggling **Animated Navigation Bar** cleanly saves/restores Tablet Mode, and the top Tablet Liquid Glass pill stays centered inside the bar.
+- **Swipe to change track toggle** — optional horizontal swipe gesture on both Now Playing cover art and the Mini-Player.
+- **19 Languages (incl. RTL)** — added Arabic (`ar`), Urdu (`ur`), and more regional locales with full RTL layout support.
+- **Smoother Home scrolling & tuned v1.2 defaults** — non-`composed` thumbnail borders, reduced off-screen pager caching, and tuned fresh-install defaults (`Seamless Quality Upgrade`, `Hi-Res Lossless`, `Apple Dynamic`, `Grey` rim, `120 Hz`, `Top Nav Pill` pre-configured for Tablet Mode).
+- **In-App Update Checker enabled** — points to `moaajib/OCHORD` starting with v1.2 so future releases notify users automatically with a Markdown changelog popup and in-app APK install.
+
+---
+
 ## Features
 
 <table>
@@ -75,26 +93,26 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ### Hi-Res Audio & Playback
 - **Hi-Res Lossless streaming & downloads** — configured separately for Wi-Fi, mobile data, and downloads.
-- **Direct Source Stream** — streams straight from your highest-ranked addon before falling back to YouTube Music (cloud icon).
-- **Seamless Quality Upgrade** — mutually exclusive mode that starts fast and upgrades silently in the background via the spare player (sparkles icon), keeping Exclusive DAC output strictly bit-perfect.
+- **Seamless Quality Upgrade** (default ON) — starts fast and upgrades silently in the background via the spare player while keeping Exclusive DAC output strictly bit-perfect.
+- **Direct Source Stream** — mutually exclusive mode streaming straight from your highest-ranked addon before falling back to YouTube Music.
 - **Bit-Perfect USB DAC output** — exclusive output preserving native sample rate and bit depth with no resampling, mixing, EQ, or software volume ramp.
 - **Dolby Atmos & spatial playback** — automatic E-AC-3 decoder detection where hardware supports it.
-- **Smart offline downloads** — tracks stay inside their original playlists offline without duplicate folders, plus an auto-hiding top-right **Download Queue** sheet and `Direct Source Download` toggle.
+- **Smart offline downloads** — tracks stay inside their original playlists offline without duplicate folders, plus an auto-hiding **Download Queue** sheet and `Direct Source Download` toggle.
 - **Local Music & Storage** — combined **Storage & Local Music** settings with an in-section toggle to disable local scanning.
 - **Gapless playback, crossfade, equalizer, sleep timer & scrobbling** — Last.fm, ListenBrainz, and Discord Rich Presence support.
 
     </td>
     <td width="50%" valign="top">
 
-### Apple Music–Style UI & Experience
-- **Redesigned Now Playing screen** — balanced spacing, solid-white centered transport controls, circular tonal `★` / `⋮` backdrops, clickable borderless quality badge with Apple-style technical info popup & opacity slider, rounded-top morphing transitions, and 20 smooth natural adaptive gradient themes.
-- **Liquid Glass & Frosted Glass UI** — real refractive **Liquid Glass** with elastic stretch/glide tab animation (**Liquid Glass Bar Animation** toggle), **Animated Navigation Bar** scroll-collapse toggle, zero grey press ripple or resting pill, and high-depth frosted glass fallback across menus, popups, and bars.
-- **Dynamic Color Accent** — tints active switches, Navigation Bar selection, sliders, badges, and progress rings from the playing track's artwork, reverting cleanly to Apple Blue (`#007AFF`) when turned off.
-- **System | Light | Dark | AMOLED** — true `#000000` black AMOLED mode and **adaptive Light/Dark cold-launch splash screen**, right on the main Settings page alongside **Keep screen on** (`Off | Now Playing | Always`).
-- **3×3 Speed Dial (3 pages)** — 8 songs + adaptive haptic **Feeling Lucky** dice roulette on page 1, 9 songs on page 2, and 9 random mixes (*Mixes Dial*) on page 3.
-- **Library v2 & Playlists** — unlimited pins, consistent custom/suggested covers across Library & **Downloaded** mirror, **Recently Added** (Playlists + Albums), dual-direction track swipes (`Play next` / `Add to queue`), **Edit Playlist** modal, **Add Songs** sheet with **From Your Replay**, and **Add to Library (`+`)** sync for public/community playlists.
-- **Universal Playlist Import** — import from public `music.apple.com`, `open.spotify.com/playlist`, or YouTube Music URLs, or `.csv` / `.txt` / `.m3u` / `.m3u8` files with live matching & YouTube Music sync.
-- **21 App Icons** — default white/red icon, 4 Liquid Glass icons, 8 solid-gradient colors (Black, Red, Yellow, Blue, Orange, Green, Pink, Purple), 4 neon glow icons, and the 4 official Apple Music–style icons at the end.
+### Phone & Tablet Apple Music–Style UI
+- **Tablet Mode & Frosted Sidebar** — sticky Top Navigation Pill on every screen, frosted/liquid-glass `≡` Sidebar drawer, 3-zone Mini-Player, and 3× phone / 6× tablet adaptive grids.
+- **Redesigned Now Playing screen** — balanced spacing, solid-white centered transport controls, circular tonal `★` / `⋮` backdrops, clickable borderless quality badge with info popup & opacity slider, swipe-to-change track toggle, and 20 natural adaptive gradient themes.
+- **Liquid Glass & Customisations** — real refractive **Liquid Glass** with elastic stretch animation, **Animated Navigation Bar** scroll-collapse toggle, **Rim Color (`White | Grey`)**, **Rim Brightness**, **Top Nav Size & Depth**, and continuous `20–152 dp` Mini-Player height scaling.
+- **Dynamic Color Accent** — tints active switches, active tabs, sliders, badges, and progress rings from the playing track's artwork, reverting cleanly to Apple Blue (`#007AFF`) when off.
+- **System | Light | Dark | AMOLED** — true `#000000` black AMOLED mode and adaptive Light/Dark launch splash screen alongside **Keep screen on** (`Off | Now Playing | Always`).
+- **5-Page 3×3 Speed Dial** — left-aligned sliding grid with adaptive haptic **Feeling Lucky** dice roulette in slot 9 and optional Mixes Dial page.
+- **Library v2, Import & 19 Languages** — unlimited pins, Grid/List toggles, **Edit Playlist** / **Add Songs** sheets, permanent **Add to Library (`+`)** sync, URL/file import (`.csv`, `.txt`, `.m3u8`), and Arabic/Urdu RTL support.
+- **21 App Icons** — default white/red icon, 4 Liquid Glass icons, 8 solid gradients, 4 neon glow icons, and 4 Apple Music–style icons.
 
     </td>
   </tr>
@@ -131,14 +149,14 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ## Download
 
-Download **OCHORD v1.0** from [**Releases**](https://github.com/moaajib/OCHORD/releases/latest) or via the [**Website**](https://moaajib.github.io/OCHORD/):
+Download **OCHORD v1.2** from [**Releases**](https://github.com/moaajib/OCHORD/releases/latest) or via the [**Website**](https://moaajib.github.io/OCHORD/):
 
 | APK File | Best For |
 |---|---|
-| `app-prod-arm64-v8a-release.apk` | Most modern Android phones & tablets *(recommended)* |
-| `app-prod-armeabi-v7a-release.apk` | Older 32-bit ARM Android devices |
-| `app-prod-x86_64-release.apk` | Emulators & x86_64 tablets |
-| `app-prod-universal-release.apk` | All Android architectures *(larger download)* |
+| `OCHORD-v1.2_arm64-v8a.apk` | Most modern Android phones & tablets *(recommended)* |
+| `OCHORD-v1.2_armeabi-v7a.apk` | Older 32-bit ARM Android devices |
+| `OCHORD-v1.2_x86_64.apk` | Emulators & x86_64 tablets |
+| `OCHORD-v1.2.apk` | Universal — all Android architectures *(larger download)* |
 
 ---
 

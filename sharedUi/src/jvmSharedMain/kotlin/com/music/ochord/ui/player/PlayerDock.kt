@@ -38,6 +38,12 @@ class PlayerDock {
      */
     private var miniArt: LayoutCoordinates? = null
     private var miniArtCorner: Dp = 8.dp
+    /**
+     * Last resting screen rect of the mini player's cover (sampled while the
+     * player sheet is closed), so the artwork morph flies straight to the
+     * final stationary slot instead of chasing the bar's slide-in animation.
+     */
+    private var restingMiniArtRect: Rect? = null
 
     /**
      * How far the player sheet sits below fully open, in pixels. Set by the
@@ -61,22 +67,49 @@ class PlayerDock {
     fun reportMiniArt(coordinates: LayoutCoordinates, corner: Dp) {
         miniArt = coordinates
         miniArtCorner = corner
+        if (openFraction() <= 0.005f && coordinates.isAttached) {
+            val size = coordinates.size.toSize()
+            if (size.width > 0f && size.height > 0f) {
+                restingMiniArtRect = Rect(
+                    coordinates.localToScreen(Offset.Zero),
+                    coordinates.localToScreen(Offset(size.width, size.height)),
+                )
+            }
+        }
     }
 
     /** From the cover leaving composition, so a stale rect is never flown to. */
     fun releaseMiniArt(coordinates: LayoutCoordinates) {
-        if (miniArt === coordinates) miniArt = null
+        if (miniArt === coordinates) {
+            miniArt = null
+            restingMiniArtRect = null
+        }
     }
 
-    internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true
+    internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true || restingMiniArtRect != null
 
     /**
-     * Both corners mapped through every transform above the cover, not its
-     * position plus its laid-out size: the glass bar draws its player scaled,
-     * and the artwork landed on a cover a fifth bigger than the one on screen.
+     * Returns the stationary resting screen rect of the mini player's cover so
+     * expand/collapse morphing never chases the bar's simultaneous vertical
+     * slide-out / slide-in transform. Falls back to live coordinates if no
+     * resting sample has been captured yet.
      */
     internal fun miniArtOnScreen(): Rect? {
-        val coordinates = miniArt?.takeIf { it.isAttached } ?: return null
+        val open = openFraction()
+        val coordinates = miniArt?.takeIf { it.isAttached }
+        if (open <= 0.005f && coordinates != null) {
+            val size = coordinates.size.toSize()
+            if (size.width > 0f && size.height > 0f) {
+                val rect = Rect(
+                    coordinates.localToScreen(Offset.Zero),
+                    coordinates.localToScreen(Offset(size.width, size.height)),
+                )
+                restingMiniArtRect = rect
+                return rect
+            }
+        }
+        restingMiniArtRect?.let { return it }
+        coordinates ?: return null
         val size = coordinates.size.toSize()
         return Rect(
             coordinates.localToScreen(Offset.Zero),

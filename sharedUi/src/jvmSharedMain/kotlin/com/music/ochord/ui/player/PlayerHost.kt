@@ -227,6 +227,8 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val versionAlignmentInProgress: StateFlow<Boolean>
+    /** Whether horizontal swipe on artwork skips to the next/previous track. */
+    val swipeToChangeTrack: StateFlow<Boolean>
     val qualityBadgeOpacity: StateFlow<Float>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)

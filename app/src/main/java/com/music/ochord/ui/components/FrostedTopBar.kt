@@ -134,6 +134,13 @@ private fun leadingInset(hasBack: Boolean): Dp = if (hasBack) BackInset else Wor
 fun topBarHeight(): Dp =
     stableStatusBarInsets().asPaddingValues().calculateTopPadding() + TopBarContentHeight
 
+/** Top clearance for SearchScreen content when Tablet Mode's top nav pill pushes the search field onto row 2. */
+@Composable
+fun stackedSearchTopPadding(topRowMinHeight: Dp): Dp =
+    stableStatusBarInsets().asPaddingValues().calculateTopPadding() +
+        max(topRowMinHeight, TopBarContentHeight) +
+        6.dp + TOP_CONTROL_SIZE + 8.dp
+
 /**
  * Where page content should start: clear of the bar, plus [TopBarContentGap].
  */
@@ -185,6 +192,10 @@ fun FrostedTopBar(
     separateActions: Boolean = false,
     /** Optional standalone leading button when [onBack] is null (e.g., Library Download Queue). */
     leadingAction: (@Composable () -> Unit)? = null,
+    /** When true (Tablet Mode + Top Nav), places [accessory] full-width below the top bar row so the pill never collides with it. */
+    stackAccessoryBelowBar: Boolean = false,
+    /** Minimum height of the top bar row above any stacked accessory (tracks Tablet Top Nav pill height). */
+    topRowMinHeight: Dp = TopBarContentHeight,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -217,11 +228,12 @@ fun FrostedTopBar(
                 } else Modifier,
             ),
     ) {
+        val inlineAccessory = accessory?.takeUnless { stackAccessoryBelowBar }
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(stableStatusBarInsets())
-                .height(TopBarContentHeight),
+                .height(topRowMinHeight.coerceAtLeast(TopBarContentHeight)),
         ) {
             /* Temporarily hidden: keep the scrolling center-title implementation
              * intact so it can be restored without rebuilding its transitions.
@@ -347,16 +359,16 @@ fun FrostedTopBar(
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
-                    .then(if (accessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
+                    .then(if (inlineAccessory != null) Modifier.fillMaxWidth().padding(start = edge) else Modifier)
                     // The page's gutter (the navbar keeps Apple's wider one);
                     // the pill's inset below is internal padding around the
                     // icons, not extra margin.
                     .padding(end = edge),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                if (accessory != null) {
+                if (inlineAccessory != null) {
                     Box(Modifier.weight(1f)) {
-                        AccessoryPill(content = accessory)
+                        AccessoryPill(content = inlineAccessory)
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
@@ -372,6 +384,16 @@ fun FrostedTopBar(
                 } else {
                     actions()
                 }
+            }
+        }
+        if (stackAccessoryBelowBar && accessory != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = BAR_GUTTER)
+                    .padding(top = 6.dp, bottom = 4.dp),
+            ) {
+                AccessoryPill(content = accessory)
             }
         }
         HorizontalDivider(thickness = 0.5.dp, color = dividerColor)

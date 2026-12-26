@@ -135,14 +135,12 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // threads racing to create it. Joined before onCreate returns, so
         // nothing that runs after startup can see any of them half open.
         val backgroundInit = thread(name = "startup-init") {
-            SourceRegistry.init(this)
-            AndroidStreamHooks.initInnerTubeX(this)
-            // Its own directory: canvas clips are looping video, not audio, and
-            // belong in a cache AudioCache's own limit and eviction policy were
-            // never sized for. See CanvasCache's doc for why this one exists at
-            // all — it is the fix for canvas clips re-fetching the same few
-            // seconds of video from the network on every loop.
-            CanvasCache.init(this)
+            runCatching { SourceRegistry.init(this) }
+                .onFailure { DebugLog.e("Startup", "SourceRegistry.init failed", it) }
+            runCatching { AndroidStreamHooks.initInnerTubeX(this) }
+                .onFailure { DebugLog.e("Startup", "initInnerTubeX failed", it) }
+            runCatching { CanvasCache.init(this) }
+                .onFailure { DebugLog.e("Startup", "CanvasCache.init failed", it) }
         }
         // Migration-safe: an old single cookie becomes the first encrypted
         // session, while newer installs restore the profile the listener chose.
@@ -209,7 +207,8 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // including the orphan reclamation, which treats the record as its list
         // of live files — still sees a fully loaded one.
         val recordInit = thread(name = "startup-records") {
-            Downloads.init(this)
+            runCatching { Downloads.init(this) }
+                .onFailure { DebugLog.e("Startup", "Downloads.init failed", it) }
         }
         // The device's own listening record. Opened here rather than in
         // PlaybackService because the Replay page reads it from the UI side and
@@ -236,24 +235,24 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         // new build was installed. A build that really does change its keys or
         // its bytes says so through AudioCache's own cache format instead.
         if (AppSettings.consumeVersionUpdate(BuildConfig.VERSION_CODE)) {
-            SingletonImageLoader.get(this).let { loader ->
-                loader.memoryCache?.clear()
-                loader.diskCache?.clear()
-            }
+            runCatching {
+                SingletonImageLoader.get(this).let { loader ->
+                    loader.memoryCache?.clear()
+                    loader.diskCache?.clear()
+                }
+            }.onFailure { DebugLog.e("Startup", "Image cache clear failed", it) }
         }
         recordInit.join()
-        // Deliberately still on the main thread: init registers a lifecycle
-        // observer, and Android refuses addObserver off it. The join above is
-        // what lets it read a record that is already loaded rather than racing
-        // the decode.
-        PlaylistSync.init(this)
-        // Before anything could run a scheduled backup: its worker reads the
-        // account and the schedule this loads.
-        com.music.ochord.data.backup.DriveBackup.init(this)
+        runCatching { PlaylistSync.init(this) }
+            .onFailure { DebugLog.e("Startup", "PlaylistSync.init failed", it) }
+        runCatching { com.music.ochord.data.backup.DriveBackup.init(this) }
+            .onFailure { DebugLog.e("Startup", "DriveBackup.init failed", it) }
         // Initialize LastFM with saved settings if available
-        initLastfm()
+        runCatching { initLastfm() }
+            .onFailure { DebugLog.e("Startup", "initLastfm failed", it) }
         // The public "apps open right now" count; see Presence.
-        com.music.ochord.data.presence.AndroidPresence.install(this)
+        runCatching { com.music.ochord.data.presence.AndroidPresence.install(this) }
+            .onFailure { DebugLog.e("Startup", "AndroidPresence.install failed", it) }
         backgroundInit.join()
         // Offline packages no record points at are reclaimed away from the
         // startup path: a save interrupted by process death, or a re-download

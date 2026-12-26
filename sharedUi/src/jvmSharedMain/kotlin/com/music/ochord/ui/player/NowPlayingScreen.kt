@@ -39,6 +39,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.verticalDrag
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -1034,6 +1035,12 @@ fun NowPlayingScreen(
     val hideVolumeBar by PlayerSettings.hideVolumeBar.collectAsStateWithLifecycle()
     val hidePlayerHandle by PlayerSettings.hidePlayerHandle.collectAsStateWithLifecycle()
     val disableBlendEffects by PlayerSettings.disableBlendEffects.collectAsStateWithLifecycle()
+    val swipeToChangeTrack by PlayerSettings.swipeToChangeTrack.collectAsStateWithLifecycle()
+    val currentSwipeEnabled = rememberUpdatedState(swipeToChangeTrack)
+    val currentOnNext = rememberUpdatedState(onNext)
+    val currentOnPrevious = rememberUpdatedState(onPrevious)
+    val currentControlsLocked = rememberUpdatedState(controlsLocked)
+    val currentOnBlockedControl = rememberUpdatedState(onBlockedControl)
     // The lyric slot above the scrubber: the tallest line it holds — titleMedium's
     // own line box — and the 4dp each of them is padded by above and below.
     val lyricSlotHeight = with(density) {
@@ -2066,7 +2073,7 @@ fun NowPlayingScreen(
                 val anchor = dockFrame.anchor ?: return null
                 val host = dockFrame.host?.takeIf { it.isAttached } ?: return null
                 val sleeve = dockFrame.landscapeArt?.takeIf { it.isAttached } ?: return null
-                val offset = (dock.offset() ?: return null).toInt().toFloat()
+                val offset = dock.offset() ?: return null
                 val travel = dock.sheetTravel.takeIf { it > 0f } ?: return null
                 if (sleeve.size.width <= 0) return null
                 val open = Rect(
@@ -2173,6 +2180,26 @@ fun NowPlayingScreen(
                                     scaleY = scale
                                     translationX = if (t >= 1f) swipeSettle.value else swipeSettle.value * t
                                 }
+                                .artworkSwipeToChangeTrack(
+                                    enabled = !panelOpen,
+                                    swipeEnabled = { currentSwipeEnabled.value },
+                                    thresholdPx = swipeThreshold,
+                                    setOffset = setSwipeOffset,
+                                    onSwipeNext = {
+                                        if (currentControlsLocked.value) currentOnBlockedControl.value()
+                                        else {
+                                            haptics.play(Haptic.SkipNext)
+                                            currentOnNext.value()
+                                        }
+                                    },
+                                    onSwipePrevious = {
+                                        if (currentControlsLocked.value) currentOnBlockedControl.value()
+                                        else {
+                                            haptics.play(Haptic.SkipPrevious)
+                                            currentOnPrevious.value()
+                                        }
+                                    },
+                                )
                                 // With a panel up the sleeve is the way back to
                                 // the player, as the portrait thumbnail is.
                                 .clickable(
@@ -3139,7 +3166,7 @@ fun NowPlayingScreen(
                             val mini = dock.miniArtOnScreen() ?: return null
                             val anchor = dockFrame.anchor ?: return null
                             val offset = dock.offset() ?: return null
-                            dockFrame.offset = offset.toInt().toFloat()
+                            dockFrame.offset = offset
                             return mini.translate(
                                 -(anchor.x + boxLeftPx),
                                 -(anchor.y + dockFrame.offset - bannerTopPx),
@@ -3181,7 +3208,9 @@ fun NowPlayingScreen(
                         fun sleeveCorner(): Dp {
                             val corner = 8.dp * (1f - sleeveShown())
                             val t = dockT()
-                            return if (dock == null || t >= 1f) corner else lerp(dock.miniArtCorner(), corner, t)
+                            if (dock == null || t >= 1f) return corner
+                            val scale = dockFrame.portalScale.takeIf { it > 0.01f } ?: 1f
+                            return lerp(dock.miniArtCorner(), corner, t) / scale
                         }
 
                         // The sleeve proper — card, banner and thumbnail in turn, see
@@ -3200,24 +3229,34 @@ fun NowPlayingScreen(
                                 // zero-wide node lands on its right, and the rect below,
                                 // in left-to-right pixels, would start from there.
                                 .layout { measurable, constraints ->
-                                    // Stashed for the tile inside, which is measured
-                                    // within this, and for the player's own draw.
                                     val mini = miniInBox()
                                     val open = sleeveRect()
-                                    if (mini != null) dockFrame.ride = dockRide(open, mini)
+                                    val isDock = mini != null && open.width > 0f && open.height > 0f
+                                    if (isDock) dockFrame.ride = dockRide(open, mini!!)
                                     val rect = towardsDock(open, mini)
                                     dockFrame.miniInBox = mini
                                     dockFrame.sleeve = rect
+                                    // Measure at resting open size during dock morphs and scale on the GPU
+                                    // portal layer (eliminates per-frame relayout/snap at progress -> 0).
+                                    val measureW = if (isDock) open.width.roundToInt().coerceAtLeast(1) else rect.width.roundToInt().coerceAtLeast(1)
+                                    val measureH = if (isDock) open.height.roundToInt().coerceAtLeast(1) else rect.height.roundToInt().coerceAtLeast(1)
                                     val placeable = measurable.measure(
-                                        Constraints.fixed(rect.width.roundToInt(), rect.height.roundToInt()),
+                                        Constraints.fixed(measureW, measureH),
                                     )
                                     layout(constraints.maxWidth, 0) {
-                                        val x = rect.left.roundToInt()
-                                        val y = rect.top.roundToInt()
-                                        dockFrame.portalLeft = (boxLeftPx + x).toFloat()
-                                        dockFrame.portalScale = 1f
-                                        dockFrame.portalTop = (y - bannerTopPx).toFloat()
-                                        placeable.place(x, y)
+                                        if (isDock) {
+                                            dockFrame.portalLeft = boxLeftPx + rect.left
+                                            dockFrame.portalTop = rect.top - bannerTopPx
+                                            dockFrame.portalScale = (rect.width / open.width).coerceAtLeast(0.01f)
+                                            placeable.place(open.left.roundToInt(), open.top.roundToInt())
+                                        } else {
+                                            val x = rect.left.roundToInt()
+                                            val y = rect.top.roundToInt()
+                                            dockFrame.portalLeft = (boxLeftPx + x).toFloat()
+                                            dockFrame.portalScale = 1f
+                                            dockFrame.portalTop = (y - bannerTopPx).toFloat()
+                                            placeable.place(x, y)
+                                        }
                                     }
                                 }
                                 // While it docks the sleeve is drawn by the player
@@ -3471,6 +3510,26 @@ fun NowPlayingScreen(
                                     scaleY = idle
                                     translationX = swipeSettle.value * (1f - p())
                                 }
+                                .artworkSwipeToChangeTrack(
+                                    enabled = !queueOpen && !lyricsOpen,
+                                    swipeEnabled = { currentSwipeEnabled.value },
+                                    thresholdPx = swipeThreshold,
+                                    setOffset = setSwipeOffset,
+                                    onSwipeNext = {
+                                        if (currentControlsLocked.value) currentOnBlockedControl.value()
+                                        else {
+                                            haptics.play(Haptic.SkipNext)
+                                            currentOnNext.value()
+                                        }
+                                    },
+                                    onSwipePrevious = {
+                                        if (currentControlsLocked.value) currentOnBlockedControl.value()
+                                        else {
+                                            haptics.play(Haptic.SkipPrevious)
+                                            currentOnPrevious.value()
+                                        }
+                                    },
+                                )
                                 // Collapsed, the sleeve is the way back: tapping the
                                 // thumbnail puts the queue or the lyrics away again.
                                 .then(
@@ -4078,4 +4137,51 @@ internal fun coverOccurrence(song: Song, queue: List<Song>, index: Int): QueueEn
         queue[it].videoId == song.videoId && queue[it].queueEntryId == song.queueEntryId
     }
     return QueueEntryIdentity(song.videoId, song.queueEntryId, ordinal)
+}
+
+/**
+ * Horizontal swipe-to-skip handler attached to both portrait and landscape artwork
+ * sleeves. Activates only on clear horizontal drags so vertical sheet dismissal
+ * and queue pull-up keep priority.
+ */
+private fun Modifier.artworkSwipeToChangeTrack(
+    enabled: Boolean,
+    swipeEnabled: () -> Boolean,
+    thresholdPx: Float,
+    setOffset: (Float) -> Unit,
+    onSwipeNext: () -> Unit,
+    onSwipePrevious: () -> Unit,
+): Modifier = if (!enabled) {
+    this
+} else {
+    pointerInput(thresholdPx) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (!swipeEnabled()) return@awaitEachGesture
+            val pointer = down.id
+            var started = false
+            var totalX = 0f
+            while (!started) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == pointer }
+                    ?: return@awaitEachGesture
+                if (!change.pressed || change.isConsumed) return@awaitEachGesture
+                val moved = change.position - down.position
+                if (moved.getDistance() < viewConfiguration.touchSlop) continue
+                if (abs(moved.x) <= abs(moved.y) * 1.25f) return@awaitEachGesture
+                change.consume()
+                totalX = moved.x
+                setOffset(totalX)
+                started = true
+            }
+            val finished = drag(pointer) { change ->
+                totalX += change.positionChange().x
+                change.consume()
+                setOffset(totalX)
+            }
+            setOffset(0f)
+            if (finished && abs(totalX) >= thresholdPx) {
+                if (totalX < 0f) onSwipeNext() else onSwipePrevious()
+            }
+        }
+    }
 }

@@ -227,14 +227,16 @@ fun Modifier.iosMenuPanel(
     } else {
         shadowed.clip(IosMenuShape).background(fill)
     }
-    val rim = rimOverride ?: if (mode == ChromeSurfaceMode.LIQUID_GLASS && !colors.dark) {
-        Color.Black.copy(alpha = 0.09f)
-    } else {
-        colors.rim
-    }
+    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
+    val rim = rimOverride ?: rimColorSetting.resolve(
+        isLight = !colors.dark,
+        alpha = (if (!colors.dark && rimColorSetting == com.music.ochord.data.settings.RimColor.WHITE) 0.55f else 0.45f) *
+            rimBrightness.coerceAtLeast(0.18f),
+    )
     return surface
         .clip(IosMenuShape)
-        .border(0.5.dp, rim, IosMenuShape)
+        .border(0.6.dp, rim, IosMenuShape)
 }
 
 /** The shadow the menu panel casts. */

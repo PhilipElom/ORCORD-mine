@@ -41,6 +41,7 @@ sealed interface AppRoute {
         val shelf: HomeShelf,
         val isPlaylistsPage: Boolean = false,
         val downloadedOnly: Boolean = false,
+        val categoryKey: String = "",
     ) : AppRoute
 
     /**

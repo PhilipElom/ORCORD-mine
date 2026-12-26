@@ -103,7 +103,7 @@ private fun SkeletonLine(fraction: Float, height: Dp, modifier: Modifier = Modif
  */
 @Composable
 fun SectionHeaderSkeleton(index: Int = 0) {
-    Column(Modifier.padding(horizontal = PAGE_GUTTER, vertical = 10.dp)) {
+    Column(Modifier.padding(horizontal = LocalHomeGutter.current, vertical = 10.dp)) {
         SkeletonLine(fraction = TitleWidths[index % TitleWidths.size] * 0.7f, height = 18.dp)
     }
 }
@@ -152,7 +152,7 @@ fun LazyListScope.recentlyPlayedSkeleton() {
             BoxWithConstraints {
                 val columnWidth = trackColumnWidth(maxWidth)
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    contentPadding = PaddingValues(horizontal = LocalHomeGutter.current),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     userScrollEnabled = false,
                 ) {
@@ -173,7 +173,7 @@ private fun RecentsHeaderSkeleton() {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = PAGE_GUTTER, vertical = 10.dp),
+            .padding(horizontal = LocalHomeGutter.current, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.weight(1f)) {
@@ -194,7 +194,7 @@ fun ShelfSkeleton(index: Int = 0, cardWidth: Dp = SHELF_CARD_WIDTH, cardCorner: 
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeaderSkeleton(index = index)
         LazyRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+            contentPadding = PaddingValues(horizontal = LocalHomeGutter.current),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             userScrollEnabled = false,
         ) {

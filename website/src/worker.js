@@ -11,7 +11,7 @@ const RELEASES_PAGE = `https://github.com/${GITHUB_REPO}/releases/latest`;
 const GITHUB_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 const ALLOWED_DOWNLOAD_PREFIX = `https://github.com/${GITHUB_REPO}/releases/download/`;
 const CACHE_TTL_SECONDS = 600;
-const FALLBACK_VERSION = "v1.0";
+const FALLBACK_VERSION = "v1.2";
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",

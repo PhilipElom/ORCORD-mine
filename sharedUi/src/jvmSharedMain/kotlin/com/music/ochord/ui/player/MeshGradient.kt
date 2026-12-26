@@ -322,14 +322,18 @@ internal fun rememberArtworkColors(
     imageUrl: String?, canvasFrame: ImageBitmap?, seed: MeshPalette?, clipKey: Any? = imageUrl,
 ): MeshPalette {
     val context = LocalPlatformContext.current
-    var palette by remember(imageUrl, clipKey) { mutableStateOf(seed ?: MeshPalette(FallbackColors)) }
+    var palette by remember(imageUrl, clipKey) {
+        mutableStateOf(seed ?: cachedArtworkPalette(imageUrl) ?: MeshPalette(FallbackColors))
+    }
 
     LaunchedEffect(imageUrl, clipKey) {
         if (imageUrl == null || seed != null) return@LaunchedEffect
-        val next = cachedArtworkPalette(imageUrl) ?: run {
-            val bitmap = loadArtworkPaletteBitmap(context, imageUrl) ?: return@LaunchedEffect
-            withContext(Dispatchers.Default) { MeshPalette(paletteOf(bitmap)) }
+        cachedArtworkPalette(imageUrl)?.let { cached ->
+            palette = cached
+            return@LaunchedEffect
         }
+        val bitmap = loadArtworkPaletteBitmap(context, imageUrl) ?: return@LaunchedEffect
+        val next = withContext(Dispatchers.Default) { MeshPalette(paletteOf(bitmap)) }
         artworkPaletteCache[imageUrl] = next
         palette = next
     }
@@ -346,9 +350,9 @@ internal fun rememberArtworkColors(
     return palette
 }
 
-// Keep quantized still palettes ready for ambient handoff, not just their 128px decodes.
+// Keep quantized still palettes ready for instant reopen & smooth skipping without re-extraction.
 private val artworkPaletteCache = object : LinkedHashMap<String, MeshPalette>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, MeshPalette>) = size > 8
+    override fun removeEldestEntry(eldest: Map.Entry<String, MeshPalette>) = size > 128
 }
 
 internal fun cachedArtworkPalette(imageUrl: String?): MeshPalette? = imageUrl?.let(artworkPaletteCache::get)

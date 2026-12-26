@@ -78,8 +78,8 @@ object AppUpdateChecker {
     @Volatile
     private var activeCall: Call? = null
 
-    /** Release checking against the upstream author repository is disabled in this custom build. */
-    private val RELEASE_REPOS = emptyList<String>()
+    /** GitHub repositories checked on launch for newer OCHORD releases. */
+    private val RELEASE_REPOS = listOf("moaajib/OCHORD")
 
     private fun releasesUrl(repo: String) = "https://api.github.com/repos/$repo/releases"
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
@@ -309,7 +309,7 @@ object AppUpdateChecker {
         _download.value = DownloadState.Downloading(0f)
 
         val dir = File(context.cacheDir, CACHE_SUBDIR).apply { mkdirs() }
-        val target = File(dir, "bitchord-${info.version}.apk")
+        val target = File(dir, "ochord-${info.version}.apk")
         val partial = File(dir, target.name + PARTIAL_SUFFIX)
         // Drop anything that isn't this version's partial download.
         dir.listFiles()?.forEach { if (it != partial) it.delete() }

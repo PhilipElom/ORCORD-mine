@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -70,12 +71,15 @@ fun AccountProfileSelector(
     onRemoveAccount: (GoogleAccountSession) -> Unit,
     onOpenSettings: () -> Unit,
     onDismiss: () -> Unit,
+    anchorBottomStart: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     var managing by remember { mutableStateOf(false) }
     var closing by remember { mutableStateOf(false) }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
+    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
     val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     val enterScale = remember { Animatable(0.88f) }
@@ -117,16 +121,29 @@ fun AccountProfileSelector(
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .statusBarsPadding()
-                .padding(top = 50.dp, end = PAGE_GUTTER)
+                .align(if (anchorBottomStart) Alignment.BottomStart else Alignment.TopEnd)
+                .then(
+                    if (anchorBottomStart) {
+                        Modifier
+                            .windowInsetsPadding(floatingBarInsets)
+                            .padding(start = 18.dp, bottom = 76.dp)
+                    } else {
+                        Modifier
+                            .statusBarsPadding()
+                            .padding(top = 50.dp, end = PAGE_GUTTER)
+                    },
+                )
                 .widthIn(min = 248.dp, max = 276.dp)
                 .heightIn(max = 460.dp)
                 .graphicsLayer {
                     val s = enterScale.value
                     scaleX = s
                     scaleY = s
-                    transformOrigin = TransformOrigin(0.92f, 0.0f)
+                    transformOrigin = if (anchorBottomStart) {
+                        TransformOrigin(0.15f, 1.0f)
+                    } else {
+                        TransformOrigin(0.92f, 0.0f)
+                    }
                 }
                 .iosMenuShadow(shape)
                 .clip(shape)
@@ -138,8 +155,11 @@ fun AccountProfileSelector(
                     fallbackColor = if (dark) Color(0xFF1C1C1E) else Color.White,
                 )
                 .border(
-                    0.5.dp,
-                    if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
+                    0.6.dp,
+                    rimColorSetting.resolve(
+                        isLight = !dark,
+                        alpha = (if (dark) 0.42f else 0.50f) * rimBrightness.coerceAtLeast(0.18f),
+                    ),
                     shape,
                 )
                 .clickable(

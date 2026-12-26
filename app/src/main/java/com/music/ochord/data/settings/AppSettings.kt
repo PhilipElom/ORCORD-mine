@@ -302,7 +302,7 @@ object AppSettings {
      * them, in the background. Off by default: it spends data and storage
      * without being asked each time. See [com.music.ochord.download.PlaylistSync].
      */
-    val syncDownloadedPlaylists = MutableStateFlow(false)
+    val syncDownloadedPlaylists = MutableStateFlow(true)
 
     /**
      * Keep every liked song downloaded: the account's Liked Music is fetched
@@ -310,17 +310,17 @@ object AppSettings {
      * reason as [syncDownloadedPlaylists], which does the work for it — see
      * [com.music.ochord.download.PlaylistSync].
      */
-    val downloadLikedSongs = MutableStateFlow(false)
+    val downloadLikedSongs = MutableStateFlow(true)
 
     /**
      * Prefer enabled addon sources first for downloads (even when quality is
      * Standard or the addon bitrate doesn't exceed YouTube's AAC floor),
      * falling back to YouTube only when no addon has the track.
      */
-    val directSourceDownload = MutableStateFlow(false)
+    val directSourceDownload = MutableStateFlow(true)
 
     /** Automatically download pinned playlists and newly added songs inside them. */
-    val autoDownloadPinnedPlaylists = MutableStateFlow(false)
+    val autoDownloadPinnedPlaylists = MutableStateFlow(true)
 
     /** Whether the active network charges for data. `null` while offline. */
     val meteredConnection = MutableStateFlow<Boolean?>(null)
@@ -426,7 +426,7 @@ object AppSettings {
      * Keep music playing smoothly while a better addon stream is prepared and
      * verified on the spare player. Exclusive DAC output stays Bit-Perfect.
      */
-    val seamlessQualityUpgrade = MutableStateFlow(false)
+    val seamlessQualityUpgrade = MutableStateFlow(true)
 
     /**
      * While Exclusive DAC / Bit-Perfect output is active, keep the current
@@ -434,7 +434,7 @@ object AppSettings {
      */
     val bitPerfectWaitForNextTrack = MutableStateFlow(true)
 
-    val directSourceStream = MutableStateFlow(true)
+    val directSourceStream = MutableStateFlow(false)
 
     /**
      * The listener's word that their YouTube account has Premium, and that
@@ -497,14 +497,14 @@ object AppSettings {
 
     val playbackSpeed = MutableStateFlow(1.0f)
 
-    val themeMode = MutableStateFlow(ThemeMode.LIGHT)
+    val themeMode = MutableStateFlow(ThemeMode.SYSTEM)
     val appFont = MutableStateFlow(AppFont.DEFAULT)
 
     /** Keep playing similar music once the queue runs out. */
     val autoplay = MutableStateFlow(true)
 
     /** Whether the queue is held in shuffled order (Mix button). */
-    val shuffleEnabled = MutableStateFlow(true)
+    val shuffleEnabled = MutableStateFlow(false)
 
     /** Repeat mode for the player — Off, All, or One. */
     val repeatMode = MutableStateFlow(Player.REPEAT_MODE_OFF)
@@ -519,10 +519,10 @@ object AppSettings {
     val showListenTogetherButton = MutableStateFlow(false)
 
     /** Keep the screen awake while the Now Playing sheet is open (legacy boolean mirror). */
-    val keepScreenOn = MutableStateFlow(true)
+    val keepScreenOn = MutableStateFlow(false)
 
     /** Off | Now Playing | Always. */
-    val keepScreenOnMode = MutableStateFlow(KeepScreenOnMode.NOW_PLAYING)
+    val keepScreenOnMode = MutableStateFlow(KeepScreenOnMode.OFF)
 
     /** Dynamically tints key UI accents from the playing track's artwork. */
     val dynamicColorAccent = MutableStateFlow(false)
@@ -546,7 +546,7 @@ object AppSettings {
     val hidePlayerHandle = MutableStateFlow(true)
 
     /** Hides the device status bar while the main player is open. */
-    val hideStatusBarInPlayer = MutableStateFlow(true)
+    val hideStatusBarInPlayer = MutableStateFlow(false)
 
     /** Hides the "Playing from" / "Played by" caption at the top of the main player (locked on). */
     val hideSongStatus = MutableStateFlow(true)
@@ -555,13 +555,13 @@ object AppSettings {
     val lyricsCardLogo = MutableStateFlow(true)
 
     /** Show previously played songs above Now playing in the queue. */
-    val showQueueHistory = MutableStateFlow(false)
+    val showQueueHistory = MutableStateFlow(true)
 
     /** Show the Audio Output (pipeline) icon on the main player bottom bar (mutually exclusive with Cast). */
-    val showAudioOutputButton = MutableStateFlow(true)
+    val showAudioOutputButton = MutableStateFlow(false)
 
     /** Show the Cast icon on the main player bottom bar (mutually exclusive with Audio Output). */
-    val showCastButton = MutableStateFlow(false)
+    val showCastButton = MutableStateFlow(true)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue (locked on). */
     val swipeToPlayNext = MutableStateFlow(true)
@@ -574,13 +574,13 @@ object AppSettings {
      * when one has it and YouTube Music's own audio version otherwise — see
      * [com.music.ochord.playback.MusicOnlyPlayback].
      */
-    val preferMusicOnly = MutableStateFlow(false)
+    val preferMusicOnly = MutableStateFlow(true)
 
     /** Home's Recents shelf. */
     val hideRecents = MutableStateFlow(false)
 
     /** Music videos come off the Home feed, along with any shelf left with nothing else on it. */
-    val hideHomeVideos = MutableStateFlow(false)
+    val hideHomeVideos = MutableStateFlow(true)
 
     /** Home's Top Picks for You shelf. */
     val hideTopPicks = MutableStateFlow(false)
@@ -590,39 +590,91 @@ object AppSettings {
      * most, the shelf YouTube Music's own apps now call Speed dial — drawn as
      * a grid at the head of Home. Off keeps it as the feed sends it.
      */
-    val homeSpeedDial = MutableStateFlow(true)
+    val homeSpeedDial = MutableStateFlow(false)
     val homeMixesDial = MutableStateFlow(true)
     val homeFeelingLucky = MutableStateFlow(true)
 
     /** Home's row of category chips (Podcasts, Romance, Relax…) at the top of the feed. */
-    val hideHomeChips = MutableStateFlow(false)
+    val hideHomeChips = MutableStateFlow(true)
 
     /** Home's Find Your Mood shelf. Explore's moods are a page the listener opened, so they stay. */
     val hideHomeMoods = MutableStateFlow(false)
 
     /** Whether the Local Music folder row is shown in Library. */
-    val showLocalMusic = MutableStateFlow(true)
+    val showLocalMusic = MutableStateFlow(false)
 
-    /** Floating navigation bar width fraction (0.72..1.0) and vertical padding/height adjustment. */
-    val navBarWidthFraction = MutableStateFlow(1.0f)
-    val navBarHeightDp = MutableStateFlow(5)
+    /** Floating navigation bar width (200..1000 dp, clamped to screen width) and height delta (-6..28 dp). */
+    const val MIN_BAR_WIDTH_DP = 200
+    const val MAX_BAR_WIDTH_DP = 1000
+    const val DEFAULT_BAR_WIDTH_DP = 440
+    const val BASE_NAV_BAR_HEIGHT_DP = 62
+    const val MIN_NAV_BAR_HEIGHT_DP = -6
+    const val MAX_NAV_BAR_HEIGHT_DP = 28
+    const val DEFAULT_NAV_BAR_HEIGHT_DP = 3
+    const val MIN_TABLET_NAV_BAR_HEIGHT_DP = 36
+    const val MAX_TABLET_NAV_BAR_HEIGHT_DP = 90
+    const val MIN_MINI_PLAYER_HEIGHT_DP = 20
+    const val MAX_MINI_PLAYER_HEIGHT_DP = 152
+    const val DEFAULT_MINI_PLAYER_HEIGHT_DP = 51
 
-    /** Mini player bar width fraction (0.72..1.0) and row height in dp (48..76). */
-    val miniPlayerWidthFraction = MutableStateFlow(1.0f)
-    val miniPlayerHeightDp = MutableStateFlow(60)
+    const val MIN_MINI_PLAYER_CONTENT_OFFSET_DP = -220
+    const val MAX_MINI_PLAYER_CONTENT_OFFSET_DP = 220
+    const val DEFAULT_MINI_PLAYER_CONTENT_OFFSET_DP = 2
 
-    /** Mini player cover artwork size in dp (20..60, default 30). */
-    const val MIN_MINI_PLAYER_ART_SIZE_DP = 20
-    const val MAX_MINI_PLAYER_ART_SIZE_DP = 60
-    const val DEFAULT_MINI_PLAYER_ART_SIZE_DP = 30
+    const val MIN_MINI_PLAYER_ICON_SIZE_DP = 12
+    const val MAX_MINI_PLAYER_ICON_SIZE_DP = 36
+    const val DEFAULT_MINI_PLAYER_ICON_SIZE_DP = 30
+    const val TABLET_DEFAULT_MINI_PLAYER_ICON_SIZE_DP = 30
+    const val TABLET_DEFAULT_MINI_PLAYER_ART_SIZE_DP = 35
+
+    const val TABLET_DEFAULT_NAV_BAR_WIDTH_DP = 493
+    const val TABLET_DEFAULT_BAR_WIDTH_DP = 700
+    const val TABLET_DEFAULT_BAR_HEIGHT_DP = 60
+    const val TABLET_DEFAULT_NAV_HEIGHT_DELTA_DP = 0
+
+    val navBarWidthDp = MutableStateFlow(DEFAULT_BAR_WIDTH_DP)
+    /** Delta in dp (-6..28) applied to Normal Mode nav bar; exact outer dp is BASE_NAV_BAR_HEIGHT_DP + delta. */
+    val navBarHeightDp = MutableStateFlow(DEFAULT_NAV_BAR_HEIGHT_DP)
+    /** Exact outer height in dp (36..90) for Tablet Mode navigation bar. */
+    val tabletNavBarHeightDp = MutableStateFlow(TABLET_DEFAULT_BAR_HEIGHT_DP)
+
+    /** Mini player bar width (200..1000 dp, clamped to screen width) and row height in dp (20..152). */
+    val miniPlayerWidthDp = MutableStateFlow(DEFAULT_BAR_WIDTH_DP)
+    val miniPlayerHeightDp = MutableStateFlow(DEFAULT_MINI_PLAYER_HEIGHT_DP)
+
+    /** Action icon size in dp (12..36) for all Mini-Player controls (persisted separately per mode). */
+    val miniPlayerIconSizeDp = MutableStateFlow(DEFAULT_MINI_PLAYER_ICON_SIZE_DP)
+
+    /** Horizontal shift (dp) for the mini cover art + title + artist block inside the Mini-Player. */
+    val miniPlayerContentOffsetDp = MutableStateFlow(DEFAULT_MINI_PLAYER_CONTENT_OFFSET_DP)
+
+    /** Master Tablet Mode toggle (Apple Music–style 3-zone mini player, 700×60 dp bars, optional top nav pill). */
+    val tabletMode = MutableStateFlow(false)
+    val tabletNavBarAtTop = MutableStateFlow(true)
+    val tabletMiniShowShuffleRepeat = MutableStateFlow(true)
+    val tabletMiniShowMenu = MutableStateFlow(true)
+    val tabletMiniShowLyrics = MutableStateFlow(true)
+    val tabletMiniShowAutoplay = MutableStateFlow(true)
+
+    /** Mini player cover artwork size in dp (30..100, default 32). */
+    const val MIN_MINI_PLAYER_ART_SIZE_DP = 30
+    const val MAX_MINI_PLAYER_ART_SIZE_DP = 100
+    const val DEFAULT_MINI_PLAYER_ART_SIZE_DP = 32
     val miniPlayerArtSizeDp = MutableStateFlow(DEFAULT_MINI_PLAYER_ART_SIZE_DP)
 
     /** Main Player audio quality badge background opacity (0f..1f). */
-    const val DEFAULT_QUALITY_BADGE_OPACITY = 0.16f
+    const val DEFAULT_QUALITY_BADGE_OPACITY = 0.10f
     val qualityBadgeOpacity = MutableStateFlow(DEFAULT_QUALITY_BADGE_OPACITY)
 
+    /** Whether horizontal swipe on the Main Player artwork / Mini-Player skips tracks. */
+    val swipeToChangeTrack = MutableStateFlow(true)
+
+    /** Linked size + font-weight/depth factor (0f..1f) for Top Tablet Navigation Bar tabs & icons. */
+    const val DEFAULT_TOP_NAV_SIZE_DEPTH = 0.60f
+    val topNavSizeDepth = MutableStateFlow(DEFAULT_TOP_NAV_SIZE_DEPTH)
+
     /** Scroll-collapsing Navigation Bar + Mini Player when Liquid Glass is ON. */
-    val animatedNavBar = MutableStateFlow(true)
+    val animatedNavBar = MutableStateFlow(false)
 
     /** Content country override ISO-3166 code (empty = Automatic). */
     val contentCountry = MutableStateFlow("")
@@ -637,28 +689,31 @@ object AppSettings {
     val swapTranslatedLyrics = MutableStateFlow(false)
 
     /** Specular rim highlight brightness for Navigation Bar & Mini Player (0f..1f). */
-    const val DEFAULT_RIM_BRIGHTNESS = 0.50f
+    const val DEFAULT_RIM_BRIGHTNESS = 0.15f
     val rimBrightness = MutableStateFlow(DEFAULT_RIM_BRIGHTNESS)
+
+    /** Rim edge highlight color across Navigation Bar, Mini Player, Sidebar, and frosted/liquid glass menus. */
+    val rimColor = MutableStateFlow(RimColor.GREY)
 
     /** Tint opacity/transparency for Navigation Bar & Mini Player (0f..1f, default 0.50 matching deep frost). */
     const val DEFAULT_BAR_OPACITY = 0.50f
     val barOpacity = MutableStateFlow(DEFAULT_BAR_OPACITY)
 
     /** Tint opacity/transparency for 3-dot menus, long-press menus, dialogs & popups (0f..1f). */
-    const val DEFAULT_MENU_OPACITY = 0.50f
+    const val DEFAULT_MENU_OPACITY = 0.51f
     val menuOpacity = MutableStateFlow(DEFAULT_MENU_OPACITY)
 
     /** Mini player cover artwork shape style. */
-    val miniPlayerArtStyle = MutableStateFlow(MiniPlayerArtStyle.CIRCLE)
+    val miniPlayerArtStyle = MutableStateFlow(MiniPlayerArtStyle.ROUNDED)
 
     /** Whether the mini player cover art rotates continuously while playing. */
-    val miniPlayerSpinningArt = MutableStateFlow(true)
+    val miniPlayerSpinningArt = MutableStateFlow(false)
 
     /**
      * Player open/close animation speed level (0..4):
      * 0 = Very Slow, 1 = Classic BitChord, 2 = Smooth (default), 3 = Snappy, 4 = Instant.
      */
-    val playerSlideSpeed = MutableStateFlow(4)
+    val playerSlideSpeed = MutableStateFlow(2)
     /** Normalized playlist IDs whose sync warning banner / Retry menu item were explicitly skipped by the user. */
     val dismissedSyncBanners = MutableStateFlow<Set<String>>(emptySet())
 
@@ -678,11 +733,28 @@ object AppSettings {
             HomeSectionPref(key = "shelf:listen again", title = "Speed dial"),
             HomeSectionPref(key = "recents", title = "Recents"),
             HomeSectionPref(key = "find_your_mood", title = "Find Your Mood"),
-            HomeSectionPref(key = "shelf:shows for you", title = "Shows for you"),
-            HomeSectionPref(key = "shelf:new releases", title = "New releases"),
-            HomeSectionPref(key = "shelf:song mixes", title = "Song mixes"),
-            HomeSectionPref(key = "shelf:trending community playlists", title = "Trending community playlists"),
             HomeSectionPref(key = "shelf:from your library", title = "From your library"),
+            HomeSectionPref(key = "shelf:shows for you", title = "Shows for you", visible = false),
+            HomeSectionPref(key = "shelf:new releases", title = "New releases", visible = false),
+            HomeSectionPref(key = "shelf:song mixes", title = "Song mixes", visible = false),
+            HomeSectionPref(key = "shelf:trending community playlists", title = "Trending community playlists", visible = false),
+            HomeSectionPref(key = "shelf:albums & singles", title = "Albums & singles", visible = false),
+            HomeSectionPref(key = "shelf:music videos", title = "Music videos", visible = false),
+            HomeSectionPref(key = "shelf:trending songs for you", title = "Trending songs for you", visible = false),
+            HomeSectionPref(key = "shelf:trending", title = "Trending", visible = false),
+            HomeSectionPref(key = "shelf:new music videos", title = "New music videos", visible = false),
+            HomeSectionPref(key = "shelf:covers and remixes", title = "Covers and remixes", visible = false),
+            HomeSectionPref(key = "shelf:forgotten favorites", title = "Forgotten favorites", visible = false),
+            HomeSectionPref(key = "shelf:long listens", title = "Long listens", visible = false),
+            HomeSectionPref(key = "shelf:live performances", title = "Live performances", visible = false),
+            HomeSectionPref(key = "shelf:music videos for you", title = "Music videos for you", visible = false),
+            HomeSectionPref(key = "shelf:new albums & singles", title = "New albums & singles", visible = false),
+            HomeSectionPref(key = "shelf:listen together", title = "Listen together", visible = false),
+            HomeSectionPref(key = "shelf:from the community", title = "From the community", visible = false),
+            HomeSectionPref(key = "shelf:albums for you", title = "Albums for you", visible = false),
+            HomeSectionPref(key = "shelf:featured playlists for you", title = "Featured playlists for you", visible = false),
+            HomeSectionPref(key = "shelf:mixed for you", title = "Mixed for you", visible = false),
+            HomeSectionPref(key = "shelf:your daily discover", title = "Your daily discover", visible = false),
         ),
     )
 
@@ -716,7 +788,7 @@ object AppSettings {
      * much for: the bar's rim, shadow, tint and motion all stay. A Liquid Glass
      * option, honoured only while [liquidGlass] is on.
      */
-    val glassPerformance = MutableStateFlow(true)
+    val glassPerformance = MutableStateFlow(false)
 
     /** Reactive Liquid Glass physics/animations on Navigation Bar & Mini Player (shown only when Liquid Glass is ON). */
     val liquidGlassAnimation = MutableStateFlow(true)
@@ -726,7 +798,7 @@ object AppSettings {
      * just below them, instead of fading it to the page colour. Standalone
      * option; Reduce dynamic blur overrides it.
      */
-    val progressiveBlur = MutableStateFlow(true)
+    val progressiveBlur = MutableStateFlow(false)
 
     /** Blurs unfocused lyric lines, keeping the active line sharp. */
     val lyricsBlur = MutableStateFlow(true)
@@ -743,7 +815,7 @@ object AppSettings {
      * but it is the better default, and most tracks resolve to no canvas at
      * all. See [CanvasRepository][com.music.ochord.data.canvas.CanvasRepository].
      */
-    val animatedCanvas = MutableStateFlow(true)
+    val animatedCanvas = MutableStateFlow(false)
 
     /**
      * Whether [animatedCanvas] is allowed to actually stream on a metered
@@ -764,12 +836,12 @@ object AppSettings {
     val disableSpotifyCanvas = MutableStateFlow(false)
 
     /** Automatically collapses the lower controls after Spotify Canvas settles. */
-    val spotifyCanvasAutoHide = MutableStateFlow(true)
+    val spotifyCanvasAutoHide = MutableStateFlow(false)
 
     /** Tries Spotify before Apple Music and the other animated-art providers. */
-    val prioritizeSpotifyCanvas = MutableStateFlow(false)
-    val effectiveSpotifyCanvasAutoHide = MutableStateFlow(true)
-    val effectivePrioritizeSpotifyCanvas = MutableStateFlow(false)
+    val prioritizeSpotifyCanvas = MutableStateFlow(true)
+    val effectiveSpotifyCanvasAutoHide = MutableStateFlow(false)
+    val effectivePrioritizeSpotifyCanvas = MutableStateFlow(true)
 
     private fun updateEffectiveSpotifyCanvasSettings() {
         effectiveSpotifyCanvasAutoHide.value = spotifyCanvasAutoHide.value && !disableSpotifyCanvas.value
@@ -820,7 +892,7 @@ object AppSettings {
      * its cost (blobs that drift are a full-screen blur redrawn while they move,
      * where a mesh is drawn once per track and then composited).
      */
-    val playerTheme = MutableStateFlow(PlayerTheme.DOMINANT_WASH)
+    val playerTheme = MutableStateFlow(PlayerTheme.APPLE_DYNAMIC)
 
     /** Restores the expanded player to the surface the listener left open. */
     val lastPlayerScreen = MutableStateFlow(LastPlayerScreen.MAIN)
@@ -888,12 +960,17 @@ object AppSettings {
     // ── Library ─────────────────────────────────────────────────────────────
 
     /** Hides short clips, recorder output and non-music formats from Local Music. */
-    val filterNonMusicAudio = MutableStateFlow(true)
+    val filterNonMusicAudio = MutableStateFlow(false)
 
     val localMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val downloadedMusicSort = MutableStateFlow(LocalMusicSort.TITLE_ASC)
     val localMusicViewType = MutableStateFlow(LibraryViewType.LIST)
-    val downloadedMusicViewType = MutableStateFlow(LibraryViewType.LIST)
+    val downloadedMusicViewType = MutableStateFlow(LibraryViewType.GRID)
+    val libraryMainViewType = MutableStateFlow(LibraryViewType.GRID)
+    val downloadedLibraryViewType = MutableStateFlow(LibraryViewType.GRID)
+    val playlistsViewType = MutableStateFlow(LibraryViewType.LIST)
+    val albumsViewType = MutableStateFlow(LibraryViewType.GRID)
+    val artistsViewType = MutableStateFlow(LibraryViewType.GRID)
     /** Layout used by the Recents shelf on Play; compact tracks are the default. */
     val librarySort = MutableStateFlow(LibrarySort.DEFAULT)
 
@@ -951,11 +1028,20 @@ object AppSettings {
     /** How many playlists [pinnedPlaylists] can hold at once (3×2 grid). */
     const val MAX_PINNED_PLAYLISTS = 6
 
+    val DEFAULT_LIBRARY_CATEGORY_ORDER = listOf(
+        "app:playlists",
+        "app:albums",
+        "local:downloads",
+        "app:artists",
+        "app:spotify",
+    )
+    val DEFAULT_HIDDEN_LIBRARY_CATEGORIES = setOf("app:spotify")
+
     /** Custom display order of Library category browseIds (empty = default order). */
-    val libraryCategoryOrder = MutableStateFlow<List<String>>(emptyList())
+    val libraryCategoryOrder = MutableStateFlow<List<String>>(DEFAULT_LIBRARY_CATEGORY_ORDER)
 
     /** BrowseIds of Library categories unchecked/hidden via Edit Categories. */
-    val hiddenLibraryCategories = MutableStateFlow<Set<String>>(emptySet())
+    val hiddenLibraryCategories = MutableStateFlow<Set<String>>(DEFAULT_HIDDEN_LIBRARY_CATEGORIES)
 
     // ── Scrobbling ──────────────────────────────────────────────────────
 
@@ -1218,10 +1304,10 @@ object AppSettings {
         downloadQuality.value = readDownloadQuality()
         wifiOnlyDownloads.value = prefs.getBoolean(KEY_WIFI_ONLY_DOWNLOADS, false)
         exportDownloads.value = prefs.getBoolean(KEY_EXPORT_DOWNLOADS, false)
-        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, false)
-        downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, false)
-        directSourceDownload.value = prefs.getBoolean(KEY_DIRECT_SOURCE_DOWNLOAD, false)
-        autoDownloadPinnedPlaylists.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_PINNED_PLAYLISTS, false)
+        syncDownloadedPlaylists.value = prefs.getBoolean(KEY_SYNC_DOWNLOADED_PLAYLISTS, true)
+        downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, true)
+        directSourceDownload.value = prefs.getBoolean(KEY_DIRECT_SOURCE_DOWNLOAD, true)
+        autoDownloadPinnedPlaylists.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_PINNED_PLAYLISTS, true)
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
         HapticsSettings.enabled = hapticFeedbackEnabled.value
@@ -1241,9 +1327,9 @@ object AppSettings {
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
         forceDolbyAtmos.value = prefs.getBoolean(KEY_FORCE_DOLBY_ATMOS, true)
-        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, true)
+        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
         // Mutual exclusion: only Direct Source Stream OR Seamless Quality Upgrade may be ON.
-        val storedSeamless = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, false)
+        val storedSeamless = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, true)
         seamlessQualityUpgrade.value = if (directSourceStream.value) false else storedSeamless
         bitPerfectWaitForNextTrack.value = prefs.getBoolean(KEY_BIT_PERFECT_WAIT_NEXT_TRACK, true)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, true)
@@ -1260,20 +1346,20 @@ object AppSettings {
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
-            ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: ThemeMode.LIGHT.name)
-        }.getOrDefault(ThemeMode.LIGHT)
+            ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: ThemeMode.SYSTEM.name)
+        }.getOrDefault(ThemeMode.SYSTEM)
         appFont.value = runCatching {
             AppFont.valueOf(prefs.getString(KEY_APP_FONT, null) ?: AppFont.DEFAULT.name)
         }.getOrDefault(AppFont.DEFAULT)
         autoplay.value = prefs.getBoolean(KEY_AUTOPLAY, true)
-        shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, true)
+        shuffleEnabled.value = prefs.getBoolean(KEY_SHUFFLE_ENABLED, false)
         repeatMode.value = prefs.getInt(KEY_REPEAT_MODE, Player.REPEAT_MODE_OFF)
         showNerdStats.value = false
         showBestPart.value = false
         showListenTogetherButton.value = false
         val loadedKeepMode = prefs.getString(KEY_KEEP_SCREEN_ON_MODE, null)?.let { raw ->
             runCatching { KeepScreenOnMode.valueOf(raw) }.getOrNull()
-        } ?: if (prefs.getBoolean(KEY_KEEP_SCREEN_ON, true)) {
+        } ?: if (prefs.getBoolean(KEY_KEEP_SCREEN_ON, false)) {
             KeepScreenOnMode.NOW_PLAYING
         } else {
             KeepScreenOnMode.OFF
@@ -1289,36 +1375,48 @@ object AppSettings {
         stopOnTaskRemoved.value = true
         hideVolumeBar.value = true
         hidePlayerHandle.value = true
-        hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, true)
+        hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = true
         lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
-        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, false)
-        showAudioOutputButton.value = prefs.getBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, true)
-        showCastButton.value = prefs.getBoolean(KEY_SHOW_CAST_BUTTON, false)
+        showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, true)
+        showAudioOutputButton.value = prefs.getBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, false)
+        showCastButton.value = prefs.getBoolean(KEY_SHOW_CAST_BUTTON, true)
         if (showCastButton.value && showAudioOutputButton.value) {
             showAudioOutputButton.value = false
         }
         swipeToPlayNext.value = true
         dontRepeatSuggestions.value = true
-        preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, false)
+        preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, true)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
-        hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, false)
+        hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, true)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
-        homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, true)
+        homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, false)
         homeMixesDial.value = prefs.getBoolean(KEY_HOME_MIXES_DIAL, true)
         homeFeelingLucky.value = prefs.getBoolean(KEY_HOME_FEELING_LUCKY, true)
-        hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, false)
+        hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, true)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
-        showLocalMusic.value = prefs.getBoolean(KEY_SHOW_LOCAL_MUSIC, true)
-        navBarWidthFraction.value = prefs.getFloat(KEY_NAV_BAR_WIDTH, 1.0f).coerceIn(0.72f, 1.0f)
-        navBarHeightDp.value = prefs.getInt(KEY_NAV_BAR_HEIGHT, 5).coerceIn(-6, 14)
-        miniPlayerWidthFraction.value = prefs.getFloat(KEY_MINI_PLAYER_WIDTH, 1.0f).coerceIn(0.72f, 1.0f)
-        miniPlayerHeightDp.value = prefs.getInt(KEY_MINI_PLAYER_HEIGHT, 60).coerceIn(48, 76)
-        miniPlayerArtSizeDp.value = prefs.getInt(KEY_MINI_PLAYER_ART_SIZE, DEFAULT_MINI_PLAYER_ART_SIZE_DP)
-            .coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
+        showLocalMusic.value = prefs.getBoolean(KEY_SHOW_LOCAL_MUSIC, false)
+        tabletMode.value = prefs.getBoolean(KEY_TABLET_MODE, false)
+        tabletNavBarAtTop.value = prefs.getBoolean(KEY_TABLET_NAV_BAR_AT_TOP, true)
+        tabletMiniShowShuffleRepeat.value = prefs.getBoolean(KEY_TABLET_MINI_SHUFFLE_REPEAT, true)
+        tabletMiniShowMenu.value = prefs.getBoolean(KEY_TABLET_MINI_MENU, true)
+        tabletMiniShowLyrics.value = prefs.getBoolean(KEY_TABLET_MINI_LYRICS, true)
+        tabletMiniShowAutoplay.value = prefs.getBoolean(KEY_TABLET_MINI_AUTOPLAY, true)
+        navBarHeightDp.value = prefs.getInt(KEY_NAV_BAR_HEIGHT, DEFAULT_NAV_BAR_HEIGHT_DP)
+            .coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
+        tabletNavBarHeightDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
+            .coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
+        loadBarDimensionsForMode(tabletMode.value)
         qualityBadgeOpacity.value = prefs.getFloat(KEY_QUALITY_BADGE_OPACITY, DEFAULT_QUALITY_BADGE_OPACITY)
             .coerceIn(0f, 1f)
-        animatedNavBar.value = prefs.getBoolean(KEY_ANIMATED_NAV_BAR, true)
+        animatedNavBar.value = if (tabletMode.value) {
+            false
+        } else {
+            prefs.getBoolean(KEY_ANIMATED_NAV_BAR, false)
+        }
+        swipeToChangeTrack.value = prefs.getBoolean(KEY_SWIPE_TO_CHANGE_TRACK, true)
+        topNavSizeDepth.value = prefs.getFloat(KEY_TOP_NAV_SIZE_DEPTH, DEFAULT_TOP_NAV_SIZE_DEPTH)
+            .coerceIn(0f, 1f)
         contentCountry.value = prefs.getString(KEY_CONTENT_COUNTRY, "").orEmpty()
         debugLoggingEnabled.value = prefs.getBoolean(KEY_DEBUG_LOGGING, false)
         lyricsTranslationLanguage.value = prefs.getString(KEY_LYRICS_TRANSLATION_LANG, "").orEmpty()
@@ -1326,13 +1424,16 @@ object AppSettings {
         autoRomanizeLyrics.value = prefs.getBoolean(KEY_AUTO_ROMANIZE_LYRICS, false)
         swapTranslatedLyrics.value = prefs.getBoolean(KEY_SWAP_TRANSLATED_LYRICS, false)
         rimBrightness.value = prefs.getFloat(KEY_RIM_BRIGHTNESS, DEFAULT_RIM_BRIGHTNESS).coerceIn(0f, 1f)
+        rimColor.value = runCatching {
+            RimColor.valueOf(prefs.getString(KEY_RIM_COLOR, null).orEmpty())
+        }.getOrDefault(RimColor.GREY)
         barOpacity.value = prefs.getFloat(KEY_BAR_OPACITY, DEFAULT_BAR_OPACITY).coerceIn(0f, 1f)
         menuOpacity.value = prefs.getFloat(KEY_MENU_OPACITY, DEFAULT_MENU_OPACITY).coerceIn(0f, 1f)
         miniPlayerArtStyle.value = runCatching {
             MiniPlayerArtStyle.valueOf(prefs.getString(KEY_MINI_PLAYER_ART_STYLE, null).orEmpty())
-        }.getOrDefault(MiniPlayerArtStyle.CIRCLE)
-        miniPlayerSpinningArt.value = prefs.getBoolean(KEY_MINI_PLAYER_SPINNING, true)
-        playerSlideSpeed.value = prefs.getInt(KEY_PLAYER_SLIDE_SPEED, 4).coerceIn(0, 4)
+        }.getOrDefault(MiniPlayerArtStyle.ROUNDED)
+        miniPlayerSpinningArt.value = prefs.getBoolean(KEY_MINI_PLAYER_SPINNING, false)
+        playerSlideSpeed.value = prefs.getInt(KEY_PLAYER_SLIDE_SPEED, 2).coerceIn(0, 4)
         com.music.ochord.ui.components.AppMotion.setLevel(playerSlideSpeed.value)
         dismissedSyncBanners.value = readDismissedSyncBanners()
         showNavHome.value = prefs.getBoolean(KEY_SHOW_NAV_HOME, true)
@@ -1350,20 +1451,20 @@ object AppSettings {
         reduceDynamicBlur.value = prefs.getBoolean(KEY_REDUCE_BLUR, false)
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
-        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, true)
+        glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         liquidGlassAnimation.value = prefs.getBoolean(KEY_LIQUID_GLASS_ANIMATION, true)
-        progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, true)
+        progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         if (highPerformanceMode.value) {
             reduceDynamicBlur.value = false
         }
-        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, true)
+        animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
-        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, true)
-        prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, false)
+        spotifyCanvasAutoHide.value = prefs.getBoolean(KEY_SPOTIFY_CANVAS_AUTO_HIDE, false)
+        prioritizeSpotifyCanvas.value = prefs.getBoolean(KEY_PRIORITIZE_SPOTIFY_CANVAS, true)
         updateEffectiveSpotifyCanvasSettings()
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
         portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
@@ -1373,7 +1474,7 @@ object AppSettings {
         playerTheme.value = runCatching {
             PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
         }.getOrElse {
-            if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.DOMINANT_WASH
+            if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.APPLE_DYNAMIC
         }
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
@@ -1411,11 +1512,16 @@ object AppSettings {
                 .coerceIn(MIN_RESONANCE_THRESHOLD_PERCENT, MAX_RESONANCE_THRESHOLD_PERCENT)
         spotifySpdcToken.value = secret(KEY_SPOTIFY_SPDC_TOKEN)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
-        filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, true)
+        filterNonMusicAudio.value = prefs.getBoolean(KEY_FILTER_NON_MUSIC_AUDIO, false)
         localMusicSort.value = readLocalMusicSort(KEY_LOCAL_MUSIC_SORT)
         downloadedMusicSort.value = readLocalMusicSort(KEY_DOWNLOADED_MUSIC_SORT)
         localMusicViewType.value = readLibraryViewType(KEY_LOCAL_MUSIC_VIEW_TYPE)
-        downloadedMusicViewType.value = readLibraryViewType(KEY_DOWNLOADED_MUSIC_VIEW_TYPE)
+        downloadedMusicViewType.value = readLibraryViewType(KEY_DOWNLOADED_MUSIC_VIEW_TYPE, LibraryViewType.GRID)
+        libraryMainViewType.value = readLibraryViewType(KEY_LIBRARY_MAIN_VIEW_TYPE, LibraryViewType.GRID)
+        downloadedLibraryViewType.value = readLibraryViewType(KEY_DOWNLOADED_LIBRARY_VIEW_TYPE, LibraryViewType.GRID)
+        playlistsViewType.value = readLibraryViewType(KEY_PLAYLISTS_VIEW_TYPE, LibraryViewType.LIST)
+        albumsViewType.value = readLibraryViewType(KEY_ALBUMS_VIEW_TYPE, LibraryViewType.GRID)
+        artistsViewType.value = readLibraryViewType(KEY_ARTISTS_VIEW_TYPE, LibraryViewType.GRID)
         librarySort.value = prefs.getString(KEY_LIBRARY_SORT, null)
             ?.let { saved -> LibrarySort.entries.firstOrNull { it.name == saved } }
             ?: LibrarySort.DEFAULT
@@ -1816,34 +1922,141 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_SHOW_LOCAL_MUSIC, value).apply()
     }
 
-    fun setNavBarWidthFraction(value: Float) {
-        val clamped = value.coerceIn(0.72f, 1.0f)
-        navBarWidthFraction.value = clamped
-        prefs.edit().putFloat(KEY_NAV_BAR_WIDTH, clamped).apply()
+    private fun loadBarDimensionsForMode(isTablet: Boolean) {
+        if (isTablet) {
+            navBarWidthDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_WIDTH_DP, TABLET_DEFAULT_NAV_BAR_WIDTH_DP)
+                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+            tabletNavBarHeightDp.value = prefs.getInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
+                .coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
+            miniPlayerWidthDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_WIDTH_DP, TABLET_DEFAULT_BAR_WIDTH_DP)
+                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+            miniPlayerHeightDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_HEIGHT_DP, TABLET_DEFAULT_BAR_HEIGHT_DP)
+                .coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
+            miniPlayerContentOffsetDp.value = prefs.getInt(
+                KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP,
+                0,
+            ).coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
+            miniPlayerArtSizeDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_ART_SIZE_DP, TABLET_DEFAULT_MINI_PLAYER_ART_SIZE_DP)
+                .coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
+            miniPlayerIconSizeDp.value = prefs.getInt(KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP, TABLET_DEFAULT_MINI_PLAYER_ICON_SIZE_DP)
+                .coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
+        } else {
+            navBarWidthDp.value = prefs.getInt(KEY_NAV_BAR_WIDTH_DP, DEFAULT_BAR_WIDTH_DP)
+                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+            navBarHeightDp.value = prefs.getInt(KEY_NAV_BAR_HEIGHT, DEFAULT_NAV_BAR_HEIGHT_DP)
+                .coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
+            miniPlayerWidthDp.value = prefs.getInt(KEY_MINI_PLAYER_WIDTH_DP, DEFAULT_BAR_WIDTH_DP)
+                .coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+            miniPlayerHeightDp.value = prefs.getInt(KEY_MINI_PLAYER_HEIGHT, DEFAULT_MINI_PLAYER_HEIGHT_DP)
+                .coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
+            miniPlayerContentOffsetDp.value = prefs.getInt(
+                KEY_MINI_PLAYER_CONTENT_OFFSET_DP,
+                DEFAULT_MINI_PLAYER_CONTENT_OFFSET_DP,
+            ).coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
+            miniPlayerArtSizeDp.value = prefs.getInt(KEY_MINI_PLAYER_ART_SIZE, DEFAULT_MINI_PLAYER_ART_SIZE_DP)
+                .coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
+            miniPlayerIconSizeDp.value = prefs.getInt(KEY_MINI_PLAYER_ICON_SIZE_DP, DEFAULT_MINI_PLAYER_ICON_SIZE_DP)
+                .coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
+        }
+    }
+
+    fun setNavBarWidthDp(value: Int) {
+        val clamped = value.coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+        navBarWidthDp.value = clamped
+        val key = if (tabletMode.value) KEY_TABLET_NAV_BAR_WIDTH_DP else KEY_NAV_BAR_WIDTH_DP
+        prefs.edit().putInt(key, clamped).apply()
     }
 
     fun setNavBarHeightDp(value: Int) {
-        val clamped = value.coerceIn(-6, 14)
+        val clamped = value.coerceIn(MIN_NAV_BAR_HEIGHT_DP, MAX_NAV_BAR_HEIGHT_DP)
         navBarHeightDp.value = clamped
         prefs.edit().putInt(KEY_NAV_BAR_HEIGHT, clamped).apply()
     }
 
-    fun setMiniPlayerWidthFraction(value: Float) {
-        val clamped = value.coerceIn(0.72f, 1.0f)
-        miniPlayerWidthFraction.value = clamped
-        prefs.edit().putFloat(KEY_MINI_PLAYER_WIDTH, clamped).apply()
+    fun setTabletNavBarHeightDp(value: Int) {
+        val clamped = value.coerceIn(MIN_TABLET_NAV_BAR_HEIGHT_DP, MAX_TABLET_NAV_BAR_HEIGHT_DP)
+        tabletNavBarHeightDp.value = clamped
+        prefs.edit().putInt(KEY_TABLET_NAV_BAR_HEIGHT_DP, clamped).apply()
+    }
+
+    fun setMiniPlayerWidthDp(value: Int) {
+        val clamped = value.coerceIn(MIN_BAR_WIDTH_DP, MAX_BAR_WIDTH_DP)
+        miniPlayerWidthDp.value = clamped
+        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_WIDTH_DP else KEY_MINI_PLAYER_WIDTH_DP
+        prefs.edit().putInt(key, clamped).apply()
     }
 
     fun setMiniPlayerHeightDp(value: Int) {
-        val clamped = value.coerceIn(48, 76)
+        val clamped = value.coerceIn(MIN_MINI_PLAYER_HEIGHT_DP, MAX_MINI_PLAYER_HEIGHT_DP)
         miniPlayerHeightDp.value = clamped
-        prefs.edit().putInt(KEY_MINI_PLAYER_HEIGHT, clamped).apply()
+        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_HEIGHT_DP else KEY_MINI_PLAYER_HEIGHT
+        prefs.edit().putInt(key, clamped).apply()
+    }
+
+    fun setMiniPlayerIconSizeDp(value: Int) {
+        val clamped = value.coerceIn(MIN_MINI_PLAYER_ICON_SIZE_DP, MAX_MINI_PLAYER_ICON_SIZE_DP)
+        miniPlayerIconSizeDp.value = clamped
+        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP else KEY_MINI_PLAYER_ICON_SIZE_DP
+        prefs.edit().putInt(key, clamped).apply()
+    }
+
+    fun setMiniPlayerContentOffsetDp(value: Int) {
+        val clamped = value.coerceIn(MIN_MINI_PLAYER_CONTENT_OFFSET_DP, MAX_MINI_PLAYER_CONTENT_OFFSET_DP)
+        miniPlayerContentOffsetDp.value = clamped
+        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP else KEY_MINI_PLAYER_CONTENT_OFFSET_DP
+        prefs.edit().putInt(key, clamped).apply()
+    }
+
+    fun setTabletMode(enabled: Boolean) {
+        tabletMode.value = enabled
+        val editor = prefs.edit()
+            .putBoolean(KEY_TABLET_MODE, enabled)
+            // Manual toggle clears any automatic restore remembered for Animated Nav Bar.
+            .putBoolean(KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV, false)
+        if (enabled && animatedNavBar.value) {
+            animatedNavBar.value = false
+            editor.putBoolean(KEY_ANIMATED_NAV_BAR, false)
+        }
+        editor.apply()
+        // Restore each mode's independently saved bar dimensions (700×60 dp defaults for Tablet Mode).
+        loadBarDimensionsForMode(enabled)
+    }
+
+    fun setTabletNavBarAtTop(enabled: Boolean) {
+        tabletNavBarAtTop.value = enabled
+        val editor = prefs.edit().putBoolean(KEY_TABLET_NAV_BAR_AT_TOP, enabled)
+        if (enabled && animatedNavBar.value) {
+            animatedNavBar.value = false
+            editor.putBoolean(KEY_ANIMATED_NAV_BAR, false)
+        }
+        editor.apply()
+    }
+
+    fun setTabletMiniShowShuffleRepeat(enabled: Boolean) {
+        tabletMiniShowShuffleRepeat.value = enabled
+        prefs.edit().putBoolean(KEY_TABLET_MINI_SHUFFLE_REPEAT, enabled).apply()
+    }
+
+    fun setTabletMiniShowMenu(enabled: Boolean) {
+        tabletMiniShowMenu.value = enabled
+        prefs.edit().putBoolean(KEY_TABLET_MINI_MENU, enabled).apply()
+    }
+
+    fun setTabletMiniShowLyrics(enabled: Boolean) {
+        tabletMiniShowLyrics.value = enabled
+        prefs.edit().putBoolean(KEY_TABLET_MINI_LYRICS, enabled).apply()
+    }
+
+    fun setTabletMiniShowAutoplay(enabled: Boolean) {
+        tabletMiniShowAutoplay.value = enabled
+        prefs.edit().putBoolean(KEY_TABLET_MINI_AUTOPLAY, enabled).apply()
     }
 
     fun setMiniPlayerArtSizeDp(value: Int) {
         val clamped = value.coerceIn(MIN_MINI_PLAYER_ART_SIZE_DP, MAX_MINI_PLAYER_ART_SIZE_DP)
         miniPlayerArtSizeDp.value = clamped
-        prefs.edit().putInt(KEY_MINI_PLAYER_ART_SIZE, clamped).apply()
+        val key = if (tabletMode.value) KEY_TABLET_MINI_PLAYER_ART_SIZE_DP else KEY_MINI_PLAYER_ART_SIZE
+        prefs.edit().putInt(key, clamped).apply()
     }
 
     fun setQualityBadgeOpacity(value: Float) {
@@ -1852,9 +2065,45 @@ object AppSettings {
         prefs.edit().putFloat(KEY_QUALITY_BADGE_OPACITY, clamped).apply()
     }
 
+    fun setSwipeToChangeTrack(value: Boolean) {
+        swipeToChangeTrack.value = value
+        prefs.edit().putBoolean(KEY_SWIPE_TO_CHANGE_TRACK, value).apply()
+    }
+
+    fun setTopNavSizeDepth(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        topNavSizeDepth.value = clamped
+        prefs.edit().putFloat(KEY_TOP_NAV_SIZE_DEPTH, clamped).apply()
+    }
+
     fun setAnimatedNavBar(value: Boolean) {
         animatedNavBar.value = value
-        prefs.edit().putBoolean(KEY_ANIMATED_NAV_BAR, value).apply()
+        val editor = prefs.edit().putBoolean(KEY_ANIMATED_NAV_BAR, value)
+        if (value) {
+            // Turning ON Animated Navigation Bar pauses Tablet Mode cleanly so both
+            // Navigation Bar and Mini-Player switch together to phone layout.
+            if (tabletMode.value) {
+                tabletMode.value = false
+                editor
+                    .putBoolean(KEY_TABLET_MODE, false)
+                    .putBoolean(KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV, true)
+                editor.apply()
+                loadBarDimensionsForMode(false)
+                return
+            }
+        } else {
+            // Turning OFF Animated Navigation Bar restores Tablet Mode (and top nav if saved).
+            if (prefs.getBoolean(KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV, false)) {
+                tabletMode.value = true
+                editor
+                    .putBoolean(KEY_TABLET_MODE, true)
+                    .putBoolean(KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV, false)
+                editor.apply()
+                loadBarDimensionsForMode(true)
+                return
+            }
+        }
+        editor.apply()
     }
 
     fun setContentCountry(code: String) {
@@ -1893,6 +2142,11 @@ object AppSettings {
         val clamped = value.coerceIn(0f, 1f)
         rimBrightness.value = clamped
         prefs.edit().putFloat(KEY_RIM_BRIGHTNESS, clamped).apply()
+    }
+
+    fun setRimColor(value: RimColor) {
+        rimColor.value = value
+        prefs.edit().putString(KEY_RIM_COLOR, value.name).apply()
     }
 
     fun setBarOpacity(value: Float) {
@@ -2566,6 +2820,31 @@ object AppSettings {
         prefs.edit().putString(KEY_DOWNLOADED_MUSIC_VIEW_TYPE, value.name).apply()
     }
 
+    fun setLibraryMainViewType(value: LibraryViewType) {
+        libraryMainViewType.value = value
+        prefs.edit().putString(KEY_LIBRARY_MAIN_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setDownloadedLibraryViewType(value: LibraryViewType) {
+        downloadedLibraryViewType.value = value
+        prefs.edit().putString(KEY_DOWNLOADED_LIBRARY_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setPlaylistsViewType(value: LibraryViewType) {
+        playlistsViewType.value = value
+        prefs.edit().putString(KEY_PLAYLISTS_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setAlbumsViewType(value: LibraryViewType) {
+        albumsViewType.value = value
+        prefs.edit().putString(KEY_ALBUMS_VIEW_TYPE, value.name).apply()
+    }
+
+    fun setArtistsViewType(value: LibraryViewType) {
+        artistsViewType.value = value
+        prefs.edit().putString(KEY_ARTISTS_VIEW_TYPE, value.name).apply()
+    }
+
     fun setLocalMusicFolderUri(value: String) {
         localMusicFolderUri.value = value
         prefs.edit().putString(KEY_LOCAL_MUSIC_FOLDER_URI, value).apply()
@@ -2666,10 +2945,13 @@ object AppSettings {
             ?.let { saved -> LocalMusicSort.entries.firstOrNull { it.name == saved } }
             ?: LocalMusicSort.TITLE_ASC
 
-    private fun readLibraryViewType(key: String): LibraryViewType =
+    private fun readLibraryViewType(
+        key: String,
+        default: LibraryViewType = LibraryViewType.LIST,
+    ): LibraryViewType =
         prefs.getString(key, null)
             ?.let { saved -> LibraryViewType.entries.firstOrNull { it.name == saved } }
-            ?: LibraryViewType.LIST
+            ?: default
 
     /**
      * Pins or unpins [browseId], returning whether it is pinned afterwards.
@@ -2750,7 +3032,7 @@ object AppSettings {
     }
 
     private fun readLibraryCategoryOrder(): List<String> {
-        val stored = prefs.getString(KEY_LIBRARY_CATEGORY_ORDER, null) ?: return emptyList()
+        val stored = prefs.getString(KEY_LIBRARY_CATEGORY_ORDER, null) ?: return DEFAULT_LIBRARY_CATEGORY_ORDER
         return stored.split(",").filter { it.isNotBlank() }.distinct()
     }
 
@@ -2768,7 +3050,7 @@ object AppSettings {
     }
 
     private fun readHiddenLibraryCategories(): Set<String> {
-        val stored = prefs.getString(KEY_HIDDEN_LIBRARY_CATEGORIES, null) ?: return emptySet()
+        val stored = prefs.getString(KEY_HIDDEN_LIBRARY_CATEGORIES, null) ?: return DEFAULT_HIDDEN_LIBRARY_CATEGORIES
         return stored.split(",").filter { it.isNotBlank() }.toSet()
     }
 
@@ -2879,11 +3161,11 @@ object AppSettings {
     const val MIN_LYRICS_OFFSET_MS = -5_000
     const val MAX_LYRICS_OFFSET_MS = 5_000
 
-    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 5
+    const val DEFAULT_UPGRADE_LENGTH_SLACK_SECONDS = 0
     const val MIN_UPGRADE_LENGTH_SLACK_SECONDS = 0
     const val MAX_UPGRADE_LENGTH_SLACK_SECONDS = 10
 
-    private const val DEFAULT_PERFORMANCE_REFRESH_RATE = 144
+    private const val DEFAULT_PERFORMANCE_REFRESH_RATE = 120
 
     private fun normalizePerformanceRefreshRate(value: Int): Int =
         value.takeIf { it in 50..240 } ?: DEFAULT_PERFORMANCE_REFRESH_RATE
@@ -2963,12 +3245,22 @@ object AppSettings {
     private const val KEY_SHOW_NAV_EXPLORE = "show_nav_explore"
     private const val KEY_SHOW_NAV_RADIO = "show_nav_radio"
     private const val KEY_SHOW_LOCAL_MUSIC = "show_local_music"
-    private const val KEY_NAV_BAR_WIDTH = "nav_bar_width_fraction"
+    private const val KEY_NAV_BAR_WIDTH_DP = "nav_bar_width_dp"
     private const val KEY_NAV_BAR_HEIGHT = "nav_bar_height_delta_dp"
-    private const val KEY_MINI_PLAYER_WIDTH = "mini_player_width_fraction"
+    private const val KEY_MINI_PLAYER_WIDTH_DP = "mini_player_width_dp"
     private const val KEY_MINI_PLAYER_HEIGHT = "mini_player_height_dp"
+    private const val KEY_MINI_PLAYER_CONTENT_OFFSET_DP = "mini_player_content_offset_dp"
+    private const val KEY_TABLET_MODE = "tablet_mode"
+    private const val KEY_TABLET_NAV_BAR_AT_TOP = "tablet_nav_bar_at_top"
+    private const val KEY_TABLET_MINI_SHUFFLE_REPEAT = "tablet_mini_shuffle_repeat"
+    private const val KEY_TABLET_MINI_MENU = "tablet_mini_menu"
+    private const val KEY_TABLET_MINI_LYRICS = "tablet_mini_lyrics"
+    private const val KEY_TABLET_MINI_AUTOPLAY = "tablet_mini_autoplay"
     private const val KEY_MINI_PLAYER_ART_SIZE = "mini_player_art_size_dp"
     private const val KEY_QUALITY_BADGE_OPACITY = "quality_badge_opacity"
+    private const val KEY_TABLET_MODE_SAVED_FOR_ANIM_NAV = "tablet_mode_saved_for_anim_nav"
+    private const val KEY_SWIPE_TO_CHANGE_TRACK = "swipe_to_change_track"
+    private const val KEY_TOP_NAV_SIZE_DEPTH = "top_nav_size_depth"
     private const val KEY_ANIMATED_NAV_BAR = "animated_nav_bar"
     private const val KEY_CONTENT_COUNTRY = "content_country"
     private const val KEY_DEBUG_LOGGING = "debug_logging_enabled"
@@ -2976,7 +3268,16 @@ object AppSettings {
     private const val KEY_AUTO_TRANSLATE_LYRICS = "auto_translate_lyrics"
     private const val KEY_AUTO_ROMANIZE_LYRICS = "auto_romanize_lyrics"
     private const val KEY_SWAP_TRANSLATED_LYRICS = "swap_translated_lyrics"
+    private const val KEY_TABLET_NAV_BAR_WIDTH_DP = "tablet_nav_bar_width_dp"
+    private const val KEY_TABLET_NAV_BAR_HEIGHT_DP = "tablet_nav_bar_height_dp"
+    private const val KEY_TABLET_MINI_PLAYER_WIDTH_DP = "tablet_mini_player_width_dp"
+    private const val KEY_TABLET_MINI_PLAYER_HEIGHT_DP = "tablet_mini_player_height_dp"
+    private const val KEY_TABLET_MINI_PLAYER_CONTENT_OFFSET_DP = "tablet_mini_player_content_offset_dp"
+    private const val KEY_TABLET_MINI_PLAYER_ART_SIZE_DP = "tablet_mini_player_art_size_dp"
+    private const val KEY_TABLET_MINI_PLAYER_ICON_SIZE_DP = "tablet_mini_player_icon_size_dp"
+    private const val KEY_MINI_PLAYER_ICON_SIZE_DP = "mini_player_icon_size_dp"
     private const val KEY_RIM_BRIGHTNESS = "rim_brightness"
+    private const val KEY_RIM_COLOR = "rim_color"
     private const val KEY_BAR_OPACITY = "bar_opacity"
     private const val KEY_MENU_OPACITY = "menu_opacity"
     private const val KEY_MINI_PLAYER_ART_STYLE = "mini_player_art_style"
@@ -3020,6 +3321,11 @@ object AppSettings {
     private const val KEY_DETAIL_SONG_SORTS = "detail_song_sorts"
     private const val KEY_LOCAL_MUSIC_VIEW_TYPE = "local_music_view_type"
     private const val KEY_DOWNLOADED_MUSIC_VIEW_TYPE = "downloaded_music_view_type"
+    private const val KEY_LIBRARY_MAIN_VIEW_TYPE = "library_main_view_type"
+    private const val KEY_DOWNLOADED_LIBRARY_VIEW_TYPE = "downloaded_library_view_type"
+    private const val KEY_PLAYLISTS_VIEW_TYPE = "playlists_view_type"
+    private const val KEY_ALBUMS_VIEW_TYPE = "albums_view_type"
+    private const val KEY_ARTISTS_VIEW_TYPE = "artists_view_type"
     private const val KEY_LOCAL_MUSIC_FOLDER_URI = "local_music_folder_uri"
     private const val KEY_WEBDAV_URL = "webdav_url"
     private const val KEY_WEBDAV_USERNAME = "webdav_username"
@@ -3076,6 +3382,21 @@ object AppSettings {
     private const val KEY_DISCORD_BUTTON_2_VISIBLE = "discord_button_2_visible"
     private const val KEY_DISCORD_INFO_DISMISSED = "discord_info_dismissed"
     private const val KEY_LAST_VERSION_CODE = "last_version_code"
+}
+
+/** Edge-highlight rim color option for Navigation Bar, Mini-Player, Sidebar, and glass menus. */
+enum class RimColor(val label: String) {
+    WHITE("White"),
+    GREY("Grey"),
+    ;
+
+    fun resolve(isLight: Boolean, alpha: Float): androidx.compose.ui.graphics.Color {
+        val base = when (this) {
+            WHITE -> androidx.compose.ui.graphics.Color.White
+            GREY -> if (isLight) androidx.compose.ui.graphics.Color(0xFF787880) else androidx.compose.ui.graphics.Color(0xFF8E8E93)
+        }
+        return base.copy(alpha = alpha.coerceIn(0f, 1f))
+    }
 }
 
 

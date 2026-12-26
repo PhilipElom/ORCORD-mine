@@ -110,6 +110,7 @@ import com.music.ochord.data.model.TopPickKind
 import com.music.ochord.data.model.TopPickMood
 import com.music.ochord.data.model.artworkAt
 import com.music.ochord.sharedui.resources.*
+import com.music.ochord.ui.components.LocalHomeGutter
 import com.music.ochord.ui.components.PAGE_GUTTER
 import com.music.ochord.ui.components.rememberBlurredBackdrop
 import com.music.ochord.ui.components.ShelfRow
@@ -168,13 +169,14 @@ internal fun TopPicksShelf(
         snapshotFlow { rowState.isScrollInProgress to clipOwner(rowState.layoutInfo, hasClip) }
             .collect { (scrolling, next) -> if (!scrolling) owner = next }
     }
+    val gutter = LocalHomeGutter.current
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.top_picks_for_you), large = true)
         BoxWithConstraints {
             val cardWidth = topPickWidth(maxWidth)
             PausedWhileScrolling(rowState) {
                 ShelfRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    contentPadding = PaddingValues(horizontal = gutter),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     state = rowState,
                 ) {
@@ -203,12 +205,13 @@ internal fun TopPicksShelf(
 /** Stands in for the row while it is being built, at the same size, so the feed doesn't jump. */
 fun LazyListScope.topPicksSkeleton() {
     item(key = "skeleton:top-picks") {
+        val gutter = LocalHomeGutter.current
         Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints {
                 val cardWidth = topPickWidth(maxWidth)
                 LazyRow(
-                    contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                    contentPadding = PaddingValues(horizontal = gutter),
                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                     userScrollEnabled = false,
                 ) {
@@ -1570,12 +1573,13 @@ internal fun FindYourMoodShelf(
     val rowState = rememberLazyListState()
     val moods = remember(seed) { TopPickMood.entries.filter { it.isCoreMood }.shuffled(Random(seed)) }
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
+    val gutter = LocalHomeGutter.current
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val cardWidth = homeSquareCardWidth(maxWidth)
+            val cardWidth = homeSquareCardWidth(maxWidth, gutter)
             ShelfRow(
-                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                contentPadding = PaddingValues(horizontal = gutter),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 state = rowState,
             ) {

@@ -168,28 +168,31 @@ class PlayerSheetMotion(
     private fun recentSheetVelocity(): Float =
         if ((System.nanoTime() - sheetSampleNanos) / 1e6f < SHEET_VELOCITY_FRESH_MS) sheetVelocity else 0f
 
-    /** A tap on the mini player. */
+    /** A tap on the mini player — smoothly reverses mid-close without touch lock or stall. */
     fun open() {
         if (shown()) {
-            // If stuck in a cancelled or stale closing state, force reset and reopen cleanly.
-            if (closing) {
+            if (closing || (holding && settle?.isActive != true)) {
                 settle?.cancel()
                 reopening()
-                val from = if (holding && !held.isNaN()) held else 0f
+                val from = position().takeUnless { it.isNaN() } ?: 0f
                 if (from <= SLIDE_SETTLED_PX) {
                     held = Float.NaN
                     return
                 }
+                val v = recentSheetVelocity()
+                held = from
                 settle = scope.launch {
                     try {
-                        withTimeoutOrNull(SLIDE_TIMEOUT_MS) { slide(from = from, to = 0f) }
+                        withTimeoutOrNull(SLIDE_TIMEOUT_MS) {
+                            slide(from = from, to = 0f, velocity = v.coerceAtMost(0f))
+                        }
                     } finally {
                         held = Float.NaN
+                        passTouchesThrough(false)
                     }
                 }
             } else {
                 passTouchesThrough(false)
-                if (holding && settle?.isActive != true) held = Float.NaN
             }
             return
         }
@@ -275,7 +278,6 @@ class PlayerSheetMotion(
     /** From the sheet: whatever asked for it to hide, this is how it goes. */
     fun close() {
         if (!shown()) return
-        // Recover immediately if a previous close job died without clearing `closing`.
         if (closing && settle?.isActive == true) return
         closing = true
         quietWindow()
@@ -287,7 +289,7 @@ class PlayerSheetMotion(
             dismissQuietly()
             return
         }
-        val velocity = if (holding) 0f else recentSheetVelocity()
+        val velocity = if (holding) recentSheetVelocity() else recentSheetVelocity()
         held = from
         settle = scope.launch {
             try {
@@ -301,16 +303,26 @@ class PlayerSheetMotion(
     }
 
     override fun drag(delta: Float) {
-        if (!holding) {
-            // Only upwards starts one, and only from a closed player: a
-            // downward drag on the bar has nothing to pull.
-            if (delta >= 0f || shown()) return
-            settle?.cancel()
-            closing = false
-            held = travel()
-            pullStartAt = held
-            pullStartNanos = System.nanoTime()
-            setShown(true)
+        if (!holding || closing) {
+            // Allow catching an in-flight closing sheet cleanly on rapid swipe up/down.
+            if (closing && delta < 0f) {
+                settle?.cancel()
+                reopening()
+                val from = position().takeUnless { it.isNaN() } ?: travel()
+                held = from
+                pullStartAt = held
+                pullStartNanos = System.nanoTime()
+            } else if (!holding) {
+                // Only upwards starts one, and only from a closed player: a
+                // downward drag on the bar has nothing to pull.
+                if (delta >= 0f || shown()) return
+                settle?.cancel()
+                closing = false
+                held = travel()
+                pullStartAt = held
+                pullStartNanos = System.nanoTime()
+                setShown(true)
+            }
         }
         settle?.cancel()
         held = (held + delta).coerceIn(0f, travel())

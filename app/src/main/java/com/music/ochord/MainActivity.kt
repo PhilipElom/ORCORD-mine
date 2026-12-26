@@ -58,6 +58,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -482,10 +483,12 @@ class MainActivity : AppCompatActivity() {
         // Force full hardware acceleration for silky 120/144Hz Compose rendering.
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
         // Enable 10-bit wide color gamut rendering when supported by the display.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            resources.configuration.isScreenWideColorGamut
-        ) {
-            window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                if (resources.configuration.isScreenWideColorGamut) {
+                    window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_WIDE_COLOR_GAMUT
+                }
+            }
         }
         enableEdgeToEdge()
         // Before the composition, so a cold launch from a widget's artwork has
@@ -606,24 +609,26 @@ class MainActivity : AppCompatActivity() {
      * so animations don't drop back to 60Hz/90Hz.
      */
     private fun applyPerformanceMode(enabled: Boolean, refreshRate: Int, composeView: View) {
-        val display = composeView.display ?: window.decorView.display
-        val targetRate = if (enabled) display.resolvePerformanceRefreshRate(refreshRate) else 0
-        val mode = if (enabled) {
-            display.bestModeForRefreshRate(targetRate)
-        } else {
-            null
-        }
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
-        window.attributes = window.attributes.apply {
-            preferredDisplayModeId = mode?.modeId ?: 0
-            preferredRefreshRate = if (enabled) (mode?.refreshRate ?: targetRate.toFloat()) else 0f
-        }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            window.setFrameRatePowerSavingsBalanced(!enabled)
-            composeView.requestedFrameRate = if (enabled) {
-                mode?.refreshRate ?: targetRate.toFloat()
+        val display = composeView.display ?: window.decorView.display ?: return
+        runCatching {
+            val targetRate = if (enabled) display.resolvePerformanceRefreshRate(refreshRate) else 0
+            val mode = if (enabled) {
+                display.bestModeForRefreshRate(targetRate)
             } else {
-                View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+                null
+            }
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED)
+            window.attributes = window.attributes.apply {
+                preferredDisplayModeId = mode?.modeId ?: 0
+                preferredRefreshRate = if (enabled) (mode?.refreshRate ?: targetRate.toFloat()) else 0f
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                window.setFrameRatePowerSavingsBalanced(!enabled)
+                composeView.requestedFrameRate = if (enabled) {
+                    mode?.refreshRate ?: targetRate.toFloat()
+                } else {
+                    View.REQUESTED_FRAME_RATE_CATEGORY_DEFAULT
+                }
             }
         }
     }
@@ -702,8 +707,12 @@ private fun BitChordApp(
     // rather than inside the bar because the page's scroll is what drives it,
     // and the page is a sibling of the bar rather than a child.
     val animatedNavBar by AppSettings.animatedNavBar.collectAsStateWithLifecycle()
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val tabletNavBarAtTop by AppSettings.tabletNavBarAtTop.collectAsStateWithLifecycle()
+    val tabletNavBarHeightDp by AppSettings.tabletNavBarHeightDp.collectAsStateWithLifecycle()
+    val navAtTop = tabletMode && tabletNavBarAtTop
     val navBarScroll = rememberFloatingTabBarScrollConnection(
-        inlineBehavior = if (animatedNavBar) {
+        inlineBehavior = if (animatedNavBar && !navAtTop) {
             FloatingTabBarInlineBehavior.OnScrollDown
         } else {
             FloatingTabBarInlineBehavior.Never
@@ -834,6 +843,8 @@ private fun BitChordApp(
     var showHomeLayoutEditor by remember { mutableStateOf(false) }
     var showAppLanguage by remember { mutableStateOf(false) }
     var showAccountSelector by remember { mutableStateOf(false) }
+    var accountFromSidebar by remember { mutableStateOf(false) }
+    var sidebarOpen by remember { mutableStateOf(false) }
     var showListenBrainzLogin by remember { mutableStateOf(false) }
     var showLastfmLogin by remember { mutableStateOf(false) }
     var showResonanceLogin by remember { mutableStateOf(false) }
@@ -1166,6 +1177,44 @@ private fun BitChordApp(
     val localMusicSort by AppSettings.localMusicSort.collectAsStateWithLifecycle()
     val downloadedMusicViewType by AppSettings.downloadedMusicViewType.collectAsStateWithLifecycle()
     val localMusicViewType by AppSettings.localMusicViewType.collectAsStateWithLifecycle()
+    val libraryMainViewType by AppSettings.libraryMainViewType.collectAsStateWithLifecycle()
+    val downloadedLibraryViewType by AppSettings.downloadedLibraryViewType.collectAsStateWithLifecycle()
+    val playlistsViewType by AppSettings.playlistsViewType.collectAsStateWithLifecycle()
+    val albumsViewType by AppSettings.albumsViewType.collectAsStateWithLifecycle()
+    val artistsViewType by AppSettings.artistsViewType.collectAsStateWithLifecycle()
+    val categoryViewTypeOf: (AppRoute.LibraryShowAll) -> LibraryViewType = { r ->
+        when (r.categoryKey) {
+            PLAYLISTS_BROWSE_ID, DOWNLOADED_PLAYLISTS_BROWSE_ID -> playlistsViewType
+            ARTISTS_BROWSE_ID, DOWNLOADED_ARTISTS_BROWSE_ID -> artistsViewType
+            ALBUMS_BROWSE_ID, DOWNLOADED_ALBUMS_BROWSE_ID -> albumsViewType
+            else -> if (r.isPlaylistsPage) playlistsViewType else albumsViewType
+        }
+    }
+    val toggleCategoryViewType: (AppRoute.LibraryShowAll) -> Unit = { r ->
+        when (r.categoryKey) {
+            PLAYLISTS_BROWSE_ID, DOWNLOADED_PLAYLISTS_BROWSE_ID ->
+                AppSettings.setPlaylistsViewType(
+                    if (playlistsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                )
+            ARTISTS_BROWSE_ID, DOWNLOADED_ARTISTS_BROWSE_ID ->
+                AppSettings.setArtistsViewType(
+                    if (artistsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                )
+            ALBUMS_BROWSE_ID, DOWNLOADED_ALBUMS_BROWSE_ID ->
+                AppSettings.setAlbumsViewType(
+                    if (albumsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                )
+            else -> if (r.isPlaylistsPage) {
+                AppSettings.setPlaylistsViewType(
+                    if (playlistsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                )
+            } else {
+                AppSettings.setAlbumsViewType(
+                    if (albumsViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                )
+            }
+        }
+    }
     val folderSortOf: (String) -> LocalMusicSort = { id ->
         if (id == "local:downloads") downloadedMusicSort else localMusicSort
     }
@@ -2604,6 +2653,7 @@ private fun BitChordApp(
                         downloadedOnly = id == DOWNLOADED_PLAYLISTS_BROWSE_ID ||
                             id == DOWNLOADED_ARTISTS_BROWSE_ID ||
                             id == DOWNLOADED_ALBUMS_BROWSE_ID,
+                        categoryKey = id,
                     ),
                 )
                 return@let
@@ -3417,6 +3467,7 @@ private fun BitChordApp(
                                 )
                             } else if (pageRoute is AppRoute.LibraryShowAll) {
                                 pageRoute.shelf.let { shelf ->
+                                    val pageViewType = categoryViewTypeOf(pageRoute)
                                     if (pageRoute.isPlaylistsPage) {
                                         PlaylistsListPage(
                                             shelf = shelf,
@@ -3424,6 +3475,7 @@ private fun BitChordApp(
                                             onItemClick = onLibraryItemClick,
                                             onItemLongPress = onBrowseLongPress,
                                             downloadedOnly = pageRoute.downloadedOnly,
+                                            viewType = pageViewType,
                                             contentPadding = listPadding,
                                         )
                                     } else {
@@ -3433,6 +3485,7 @@ private fun BitChordApp(
                                             onItemClick = onLibraryItemClick,
                                             onItemLongPress = onBrowseLongPress,
                                             onNewPlaylist = null,
+                                            viewType = pageViewType,
                                             contentPadding = listPadding,
                                         )
                                     }
@@ -3482,6 +3535,7 @@ private fun BitChordApp(
                                     downloadedOnly = true,
                                     recentSectionTitle = "Recently Downloaded",
                                     recentItems = recentShelfItems,
+                                    viewType = downloadedLibraryViewType,
                                 )
                             } else if (pageRoute == AppRoute.Moods) {
                                 MoodGridPage(
@@ -4384,7 +4438,11 @@ private fun BitChordApp(
                                     // gap below it: the field is in the bar (see the bar's
                                     // accessory), so what comes next is the field's own
                                     // suggestions and filters, and a gap reads as a break.
-                                    topPadding = topBarHeight() + 4.dp,
+                                    topPadding = if (navAtTop) {
+                                        com.music.ochord.ui.components.stackedSearchTopPadding((tabletNavBarHeightDp + 6).dp)
+                                    } else {
+                                        topBarHeight() + 4.dp
+                                    },
                                     showField = false,
                                     // The settings page's own two-state selector, so the
                                     // app has one look for "pick one of these".
@@ -4509,6 +4567,7 @@ private fun BitChordApp(
                                         downloadedPlaylistIds = downloadedPlaylistIds,
                                         offlineFallbackPlaylists = offlineFallbackPlaylists,
                                         localPlaylists = localPlaylistItems,
+                                        viewType = libraryMainViewType,
                                     )
                                 }
                             }
@@ -4658,10 +4717,13 @@ private fun BitChordApp(
                         modifier = Modifier.align(Alignment.TopCenter),
                         // Only on the Search tab itself, not on anything pushed over it.
                         separateActions = (route == null && detail == null && selectedTab == TAB_LIBRARY) ||
-                            (route is AppRoute.LibraryShowAll && route.isPlaylistsPage) ||
+                            route == AppRoute.DownloadedLibrary ||
+                            route is AppRoute.LibraryShowAll ||
                             (isReleaseDetail && detail?.type == BrowseType.PLAYLIST),
                         leadingAction = null,
-                        centeredTitle = if (route == AppRoute.DownloadedLibrary) "Downloaded" else null,
+                        centeredTitle = if (route == AppRoute.DownloadedLibrary && !navAtTop) "Downloaded" else null,
+                        stackAccessoryBelowBar = navAtTop,
+                        topRowMinHeight = if (navAtTop) (tabletNavBarHeightDp + 6).dp else com.music.ochord.ui.components.TopBarContentHeight,
                         accessory = if (
                             selectedTab == TAB_SEARCH && route == null && detail == null && selectedMoodGenre == null
                         ) {
@@ -4804,6 +4866,24 @@ private fun BitChordApp(
                                         }
                                     }
                                     TopBarCircleActionButton(
+                                        onClick = {
+                                            AppSettings.setLibraryMainViewType(
+                                                if (libraryMainViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                                            )
+                                        },
+                                        hazeState = hazeState,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (libraryMainViewType == LibraryViewType.GRID) {
+                                                BitChordIcons.ListView
+                                            } else {
+                                                BitChordIcons.GridView
+                                            },
+                                            contentDescription = if (libraryMainViewType == LibraryViewType.GRID) "List view" else "Grid view",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                    TopBarCircleActionButton(
                                         onClick = { creatingPlaylist = true },
                                         hazeState = hazeState,
                                     ) {
@@ -4833,12 +4913,34 @@ private fun BitChordApp(
                                         )
                                     }
                                 }
+                                // Downloaded mirror top-right Grid/List toggle.
+                                if (route == AppRoute.DownloadedLibrary) {
+                                    TopBarCircleActionButton(
+                                        onClick = {
+                                            AppSettings.setDownloadedLibraryViewType(
+                                                if (downloadedLibraryViewType == LibraryViewType.GRID) LibraryViewType.LIST else LibraryViewType.GRID,
+                                            )
+                                        },
+                                        hazeState = hazeState,
+                                    ) {
+                                        Icon(
+                                            imageVector = if (downloadedLibraryViewType == LibraryViewType.GRID) {
+                                                BitChordIcons.ListView
+                                            } else {
+                                                BitChordIcons.GridView
+                                            },
+                                            contentDescription = if (downloadedLibraryViewType == LibraryViewType.GRID) "List view" else "Grid view",
+                                            tint = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                    }
+                                }
                                 // Left of the account photo, and only on a Library
                                 // "Show all" grid — the same control the Downloads
                                 // folder offers (see `LocalSearchField`), adapted to
                                 // the one thing a playlist or album card carries: a
                                 // title.
                                 if (route is AppRoute.LibraryShowAll) {
+                                    val activeCategoryViewType = categoryViewTypeOf(route)
                                     if (route.isPlaylistsPage) {
                                         TopBarCircleActionButton(
                                             onClick = { creatingPlaylist = true },
@@ -4847,6 +4949,20 @@ private fun BitChordApp(
                                             Icon(
                                                 Icons.AutoMirrored.Rounded.PlaylistAdd,
                                                 contentDescription = stringResource(R.string.new_playlist),
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
+                                        TopBarCircleActionButton(
+                                            onClick = { toggleCategoryViewType(route) },
+                                            hazeState = hazeState,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (activeCategoryViewType == LibraryViewType.GRID) {
+                                                    BitChordIcons.ListView
+                                                } else {
+                                                    BitChordIcons.GridView
+                                                },
+                                                contentDescription = if (activeCategoryViewType == LibraryViewType.GRID) "List view" else "Grid view",
                                                 tint = MaterialTheme.colorScheme.onSurface,
                                             )
                                         }
@@ -4889,14 +5005,29 @@ private fun BitChordApp(
                                             )
                                         }
                                     } else {
+                                        TopBarCircleActionButton(
+                                            onClick = { toggleCategoryViewType(route) },
+                                            hazeState = hazeState,
+                                        ) {
+                                            Icon(
+                                                imageVector = if (activeCategoryViewType == LibraryViewType.GRID) {
+                                                    BitChordIcons.ListView
+                                                } else {
+                                                    BitChordIcons.GridView
+                                                },
+                                                contentDescription = if (activeCategoryViewType == LibraryViewType.GRID) "List view" else "Grid view",
+                                                tint = MaterialTheme.colorScheme.onSurface,
+                                            )
+                                        }
                                         var gridSortBounds by remember {
                                             mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
                                         }
-                                        IconButton(
+                                        TopBarCircleActionButton(
                                             onClick = {
                                                 topBarMenuAnchor = gridSortBounds
                                                 topBarMenu = TopBarPopupMenu.LIBRARY_SORT
                                             },
+                                            hazeState = hazeState,
                                             modifier = Modifier.onGloballyPositioned {
                                                 gridSortBounds = it.boundsInWindow()
                                             },
@@ -5121,104 +5252,105 @@ private fun BitChordApp(
                         }
                     }
 
-                    if (glassActive) Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                            .fillMaxWidth()
-                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        QueueActionNoticeHost(queueNotice)
-                        // Liquid glass replaces the two stacked bars with the single
-                        // component they are stacked to imitate: the now playing
-                        // controls dock into the tab bar rather than riding above it,
-                        // and the pair folds together on scroll. See [GlassNavBar].
-                        GlassNavBar(
-                            tabs = tabs,
-                            selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
-                            onTabSelected = onTabSelected,
-                            scrollConnection = navBarScroll,
-                            song = player.song,
-                            isPlaying = player.isPlaying,
-                            isLoading = playPauseBusy,
-                            animationsActive = !showNowPlaying,
-                            onPlayPause = {
-                                togglePlayPause()
+                    val openPlayerAction: () -> Unit = if (reducePlayerMotion) {
+                        { showNowPlaying = true }
+                    } else {
+                        playerSheetMotion::open
+                    }
+                    val tabletMiniState = player.song?.let { currentSong ->
+                        if (!tabletMode) null else com.music.ochord.ui.components.TabletMiniPlayerState(
+                            shuffleEnabled = shuffleEnabled,
+                            repeatMode = player.repeatMode,
+                            autoplayEnabled = autoplayEnabled,
+                            onToggleShuffle = { if (!refusedByHost()) controller?.toggleShuffle() },
+                            onCycleRepeat = {
+                                controller?.let { c ->
+                                    val next = when (c.repeatMode) {
+                                        Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                                        Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                                        else -> Player.REPEAT_MODE_OFF
+                                    }
+                                    AppSettings.setRepeatMode(next)
+                                    c.repeatMode = next
+                                }
                             },
-                            onNext = { controller?.seekToNextMediaItem() },
-                            onPrevious = { controller?.seekToPrevious() },
-                            onExpand = if (reducePlayerMotion) {
-                                { showNowPlaying = true }
-                            } else {
-                                playerSheetMotion::open
+                            onToggleAutoplay = { if (!refusedByHost()) controller?.toggleAutoplay() },
+                            onOpenLyrics = {
+                                AppSettings.setLastPlayerScreen(
+                                    com.music.ochord.data.settings.LastPlayerScreen.LYRICS,
+                                )
+                                openPlayerAction()
                             },
-                            controlsLocked = controlsLocked,
-                            onBlockedControl = showHostOnlyNotice,
-                            dock = activeDock,
-                            pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    val r = navReveal()
-                                    alpha = r
-                                    translationY = (1f - r) * navSlidePx
-                                },
-                            onActiveTabTap = onActiveTabTap,
-                        )
-                    } else Column(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            // Capped and centred rather than run to the page's edges
-                            // — see [FLOATING_BAR_MAX_WIDTH]. It sits on the Column
-                            // rather than on each bar so the two are held to the same
-                            // width and keep the shared left and right edge they have
-                            // on a phone. Before fillMaxWidth, so the fill has
-                            // already been bounded by the time it is applied.
-                            .widthIn(max = FLOATING_BAR_MAX_WIDTH)
-                            .fillMaxWidth()
-                            .onSizeChanged { floatingBarsHeight.intValue = it.height },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        QueueActionNoticeHost(queueNotice)
-                        player.song?.let { song ->
-                            MiniPlayer(
-                                song = song,
-                                isPlaying = player.isPlaying,
-                                isLoading = playPauseBusy,
-                                animationsActive = !showNowPlaying,
-                                hazeState = hazeState,
-                                onPlayPause = {
-                                    togglePlayPause()
-                                },
-                                onNext = { controller?.seekToNextMediaItem() },
-                                onPrevious = { controller?.seekToPrevious() },
-                                onExpand = if (reducePlayerMotion) {
-                                    { showNowPlaying = true }
-                                } else {
-                                    playerSheetMotion::open
-                                },
-                                controlsLocked = controlsLocked,
-                                onBlockedControl = showHostOnlyNotice,
-                                dock = activeDock,
-                                pull = playerSheetMotion.takeIf { !reducePlayerMotion },
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                            Spacer(Modifier.height(8.dp))
-                        }
-                        FloatingBottomBar(
-                            tabs = tabs,
-                            selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
-                            hazeState = hazeState,
-                            onTabSelected = onTabSelected,
-                            onActiveTabTap = onActiveTabTap,
-                            modifier = Modifier.graphicsLayer {
-                                val r = navReveal()
-                                alpha = r
-                                translationY = (1f - r) * navSlidePx
+                            onOpenMenu = {
+                                menuFromQueue = false
+                                menuFromPlayer = false
+                                songMenuOrigin = null
+                                songMenuAnchor = MenuAnchor.consume()
+                                songActions = currentSong
                             },
                         )
                     }
+
+                    // Top-center floating Navigation Bar pill stays docked at the top on EVERY page
+                    // whenever Tablet Mode + "Navigation Bar at Top" is enabled (matching Apple Music tablet).
+                    val isSearchTabRoot = selectedTab == TAB_SEARCH &&
+                        route == null &&
+                        detail == null &&
+                        selectedMoodGenre == null
+                    val showTopNavPill = navAtTop
+                    val topPillClearance = when {
+                        route is AppRoute.LibraryShowAll && route.isPlaylistsPage -> 188.dp
+                        detail != null && detailActiveShelf == null -> 148.dp
+                        detail != null -> 60.dp
+                        route != null || selectedMoodGenre != null || isSearchTabRoot -> 60.dp
+                        else -> 0.dp
+                    }
+                    if (showTopNavPill && !sidebarOpen) {
+                        TopTabletNavPill(
+                            glassActive = glassActive,
+                            tabs = tabs,
+                            selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
+                            navBarScroll = navBarScroll,
+                            hazeState = hazeState,
+                            animationsActive = !showNowPlaying,
+                            navReveal = navReveal,
+                            navSlidePx = navSlidePx,
+                            clearance = topPillClearance,
+                            onTabSelected = onTabSelected,
+                            onActiveTabTap = onActiveTabTap,
+                            onOpenSidebar = { sidebarOpen = true },
+                            modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                        )
+                    }
+
+                    BottomFloatingBars(
+                        glassActive = glassActive,
+                        tabs = tabs,
+                        selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
+                        navBarScroll = navBarScroll,
+                        hazeState = hazeState,
+                        queueNotice = queueNotice,
+                        song = player.song,
+                        isPlaying = player.isPlaying,
+                        isLoading = playPauseBusy,
+                        animationsActive = !showNowPlaying,
+                        controlsLocked = controlsLocked,
+                        dock = activeDock,
+                        pull = playerSheetMotion.takeIf { !reducePlayerMotion },
+                        navReveal = navReveal,
+                        navSlidePx = navSlidePx,
+                        showTopNavPill = showTopNavPill,
+                        tabletState = tabletMiniState,
+                        onHeightChanged = { floatingBarsHeight.intValue = it },
+                        onTabSelected = onTabSelected,
+                        onActiveTabTap = onActiveTabTap,
+                        onPlayPause = togglePlayPause,
+                        onNext = { controller?.seekToNextMediaItem() },
+                        onPrevious = { controller?.seekToPrevious() },
+                        onExpand = openPlayerAction,
+                        onBlockedControl = showHostOnlyNotice,
+                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
+                    )
                 }
 
             }
@@ -7189,27 +7321,66 @@ private fun BitChordApp(
             )
         }
 
+        Isolated {
+        if (sidebarOpen) {
+            TabletSidebarHost(
+                tabs = tabs,
+                selectedIndex = visibleTabIds.indexOf(selectedTab).coerceAtLeast(0),
+                visibleTabIds = visibleTabIds,
+                googleAccounts = googleAccounts,
+                activeAccountId = activeAccountId,
+                activeProfileId = activeProfileId,
+                fallbackAccount = account,
+                hazeState = hazeState,
+                onSelectTabId = { tabId ->
+                    navigator.clear()
+                    viewModel.closeMoodGenre()
+                    selectedTab = tabId
+                    if (tabId == TAB_SEARCH) {
+                        viewModel.onQueryChange("")
+                        searchFocusRequested = true
+                    }
+                },
+                onOpenAccountMenu = {
+                    accountFromSidebar = true
+                    showAccountSelector = true
+                },
+                onDismiss = { sidebarOpen = false },
+            )
+        }
+
         if (showAccountSelector) {
-            BackHandler { showAccountSelector = false }
+            BackHandler {
+                showAccountSelector = false
+                accountFromSidebar = false
+            }
             AccountProfileSelector(
                 accounts = googleAccounts,
                 activeAccountId = activeAccountId,
                 activeProfileId = activeProfileId,
                 hazeState = hazeState,
+                anchorBottomStart = accountFromSidebar,
                 onSelect = { selected, profile -> viewModel.selectProfile(selected.accountId, profile.profileId) },
                 onAddAccount = {
                     showAccountSelector = false
+                    accountFromSidebar = false
                     webSession = WebSessionMode.SIGN_IN
                 },
                 onRemoveAccount = { selected ->
                     viewModel.removeAccount(selected.accountId)
                     showAccountSelector = false
+                    accountFromSidebar = false
                 },
                 onOpenSettings = {
                     showAccountSelector = false
+                    accountFromSidebar = false
+                    sidebarOpen = false
                     navigator.push(AppRoute.Settings)
                 },
-                onDismiss = { showAccountSelector = false },
+                onDismiss = {
+                    showAccountSelector = false
+                    accountFromSidebar = false
+                },
             )
         }
 
@@ -7332,6 +7503,7 @@ private fun BitChordApp(
                 },
                 onDismiss = { showSmbEditor = false },
             )
+        }
         }
 
         // A clash mid-upload, answered here so the scrim covers the tab bar
@@ -8201,3 +8373,201 @@ private fun homeSectionsFor(
         add(HomeSectionPref(HomeLayout.FIND_YOUR_MOOD, moodsTitle))
     }
 }.distinctBy { it.key }
+
+@Composable
+private fun TopTabletNavPill(
+    glassActive: Boolean,
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    navBarScroll: com.music.ochord.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
+    hazeState: HazeState,
+    animationsActive: Boolean,
+    navReveal: () -> Float,
+    navSlidePx: Float,
+    clearance: Dp,
+    onTabSelected: (Int) -> Unit,
+    onActiveTabTap: () -> Unit,
+    onOpenSidebar: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val screenWidthDp = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val safeClearance = if (screenWidthDp >= 720) clearance else clearance.coerceAtMost(52.dp)
+    if (glassActive) {
+        GlassNavBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            onTabSelected = onTabSelected,
+            scrollConnection = navBarScroll,
+            song = null,
+            isPlaying = false,
+            isLoading = false,
+            animationsActive = animationsActive,
+            onPlayPause = {},
+            onNext = {},
+            onPrevious = {},
+            onExpand = {},
+            navReveal = navReveal,
+            navBarAtTop = true,
+            horizontalPill = true,
+            hideAccessory = true,
+            extraHorizontalClearance = safeClearance,
+            onOpenSidebar = onOpenSidebar,
+            onActiveTabTap = onActiveTabTap,
+            modifier = modifier,
+        )
+    } else {
+        FloatingBottomBar(
+            tabs = tabs,
+            selectedIndex = selectedIndex,
+            hazeState = hazeState,
+            onTabSelected = onTabSelected,
+            onActiveTabTap = onActiveTabTap,
+            horizontalPill = true,
+            atTop = true,
+            extraHorizontalClearance = safeClearance,
+            onOpenSidebar = onOpenSidebar,
+            modifier = modifier.graphicsLayer {
+                val r = navReveal()
+                alpha = r
+                translationY = -(1f - r) * navSlidePx
+            },
+        )
+    }
+}
+
+@Composable
+private fun TabletSidebarHost(
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    visibleTabIds: List<Int>,
+    googleAccounts: List<com.music.ochord.auth.GoogleAccountSession>,
+    activeAccountId: String?,
+    activeProfileId: String?,
+    fallbackAccount: com.music.ochord.data.model.Account?,
+    hazeState: HazeState,
+    onSelectTabId: (Int) -> Unit,
+    onOpenAccountMenu: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    BackHandler(onBack = onDismiss)
+    val activeAcc = googleAccounts.firstOrNull { it.accountId == activeAccountId }
+    val activeProf = activeAcc?.profiles?.firstOrNull { it.profileId == activeProfileId }
+    com.music.ochord.ui.components.TabletSidebar(
+        tabs = tabs,
+        selectedIndex = selectedIndex,
+        onTabSelected = { visibleIndex ->
+            onSelectTabId(visibleTabIds.getOrElse(visibleIndex) { TAB_LIBRARY })
+        },
+        accountName = activeProf?.name ?: activeAcc?.name ?: fallbackAccount?.name,
+        accountAvatarUrl = activeProf?.avatar ?: fallbackAccount?.thumbnailUrl,
+        onOpenAccountMenu = onOpenAccountMenu,
+        hazeState = hazeState,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun BottomFloatingBars(
+    glassActive: Boolean,
+    tabs: List<BottomTab>,
+    selectedIndex: Int,
+    navBarScroll: com.music.ochord.ui.components.floatingtabbar.FloatingTabBarScrollConnection,
+    hazeState: HazeState,
+    queueNotice: QueueActionNotice?,
+    song: Song?,
+    isPlaying: Boolean,
+    isLoading: Boolean,
+    animationsActive: Boolean,
+    controlsLocked: Boolean,
+    dock: PlayerDock?,
+    pull: com.music.ochord.ui.components.MiniPlayerPull?,
+    navReveal: () -> Float,
+    navSlidePx: Float,
+    showTopNavPill: Boolean,
+    tabletState: com.music.ochord.ui.components.TabletMiniPlayerState?,
+    onHeightChanged: (Int) -> Unit,
+    onTabSelected: (Int) -> Unit,
+    onActiveTabTap: () -> Unit,
+    onPlayPause: () -> Unit,
+    onNext: () -> Unit,
+    onPrevious: () -> Unit,
+    onExpand: () -> Unit,
+    onBlockedControl: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.onSizeChanged { onHeightChanged(it.height) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        QueueActionNoticeHost(queueNotice)
+        if (glassActive) {
+            GlassNavBar(
+                tabs = tabs,
+                selectedIndex = selectedIndex,
+                onTabSelected = onTabSelected,
+                scrollConnection = navBarScroll,
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                animationsActive = animationsActive,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                onExpand = onExpand,
+                controlsLocked = controlsLocked,
+                onBlockedControl = onBlockedControl,
+                dock = dock,
+                pull = pull,
+                navReveal = navReveal,
+                hideTabs = showTopNavPill,
+                bottomLift = if (showTopNavPill) 14.dp else com.music.ochord.ui.components.NAV_BAR_LIFT,
+                tabletState = tabletState,
+                modifier = Modifier.fillMaxWidth(),
+                onActiveTabTap = onActiveTabTap,
+            )
+        } else {
+            song?.let { current ->
+                MiniPlayer(
+                    song = current,
+                    isPlaying = isPlaying,
+                    isLoading = isLoading,
+                    animationsActive = animationsActive,
+                    hazeState = hazeState,
+                    onPlayPause = onPlayPause,
+                    onNext = onNext,
+                    onPrevious = onPrevious,
+                    onExpand = onExpand,
+                    controlsLocked = controlsLocked,
+                    onBlockedControl = onBlockedControl,
+                    dock = dock,
+                    pull = pull,
+                    tabletState = tabletState,
+                    modifier = if (showTopNavPill) {
+                        Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(com.music.ochord.ui.components.floatingBarInsets)
+                            .padding(bottom = 14.dp)
+                    } else {
+                        Modifier.fillMaxWidth()
+                    },
+                )
+                if (!showTopNavPill) Spacer(Modifier.height(8.dp))
+            }
+            if (!showTopNavPill) {
+                FloatingBottomBar(
+                    tabs = tabs,
+                    selectedIndex = selectedIndex,
+                    hazeState = hazeState,
+                    onTabSelected = onTabSelected,
+                    onActiveTabTap = onActiveTabTap,
+                    horizontalPill = false,
+                    modifier = Modifier.graphicsLayer {
+                        val r = navReveal()
+                        alpha = r
+                        translationY = (1f - r) * navSlidePx
+                    },
+                )
+            }
+        }
+    }
+}

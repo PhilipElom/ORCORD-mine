@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,9 +27,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -182,6 +186,14 @@ fun FloatingBottomBar(
     onTabSelected: (Int) -> Unit,
     hazeState: HazeState,
     modifier: Modifier = Modifier,
+    /** Apple Music–style single-row horizontal tablet pill (used when Navigation Bar is at Top). */
+    horizontalPill: Boolean = false,
+    /** Uses top status-bar inset instead of bottom navigation-bar inset when docked at top center. */
+    atTop: Boolean = false,
+    /** Extra clearance on both sides so top pill never overlaps Settings back button on compact screens. */
+    extraHorizontalClearance: Dp = 0.dp,
+    /** Optional callback adding Apple Music's far-left `≡` sidebar button inside the pill. */
+    onOpenSidebar: (() -> Unit)? = null,
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
 ) {
@@ -189,11 +201,18 @@ fun FloatingBottomBar(
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
     val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
     val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-    val rimColor = Color.White.copy(alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness)
-    val widthFraction by AppSettings.navBarWidthFraction.collectAsStateWithLifecycle()
+    val rimColor = rimColorSetting.resolve(
+        isLight = isLight,
+        alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness,
+    )
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val widthDp by AppSettings.navBarWidthDp.collectAsStateWithLifecycle()
     val heightDeltaDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
+    val tabletNavHeightDp by AppSettings.tabletNavBarHeightDp.collectAsStateWithLifecycle()
+    val topNavDepth by AppSettings.topNavSizeDepth.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
     val glassSpec: AnimationSpec<Float> = GlassSpring
 
@@ -230,14 +249,29 @@ fun FloatingBottomBar(
         lastHapticTab = selectedIndex
     }
 
-    val verticalInset = (PILL_INSET + (heightDeltaDp / 2f).dp).coerceAtLeast(1.dp)
-    Box(
-        modifier = modifier
-            .windowInsetsPadding(floatingBarInsets)
-            .padding(horizontal = NAV_BAR_GUTTER)
-            .padding(bottom = NAV_BAR_LIFT)
-            .fillMaxWidth(widthFraction)
-            .clip(pillShape)
+    val verticalInset = if (tabletMode) 0.dp else (PILL_INSET + (heightDeltaDp / 2f).dp).coerceAtLeast(1.dp)
+    BoxWithConstraints(
+        contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        val maxBarWidth = (maxWidth - NAV_BAR_GUTTER * 2 - extraHorizontalClearance * 2).coerceAtLeast(0.dp)
+        val targetWidth = widthDp.dp.coerceAtMost(maxBarWidth)
+        Box(
+            modifier = Modifier
+                .then(
+                    if (atTop) {
+                        Modifier
+                            .windowInsetsPadding(com.music.ochord.ui.theme.stableStatusBarInsets())
+                            .padding(top = 6.dp)
+                    } else {
+                        Modifier
+                            .windowInsetsPadding(floatingBarInsets)
+                            .padding(bottom = NAV_BAR_LIFT)
+                    },
+                )
+                .width(targetWidth)
+                .then(if (tabletMode) Modifier.height(tabletNavHeightDp.dp) else Modifier)
+                .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
                     Modifier.background(if (isLight) Color.White else container)
@@ -261,10 +295,39 @@ fun FloatingBottomBar(
                 },
             )
             .padding(horizontal = PILL_INSET, vertical = verticalInset),
+            contentAlignment = Alignment.Center,
     ) {
+        val unselectedColor = if (isLight) Color.Black else Color.White
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+        if (horizontalPill && onOpenSidebar != null) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(start = 6.dp, end = 2.dp)
+                    .size(36.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.play(Haptic.Tap)
+                            onOpenSidebar()
+                        },
+                    ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = "Open sidebar",
+                    tint = unselectedColor,
+                    modifier = Modifier.size((18f + 6f * topNavDepth).dp),
+                )
+            }
+        }
         Row(
             modifier = Modifier
-                .fillMaxWidth()
+                .weight(1f)
                 .onSizeChanged { rowSize = it }
                 .pointerInput(Unit) {
                     var totalDrag = 0f
@@ -317,6 +380,8 @@ fun FloatingBottomBar(
                     tab = tab,
                     selected = index == selectedIndex,
                     glassSpec = glassSpec,
+                    horizontalPill = horizontalPill,
+                    topNavDepth = topNavDepth,
                     selectedTint = selectedColor,
                     unselectedTint = unselectedColor,
                     hoverTint = hoverTint,
@@ -325,6 +390,8 @@ fun FloatingBottomBar(
                     modifier = Modifier.weight(1f),
                 )
             }
+        }
+        }
         }
     }
 }
@@ -337,6 +404,8 @@ private fun BottomBarItem(
     onClick: () -> Unit,
     onActiveTabTap: () -> Unit,
     modifier: Modifier = Modifier,
+    horizontalPill: Boolean = false,
+    topNavDepth: Float = AppSettings.DEFAULT_TOP_NAV_SIZE_DEPTH,
     /** Overrides the theme's primary/onSurfaceVariant tint. */
     selectedTint: Color? = null,
     unselectedTint: Color? = null,
@@ -358,6 +427,58 @@ private fun BottomBarItem(
         animationSpec = tween(160),
         label = "tabTint",
     )
+
+    if (horizontalPill) {
+        val isSearchTab = tab.label.equals("Search", ignoreCase = true)
+        val labelSp = (12.5f + 5.0f * topNavDepth).sp
+        val iconDp = (18.0f + 6.0f * topNavDepth).dp
+        val activeWeight = androidx.compose.ui.text.font.FontWeight((500 + 300 * topNavDepth).roundToInt().coerceIn(400, 900))
+        val inactiveWeight = androidx.compose.ui.text.font.FontWeight((400 + 250 * topNavDepth).roundToInt().coerceIn(400, 800))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = modifier
+                .clip(RoundedCornerShape(percent = 50))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                ) {
+                    if (selected) {
+                        onActiveTabTap()
+                    } else {
+                        haptics.play(Haptic.Select)
+                    }
+                    onClick()
+                }
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        ) {
+            if (isSearchTab) {
+                Icon(
+                    imageVector = tab.icon,
+                    contentDescription = tab.label,
+                    tint = tint,
+                    modifier = Modifier
+                        .size(iconDp)
+                        .graphicsLayer {
+                            scaleX = scale
+                            scaleY = scale
+                        },
+                )
+            } else {
+                Text(
+                    text = tab.label,
+                    style = MaterialTheme.typography.labelLarge.copy(
+                        fontSize = labelSp,
+                        fontWeight = if (selected) activeWeight else inactiveWeight,
+                    ),
+                    color = tint,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        return
+    }
 
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -4,17 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#070709">
-  <title>OCHORD — Hi-Res Lossless Android Music Player</title>
-  <meta name="description" content="A lightweight, Apple Music–inspired Android music player with Hi-Res Lossless streaming, Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, 3×3 Speed Dial, and up to 144 Hz smoothness.">
-  <meta property="og:title" content="OCHORD — Hi-Res Lossless Android Music Player">
-  <meta property="og:description" content="Smooth, audio-only Android player with Hi-Res Lossless streaming, Dolby Atmos, Bit-Perfect USB DAC output, Dynamic Color Accent, and 21 custom app icons.">
+  <title>OCHORD — Hi-Res Lossless Android Phone &amp; Tablet Music Player</title>
+  <meta name="description" content="A lightweight, Apple Music–inspired Android phone and tablet music player with Tablet Mode, Top Navigation Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, and up to 144 Hz smoothness.">
+  <meta property="og:title" content="OCHORD v1.2 — Phone &amp; Tablet Hi-Res Music Player">
+  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Tablet Mode, sticky Top Nav Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, 19 languages (incl. RTL), and 21 app icons.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://moaajib.github.io/OCHORD/">
-  <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-banner.jpg">
+  <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.2-tablet-banner.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-banner.jpg">
+  <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.2-tablet-banner.jpg">
   <link rel="icon" type="image/png" href="assets/ochord-logo.png">
-  <link rel="preload" as="image" href="mockups/now-playing-blinding-lights.png">
+  <link rel="preload" as="image" href="mockups/ochord-v1.2-tablet-hero.png">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
@@ -101,14 +101,14 @@
       <div class="hero-copy">
         <div class="hero-pill">
           <span class="dot"></span>
-          <span>Android Phone &amp; Tablet · Audio-Only</span>
+          <span>v1.2 · Built for Android Phones &amp; Tablets</span>
         </div>
         <h1 id="hero-title">
           <img src="assets/ochord-logo.png" alt="">
           <span>OCHORD</span>
         </h1>
         <p class="hero-lead">
-          Your music, <strong>Hi-Res Lossless</strong> and <strong>Dolby Atmos</strong> — wrapped in an Apple Music–inspired Liquid Glass player engineered for up to <strong>144 Hz</strong> smoothness.
+          Your music, <strong>Hi-Res Lossless</strong> and <strong>Dolby Atmos</strong> — redesigned for both <strong>phones and tablets</strong> with Apple Music–inspired <strong>Tablet Mode</strong>, Top Navigation Pill, Frosted Sidebar, and up to <strong>144 Hz</strong> smoothness.
         </p>
 
         <div class="hero-actions">
@@ -124,7 +124,9 @@
         </div>
 
         <div class="hero-meta">
-          <a href="https://github.com/moaajib/OCHORD/releases/latest" data-version>v1.0</a>
+          <a href="https://github.com/moaajib/OCHORD/releases/latest" data-version>v1.2</a>
+          <span class="sep"></span>
+          <span>Phone &amp; Tablet</span>
           <span class="sep"></span>
           <span>Android 8.0+</span>
           <span class="sep"></span>
@@ -150,23 +152,28 @@
         <div class="stage" id="carousel-stage">
           <div class="stage-slot slot-rear" id="rear-slot" aria-hidden="true"></div>
           <div class="stage-slot slot-front" id="front-slot">
-            <!-- Slide 0: Real Now Playing PNG mockup -->
-            <div class="slide is-photo" data-slide="0" data-name="Now Playing" data-caption="Warm adaptive gradient · Dolby Atmos badge">
-              <img class="real-phone upright" src="mockups/now-playing-blinding-lights.png" alt="OCHORD Now Playing screen showing Blinding Lights by The Weeknd with Dolby Atmos badge" fetchpriority="high">
+            <!-- Slide 0: v1.2 Phone + Tablet Hero Collage -->
+            <div class="slide is-photo is-wide-hero" data-slide="0" data-name="Phone &amp; Tablet Mode" data-caption="v1.2 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player">
+              <img class="real-hero-wide" src="mockups/ochord-v1.2-tablet-hero.png" alt="OCHORD v1.2 showcased across dark and light Android phones and landscape tablets with Top Navigation Pill and Frosted Sidebar" fetchpriority="high">
             </div>
 
-            <!-- Slide 1: Real Synced Lyrics PNG mockup -->
-            <div class="slide is-photo" data-slide="1" data-name="Synced Lyrics" data-caption="Offline lyrics saved with downloads" hidden>
+            <!-- Slide 1: Real Now Playing PNG mockup -->
+            <div class="slide is-photo" data-slide="1" data-name="Now Playing" data-caption="Warm adaptive gradient · Dolby Atmos badge" hidden>
+              <img class="real-phone upright" src="mockups/now-playing-blinding-lights.png" alt="OCHORD Now Playing screen showing Blinding Lights by The Weeknd with Dolby Atmos badge" loading="eager">
+            </div>
+
+            <!-- Slide 2: Real Synced Lyrics PNG mockup -->
+            <div class="slide is-photo" data-slide="2" data-name="Synced Lyrics" data-caption="Offline lyrics saved with downloads" hidden>
               <img class="real-phone tilted" src="mockups/lyrics-blinding-lights.png" alt="OCHORD Synced Lyrics screen for Blinding Lights showing Lyrics saved with this download" loading="eager">
             </div>
 
-            <!-- Slide 2: Real Dolby Atmos Dialog PNG mockup -->
-            <div class="slide is-photo" data-slide="2" data-name="Audio Quality Info" data-caption="Tap the badge · E-AC-3 JOC · 768 kbps" hidden>
+            <!-- Slide 3: Real Dolby Atmos Dialog PNG mockup -->
+            <div class="slide is-photo" data-slide="3" data-name="Audio Quality Info" data-caption="Tap the badge · E-AC-3 JOC · 768 kbps" hidden>
               <img class="real-phone tilted" src="mockups/dolby-atmos-popup.png" alt="OCHORD Dolby Atmos info popup displaying E-AC-3 JOC 768 kbps" loading="eager">
             </div>
 
-            <!-- Slide 3: Interactive 3x3 Speed Dial demo -->
-            <div class="slide is-framed" data-slide="3" data-name="3×3 Speed Dial" data-caption="Tap the die to roll Feeling Lucky" hidden>
+            <!-- Slide 4: Interactive 3x3 Speed Dial demo -->
+            <div class="slide is-framed" data-slide="4" data-name="3×3 Speed Dial" data-caption="Tap the die to roll Feeling Lucky" hidden>
               <div class="css-phone">
                 <div class="css-notch" aria-hidden="true"></div>
                 <div class="m-page">
@@ -208,8 +215,8 @@
               </div>
             </div>
 
-            <!-- Slide 4: Interactive Public Playlist + Add to Library demo -->
-            <div class="slide is-framed" data-slide="4" data-name="Library &amp; Sync" data-caption="Tap + to save public playlists permanently" hidden>
+            <!-- Slide 5: Interactive Public Playlist + Add to Library demo -->
+            <div class="slide is-framed" data-slide="5" data-name="Library &amp; Sync" data-caption="Tap + to save public playlists permanently" hidden>
               <div class="css-phone">
                 <div class="css-notch" aria-hidden="true"></div>
                 <div class="m-page">
@@ -238,8 +245,8 @@
               </div>
             </div>
 
-            <!-- Slide 5: Interactive Settings demo -->
-            <div class="slide is-framed" data-slide="5" data-name="Settings" data-caption="AMOLED · Keep screen on · Dynamic Accent" hidden>
+            <!-- Slide 6: Interactive Settings demo -->
+            <div class="slide is-framed" data-slide="6" data-name="Settings" data-caption="AMOLED · Keep screen on · Dynamic Accent" hidden>
               <div class="css-phone">
                 <div class="css-notch" aria-hidden="true"></div>
                 <div class="m-page">
@@ -290,12 +297,12 @@
         <div class="carousel-controls">
           <button type="button" class="round-btn prev" aria-label="Previous mockup"><svg><use href="#ico-arrow"/></svg></button>
           <div class="carousel-label" aria-live="polite" aria-atomic="true">
-            <small id="slide-counter">01 / 06</small>
-            <strong id="slide-title">Now Playing</strong>
+            <small id="slide-counter">01 / 07</small>
+            <strong id="slide-title">Phone &amp; Tablet Mode</strong>
           </div>
           <button type="button" class="round-btn next" aria-label="Next mockup"><svg><use href="#ico-arrow"/></svg></button>
         </div>
-        <p class="carousel-caption" id="slide-caption">Warm adaptive gradient · Dolby Atmos badge</p>
+        <p class="carousel-caption" id="slide-caption">v1.2 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player</p>
       </div>
     </section>
 
@@ -303,11 +310,11 @@
     <div class="capabilities" aria-label="Core capabilities">
       <div class="wrap cap-inner">
         <span class="eyebrow">Built for</span>
+        <span><svg><use href="#ico-grid"/></svg>Tablet Mode</span>
         <span><svg><use href="#ico-lossless"/></svg>Hi-Res Lossless</span>
         <span><svg><use href="#ico-dolby"/></svg>Dolby Atmos</span>
         <span><svg><use href="#ico-usb"/></svg>Bit-Perfect USB DAC</span>
         <span><svg><use href="#ico-play"/></svg>YouTube Music</span>
-        <span><svg><use href="#ico-folder"/></svg>Local Files</span>
         <span><svg><use href="#ico-import"/></svg>Playlist Import</span>
       </div>
     </div>
@@ -316,16 +323,20 @@
     <section id="showcase" class="section wrap">
       <div class="section-head">
         <span class="eyebrow">01 / In Action</span>
-        <h2>Designed around the <em>music.</em></h2>
-        <p class="section-sub">Clean full-bleed gradients, offline synced lyrics, and instant Dolby Atmos / Hi-Res Lossless format inspection — built to feel calm and fast on every swipe.</p>
+        <h2>Built for <em>phones &amp; tablets.</em></h2>
+        <p class="section-sub">Optimized from the ground up for large Android tablets as well as phones — featuring a sticky Top Navigation Pill, frosted sliding sidebar, 3-zone mini-player, and 6-column adaptive grids.</p>
       </div>
 
       <figure class="hero-banner">
+        <img src="mockups/ochord-v1.2-tablet-banner.jpg" alt="OCHORD v1.2 showcase banner featuring dark and light Android phones and landscape tablets with Tablet Mode" loading="lazy">
+      </figure>
+
+      <figure class="hero-banner" style="margin-top:20px">
         <img src="mockups/ochord-banner.jpg" alt="OCHORD showcase banner displaying Synced Lyrics, Now Playing, and Dolby Atmos info dialog side by side" loading="lazy">
       </figure>
 
       <div class="trio-grid">
-        <button type="button" class="trio-card" data-jump-slide="1">
+        <button type="button" class="trio-card" data-jump-slide="2">
           <div class="trio-media"><img src="mockups/lyrics-blinding-lights.png" alt="Synced Lyrics mockup" loading="lazy"></div>
           <div class="trio-copy">
             <span class="trio-tag">Offline Ready</span>
@@ -334,7 +345,7 @@
           </div>
         </button>
 
-        <button type="button" class="trio-card" data-jump-slide="0">
+        <button type="button" class="trio-card" data-jump-slide="1">
           <div class="trio-media"><img src="mockups/now-playing-blinding-lights.png" alt="Now Playing mockup" loading="lazy"></div>
           <div class="trio-copy">
             <span class="trio-tag">20 Themes</span>
@@ -343,7 +354,7 @@
           </div>
         </button>
 
-        <button type="button" class="trio-card" data-jump-slide="2">
+        <button type="button" class="trio-card" data-jump-slide="3">
           <div class="trio-media"><img src="mockups/dolby-atmos-popup.png" alt="Dolby Atmos quality popup mockup" loading="lazy"></div>
           <div class="trio-copy">
             <span class="trio-tag">Live Codec Info</span>
@@ -354,15 +365,27 @@
       </div>
     </section>
 
-    <!-- 02 / Features (trimmed strictly to real OCHORD v1.0 features) -->
+    <!-- 02 / Features (all v1.0 + v1.2 features, spotlighting Tablet Mode) -->
     <section id="features" class="section wrap bordered-top">
       <div class="section-head">
         <span class="eyebrow">02 / Features</span>
-        <h2>Apple Music calm. <em>Android power.</em></h2>
-        <p class="section-sub">Heavy upstream extras stripped out so OCHORD stays lightweight, audio-only, and rock-solid at up to 144 Hz.</p>
+        <h2>Apple Music calm. <em>Tablet &amp; phone power.</em></h2>
+        <p class="section-sub">Heavy upstream extras stripped out so OCHORD stays lightweight, audio-only, and rock-solid at up to 144 Hz on every screen size.</p>
       </div>
 
       <div class="feature-grid">
+        <article class="feat-card">
+          <div class="feat-demo demo-glass">
+            <div class="glass-stack">
+              <span class="g-pill">Top Nav Pill · Every Page</span>
+              <span class="g-pill g-frost">Frosted Sidebar · 6× Grid</span>
+              <span class="g-pill g-bar"><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <h3>Apple Music–style Tablet Mode</h3>
+          <p>Sticky top navigation pill across Home, Search, Library, Album, Artist, Playlist &amp; Settings, frosted sliding sidebar (<code>≡</code>), 3-zone mini-player, and separate Phone vs. Tablet bar sizing.</p>
+        </article>
+
         <article class="feat-card">
           <div class="feat-demo demo-player">
             <div class="mini-np-card">
@@ -372,19 +395,19 @@
             </div>
           </div>
           <h3>20 Smooth Adaptive Themes</h3>
-          <p>Plain, vibrant gradients derived directly from each track's artwork — no harsh grain or AI processing — plus full Live Canvas control blending.</p>
+          <p>Plain, vibrant gradients derived directly from each track's artwork, optional swipe-to-change track gesture, clickable codec badge with opacity slider, and Live Canvas blending.</p>
         </article>
 
         <article class="feat-card">
           <div class="feat-demo demo-dac">
             <div class="dac-stack">
-              <div class="dac-row on"><svg><use href="#ico-cloud"/></svg><span>Direct Source Stream</span><b>ON</b></div>
-              <div class="dac-row"><svg><use href="#ico-sparkles"/></svg><span>Seamless Quality Upgrade</span><b>OFF</b></div>
+              <div class="dac-row on"><svg><use href="#ico-sparkles"/></svg><span>Seamless Quality Upgrade</span><b>ON</b></div>
+              <div class="dac-row"><svg><use href="#ico-cloud"/></svg><span>Direct Source Stream</span><b>OFF</b></div>
               <div class="dac-row"><svg><use href="#ico-usb"/></svg><span>USB Direct · 32-bit float</span><b>BIT-EXACT</b></div>
             </div>
           </div>
           <h3>Lossless &amp; Exclusive USB DAC</h3>
-          <p>Stream and download Hi-Res Lossless on Wi-Fi or mobile data. Atomic handover keeps Exclusive USB DAC output strictly Bit-Perfect.</p>
+          <p>Stream and download Hi-Res Lossless on Wi-Fi or mobile data with Direct Source Download. Atomic handover keeps Exclusive USB DAC output strictly Bit-Perfect.</p>
         </article>
 
         <article class="feat-card">
@@ -395,45 +418,33 @@
               <i></i><i></i><i class="dice"><svg><use href="#ico-dice"/></svg></i>
             </div>
           </div>
-          <h3>3×3 Speed Dial + Feeling Lucky</h3>
-          <p>Three sliding 3×3 pages: recent algorithmic hits with a haptic roulette die pinned in slot 9, a second page of tracks, and Mixes Dial on page 3.</p>
+          <h3>5-Page Speed Dial + Feeling Lucky</h3>
+          <p>Five left-aligned 3×3 sliding pages (plus Mixes Dial at the end) with an adaptive haptic roulette die pinned in slot 9 for instant personalized radio.</p>
         </article>
 
         <article class="feat-card">
           <div class="feat-demo demo-lib">
             <div class="lib-mini">
               <div class="lib-mini-pins"><span></span><span></span><span></span></div>
-              <div class="lib-mini-row"><b>⇄</b><span>Swipe right · Play next</span></div>
-              <div class="lib-mini-row"><b>⇄</b><span>Swipe left · Add to queue</span></div>
+              <div class="lib-mini-row"><b>⇄</b><span>3× Phone · 6× Tablet grids</span></div>
+              <div class="lib-mini-row"><b>⇄</b><span>Grid / List toggle · Public sync</span></div>
             </div>
           </div>
-          <h3>Library v2 &amp; Public Sync</h3>
-          <p>Unlimited pinned playlists, unified Recently Added, top-right Download Queue, Edit Categories checkboxes, and permanent <code>+ Add to Library</code> sync.</p>
+          <h3>Library v2 &amp; Universal Import</h3>
+          <p>Unlimited pins, Grid/List toggles, Edit Categories checkboxes, <code>+ Add to Library</code> sync, plus URL (Apple Music / Spotify / YouTube) &amp; <code>.csv</code>/<code>.m3u8</code> import.</p>
         </article>
 
         <article class="feat-card">
           <div class="feat-demo demo-import">
             <div class="import-pills">
-              <span>music.apple.com</span>
-              <span>open.spotify.com</span>
-              <span>music.youtube.com</span>
-              <span>.csv · .txt · .m3u8</span>
+              <span>Liquid Glass</span>
+              <span>White / Grey Rim</span>
+              <span>19 Languages · RTL</span>
+              <span>In-App Updates</span>
             </div>
           </div>
-          <h3>Universal Playlist Import</h3>
-          <p>Import public playlists from URLs or exported files without paid API keys, complete with live track matching and automatic YouTube Music sync.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-glass">
-            <div class="glass-stack">
-              <span class="g-pill">System · Light · Dark · AMOLED</span>
-              <span class="g-pill g-frost">Dynamic Accent · 144 Hz</span>
-              <span class="g-pill g-bar"><i></i><i></i><i></i></span>
-            </div>
-          </div>
-          <h3>Liquid Glass &amp; Dynamic Accent</h3>
-          <p>Switch between Liquid Glass (with optional Animated Nav Bar), frosted glass, or solid surfaces. Zero grey tab pills, custom bar sizing, and Spinning Artwork.</p>
+          <h3>Customisations &amp; 19 Languages</h3>
+          <p>Dedicated Customisations page with Rim Color, Rim Brightness, Top Nav Size &amp; Depth, Icon Size &amp; Offset sliders (20–152 dp height), plus Arabic &amp; Urdu RTL support.</p>
         </article>
       </div>
     </section>
@@ -463,16 +474,16 @@
         </div>
 
         <div class="bento-card">
-          <h3>Pre-configured v1.0 Defaults</h3>
+          <h3>Pre-configured v1.2 Defaults</h3>
           <table class="defaults-table">
             <tbody>
               <tr><th>Audio Quality</th><td><code>Hi-Res Lossless</code> (Wi-Fi / Mobile / Download)</td></tr>
-              <tr><th>Output Mode</th><td><code>Direct Source</code> · <code>USB (Android)</code> · <code>32-bit float</code></td></tr>
-              <tr><th>Dolby Atmos</th><td>Automatic decoder probing (<code>E-AC-3 JOC</code>)</td></tr>
-              <tr><th>Theme &amp; Splash</th><td>Adaptive Light / Dark / <code>AMOLED #000000</code></td></tr>
-              <tr><th>Player &amp; Nav</th><td>20 gradients · Circle Spinning Art · Static blue/accent tabs</td></tr>
-              <tr><th>Display</th><td>High Performance up to <code>144 Hz</code> · Keep screen on modes</td></tr>
-              <tr><th>Streamlined</th><td>Audio-only (no Automix, Karaoke, Video, PC Connect, or Wear OS)</td></tr>
+              <tr><th>Playback Mode</th><td><code>Seamless Upgrade</code> · <code>Direct Source Download</code></td></tr>
+              <tr><th>Output Mode</th><td><code>USB (Android)</code> · <code>32-bit float</code> · <code>Dolby Atmos</code></td></tr>
+              <tr><th>Theme &amp; Player</th><td><code>System</code> · <code>Apple Dynamic</code> · Swipe to skip ON</td></tr>
+              <tr><th>Glass &amp; Bars</th><td><code>Liquid Glass</code> · <code>Grey</code> rim · Rounded art · <code>120 Hz</code></td></tr>
+              <tr><th>Tablet Ready</th><td>Top Nav Pill ON by default · Independent bar sizes</td></tr>
+              <tr><th>Streamlined</th><td>Audio-only · In-app updater enabled for future builds</td></tr>
             </tbody>
           </table>
         </div>
@@ -542,6 +553,10 @@
           <p>Choose <strong>System | Light | Dark | AMOLED</strong> (true <code>#000000</code> black) and <strong>Off | Now Playing | Always</strong> right on main Settings. Enable <strong>Dynamic Color Accent</strong> in Appearance to tint switches, active tabs, sliders, and badges from the current song.</p>
         </details>
         <details>
+          <summary>What's new in v1.2 (Tablet Mode)?</summary>
+          <p>v1.2 adds full <strong>Tablet Mode</strong> with a sticky Top Navigation Pill across every page, a frosted sliding Sidebar (<code>≡</code>), a 3-zone Apple Music–style Mini-Player, independent Phone vs. Tablet bar dimensions, 3× phone / 6× tablet grids, a dedicated <strong>Customisations</strong> section, Rim Color (White / Grey), Linked Top Nav Size &amp; Depth, Swipe to change track, 19 languages (including Arabic &amp; Urdu RTL), smoother Home scrolling, and automatic in-app update notifications for future releases.</p>
+        </details>
+        <details>
           <summary>Do public music addons work out of the box?</summary>
           <p>Yes — public addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require setting <code>ADDON_AUTH_SERVER</code> at build time.</p>
         </details>
@@ -558,7 +573,7 @@
         <div class="cta-actions">
           <a class="btn btn-cta" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
             <svg><use href="#ico-android"/></svg>
-            <span>Download v1.0 for Android</span>
+            <span>Download v1.2 for Android</span>
           </a>
         </div>
       </div>
@@ -582,7 +597,7 @@
   <!-- Release Download Dialog -->
   <dialog id="download-dialog" aria-labelledby="download-title">
     <form method="dialog"><button class="close-btn" aria-label="Close">×</button></form>
-    <div class="eyebrow">Android 8.0+ · <span data-version>v1.0</span></div>
+    <div class="eyebrow">Android 8.0+ · <span data-version>v1.2</span></div>
     <h2 id="download-title">Download OCHORD</h2>
     <p class="dialog-sub">Pick the build that matches your Android phone or tablet.</p>
     <div id="builds-list" class="builds-list"></div>

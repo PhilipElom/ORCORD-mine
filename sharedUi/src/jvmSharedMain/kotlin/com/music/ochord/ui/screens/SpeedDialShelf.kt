@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PageSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,7 @@ import com.music.ochord.data.model.HomeShelf
 import com.music.ochord.data.model.ShelfItem
 import com.music.ochord.data.model.Song
 import com.music.ochord.data.model.artworkAt
+import com.music.ochord.ui.components.LocalHomeGutter
 import com.music.ochord.ui.components.PAGE_GUTTER
 import com.music.ochord.ui.components.SearchPlayingBars
 import com.music.ochord.ui.components.SectionHeaderSkeleton
@@ -78,7 +80,12 @@ import kotlin.random.Random
 private const val SPEED_DIAL_ROWS = 3
 private const val SPEED_DIAL_COLS = 3
 private const val SPEED_DIAL_PER_PAGE = SPEED_DIAL_ROWS * SPEED_DIAL_COLS
+private const val SPEED_DIAL_SONG_PAGES = 5
 
+private const val SPEED_DIAL_ART_PX = 320
+private val SPEED_DIAL_LABEL_SCRIM = Brush.verticalGradient(
+    listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f)),
+)
 private val SPEED_DIAL_GAP = 8.dp
 private val SPEED_DIAL_TILE_SHAPE = RoundedCornerShape(10.dp)
 private val SPEED_DIAL_TILE_MAX = 148.dp
@@ -118,17 +125,18 @@ fun isSpeedDialSource(title: String): Boolean {
     return SPEED_DIAL_SOURCE_TITLES.any { it.equals(trimmed, ignoreCase = true) }
 }
 
-private fun speedDialGridTileSize(available: Dp): Dp {
-    val inner = available - PAGE_GUTTER * 2 - SPEED_DIAL_GAP * (SPEED_DIAL_COLS - 1)
+private fun speedDialGridTileSize(available: Dp, gutter: Dp): Dp {
+    val inner = available - gutter * 2 - SPEED_DIAL_GAP * (SPEED_DIAL_COLS - 1)
     return minOf((inner / SPEED_DIAL_COLS).coerceAtLeast(64.dp), SPEED_DIAL_TILE_MAX)
 }
 
 /**
- * Speed dial — strictly separated pages:
+ * Speed dial — strictly separated left-anchored 3×3 pages scrolling rightward:
  * - Page 1: up to 8 pure songs + full-size adaptive Feeling Lucky dice tile fixed
  *   at slot 9 (bottom-right) when Feeling Lucky is ON (otherwise 9 songs).
- * - Page 2: up to 9 pure songs (never mixes).
- * - Page 3: 9 random mixes — ONLY shown when Mixes Dial is ON and mixes exist.
+ * - Pages 2–5: up to 9 pure songs each (5 song pages total, never mixes).
+ * - Extra Mixes page at the end: up to 9 random mixes — ONLY shown when Mixes Dial
+ *   is ON and mixes exist.
  */
 @Composable
 internal fun SpeedDialShelf(
@@ -172,21 +180,31 @@ internal fun SpeedDialShelf(
         onDispose { rollJob?.cancel() }
     }
 
-    val page1Items = remember(shelf.items, showDiceSlot) {
-        shelf.items.take(if (showDiceSlot) SPEED_DIAL_PER_PAGE - 1 else SPEED_DIAL_PER_PAGE)
+    val page1Count = if (showDiceSlot) SPEED_DIAL_PER_PAGE - 1 else SPEED_DIAL_PER_PAGE
+    val songPages = remember(shelf.items, showDiceSlot, page1Count) {
+        buildList {
+            val first = shelf.items.take(page1Count)
+            if (first.isNotEmpty() || showDiceSlot) add(first)
+            var offset = page1Count
+            repeat(SPEED_DIAL_SONG_PAGES - 1) {
+                val slice = shelf.items.drop(offset).take(SPEED_DIAL_PER_PAGE)
+                if (slice.isNotEmpty()) {
+                    add(slice)
+                    offset += SPEED_DIAL_PER_PAGE
+                } else {
+                    return@repeat
+                }
+            }
+        }
     }
-    val page2Offset = if (showDiceSlot) SPEED_DIAL_PER_PAGE - 1 else SPEED_DIAL_PER_PAGE
-    val page2Items = remember(shelf.items, page2Offset) {
-        shelf.items.drop(page2Offset).take(SPEED_DIAL_PER_PAGE)
-    }
+    val page1Items = songPages.firstOrNull().orEmpty()
     val mixesPage = remember(mixesEnabled, mixesItems) {
         if (mixesEnabled && mixesItems.isNotEmpty()) mixesItems.take(SPEED_DIAL_PER_PAGE) else null
     }
 
-    val pages = remember(page1Items, page2Items, mixesPage) {
+    val pages = remember(songPages, mixesPage) {
         buildList {
-            if (page1Items.isNotEmpty() || showDiceSlot) add(page1Items)
-            if (page2Items.isNotEmpty()) add(page2Items)
+            addAll(songPages)
             if (mixesPage != null) add(mixesPage)
         }
     }
@@ -194,7 +212,7 @@ internal fun SpeedDialShelf(
 
     val pagerState = rememberPagerState(initialPage = 0, pageCount = { pages.size })
     val allItems = remember(pages) { pages.flatten() }
-    val isCurrentItem = allItems.playingItemMatcher(currentSong)
+    val isCurrentItem = remember(allItems, currentSong) { allItems.playingItemMatcher(currentSong) }
     val isMixesPage = mixesPage != null && pagerState.currentPage == pages.lastIndex && pages.size >= 2
     val activeTitle = if (isMixesPage) "Mixes" else title
 
@@ -260,18 +278,19 @@ internal fun SpeedDialShelf(
         }
     }
 
+    val gutter = LocalHomeGutter.current
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(activeTitle, large = true)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val tile = speedDialGridTileSize(maxWidth)
+            val tile = speedDialGridTileSize(maxWidth, gutter)
+            val gridWidth = tile * SPEED_DIAL_COLS + SPEED_DIAL_GAP * (SPEED_DIAL_COLS - 1)
             val gridHeight = tile * SPEED_DIAL_ROWS + SPEED_DIAL_GAP * (SPEED_DIAL_ROWS - 1)
-            val horizontalPad = ((maxWidth - (tile * SPEED_DIAL_COLS + SPEED_DIAL_GAP * (SPEED_DIAL_COLS - 1))) / 2)
-                .coerceAtLeast(PAGE_GUTTER)
             HorizontalPager(
                 state = pagerState,
-                contentPadding = PaddingValues(horizontal = horizontalPad),
+                pageSize = PageSize.Fixed(gridWidth),
+                contentPadding = PaddingValues(horizontal = gutter),
                 pageSpacing = 12.dp,
-                beyondViewportPageCount = 1,
+                beyondViewportPageCount = 0,
                 modifier = Modifier.fillMaxWidth(),
             ) { pageIndex ->
                 val pageItems = pages[pageIndex]
@@ -410,15 +429,16 @@ private fun FeelingLuckyDiceTile(
     }
 }
 
-/** Matching 3×3 skeleton at the head of Home while the feed loads. */
+/** Matching 3×3 left-anchored skeleton at the head of Home while the feed loads. */
 fun LazyListScope.speedDialSkeleton() {
     item(key = "skeleton:speed-dial") {
+        val gutter = LocalHomeGutter.current
         Column(Modifier.padding(bottom = 26.dp)) {
             SectionHeaderSkeleton()
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = PAGE_GUTTER),
+                    .padding(horizontal = gutter),
             ) {
                 val tile = minOf(
                     ((maxWidth - SPEED_DIAL_GAP * (SPEED_DIAL_COLS - 1)) / SPEED_DIAL_COLS).coerceAtLeast(64.dp),
@@ -426,7 +446,7 @@ fun LazyListScope.speedDialSkeleton() {
                 )
                 Column(
                     verticalArrangement = Arrangement.spacedBy(SPEED_DIAL_GAP),
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier.align(Alignment.CenterStart),
                 ) {
                     repeat(SPEED_DIAL_ROWS) {
                         Row(horizontalArrangement = Arrangement.spacedBy(SPEED_DIAL_GAP)) {
@@ -452,18 +472,23 @@ private fun SpeedDialTile(
     onLongPress: (() -> Unit)?,
     showPlaying: Boolean,
 ) {
-    val scale by animateFloatAsState(
-        targetValue = if (highlighted) 1.055f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessHigh),
-        label = "speedDialTileScale",
-    )
+    val scaleModifier = if (highlighted) {
+        val scale by animateFloatAsState(
+            targetValue = 1.055f,
+            animationSpec = spring(stiffness = Spring.StiffnessHigh),
+            label = "speedDialTileScale",
+        )
+        Modifier.graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        }
+    } else {
+        Modifier
+    }
     Box(
         modifier = Modifier
             .size(size)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .then(scaleModifier)
             .clip(SPEED_DIAL_TILE_SHAPE)
             .then(
                 if (highlighted) {
@@ -477,7 +502,7 @@ private fun SpeedDialTile(
             .contextClick(onLongPress),
     ) {
         AsyncImage(
-            model = item.thumbnailUrl.artworkAt(CARD_ART_PX),
+            model = item.thumbnailUrl.artworkAt(SPEED_DIAL_ART_PX),
             contentDescription = item.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize(),
@@ -498,7 +523,7 @@ private fun SpeedDialTile(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.6f))))
+                .background(SPEED_DIAL_LABEL_SCRIM)
                 .padding(start = 7.dp, end = 7.dp, top = 10.dp, bottom = 5.dp),
         )
         if (showPlaying) SearchPlayingBars(Modifier.align(Alignment.Center))

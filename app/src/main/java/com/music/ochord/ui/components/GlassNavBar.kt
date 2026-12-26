@@ -20,24 +20,28 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -53,6 +57,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.R
 import com.music.ochord.data.model.Song
@@ -111,6 +116,24 @@ fun GlassNavBar(
     pull: MiniPlayerPull? = null,
     /** False while the expanded player covers either accessory density. */
     animationsActive: Boolean = true,
+    /** Universal split reveal callback (0 = player open, 1 = bars resting). */
+    navReveal: () -> Float = { 1f },
+    /** Slides nav bar off the top edge when floating at top center in Tablet Mode. */
+    navBarAtTop: Boolean = false,
+    /** Renders Apple Music–style single-row horizontal tablet tab labels inside the pill. */
+    horizontalPill: Boolean = false,
+    /** Hide tabs (bottom Mini-Player-only instance when Navigation Bar is at Top). */
+    hideTabs: Boolean = false,
+    /** Hide accessory (top Navigation-Bar-only instance when Navigation Bar is at Top). */
+    hideAccessory: Boolean = false,
+    /** Extra horizontal clearance on both sides so top pill never collides with Settings back button. */
+    extraHorizontalClearance: Dp = 0.dp,
+    /** Bottom lift above floatingBarInsets (higher when solo Mini-Player sits at bottom in Top Nav mode). */
+    bottomLift: Dp = NAV_BAR_LIFT,
+    /** Optional callback adding Apple Music's far-left `≡` sidebar button inside the top tablet pill. */
+    onOpenSidebar: (() -> Unit)? = null,
+    /** Tablet Mode extra controls (Shuffle/Repeat/Menu/Lyrics/Autoplay). */
+    tabletState: TabletMiniPlayerState? = null,
     modifier: Modifier = Modifier,
     /** Called when the user taps the currently active tab (scroll-to-top). */
     onActiveTabTap: () -> Unit = {},
@@ -142,18 +165,81 @@ fun GlassNavBar(
     // The theme's own glass tint, as the liquid top bar has it — no white wash.
     val glassSurface: @Composable () -> Modifier = { Modifier.liquidGlass(shape = pillShape) }
 
-    val navWidthFraction by AppSettings.navBarWidthFraction.collectAsStateWithLifecycle()
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val navWidthDp by AppSettings.navBarWidthDp.collectAsStateWithLifecycle()
     val navHeightDeltaDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
+    val tabletNavHeightDp by AppSettings.tabletNavBarHeightDp.collectAsStateWithLifecycle()
+    val topNavDepth by AppSettings.topNavSizeDepth.collectAsStateWithLifecycle()
+    val miniWidthDp by AppSettings.miniPlayerWidthDp.collectAsStateWithLifecycle()
+    val navVerticalPadding = if (tabletMode) 0.dp else (TAB_VERTICAL_PADDING + (navHeightDeltaDp / 2f).dp).coerceAtLeast(2.dp)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val accessorySlideUpPx = with(density) { 56.dp.toPx() }
+    val navSlidePx = with(density) { 76.dp.toPx() }
+    BoxWithConstraints(
+        contentAlignment = if (navBarAtTop) Alignment.TopCenter else Alignment.BottomCenter,
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (navBarAtTop) {
+                    Modifier
+                        .windowInsetsPadding(com.music.ochord.ui.theme.stableStatusBarInsets())
+                        .padding(horizontal = NAV_BAR_GUTTER + extraHorizontalClearance)
+                        .padding(top = 6.dp)
+                } else {
+                    Modifier
+                        .windowInsetsPadding(floatingBarInsets)
+                        .padding(horizontal = NAV_BAR_GUTTER)
+                        .padding(bottom = bottomLift)
+                },
+            ),
+    ) {
+    val maxInnerWidth = maxWidth
+    val navTargetWidth = navWidthDp.dp.coerceAtMost(maxInnerWidth)
+    val miniTargetWidth = miniWidthDp.dp.coerceAtMost(maxInnerWidth)
+    val inlineMaxWidth = maxOf(navTargetWidth, miniTargetWidth).coerceAtMost(maxInnerWidth)
+    val sidebarButton: (@Composable () -> Unit)? = if (horizontalPill && onOpenSidebar != null) {
+        {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .padding(start = 6.dp, end = 2.dp)
+                    .size(36.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                        onClick = {
+                            haptics.play(Haptic.Tap)
+                            onOpenSidebar()
+                        },
+                    ),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Menu,
+                    contentDescription = "Open sidebar",
+                    tint = contentColor,
+                    modifier = Modifier.size((18f + 6f * topNavDepth).dp),
+                )
+            }
+        }
+    } else {
+        null
+    }
     FloatingTabBar(
         selectedTabKey = selectedIndex,
         scrollConnection = scrollConnection,
-        modifier = modifier
-            .windowInsetsPadding(floatingBarInsets)
-            .padding(horizontal = NAV_BAR_GUTTER)
-            .padding(bottom = NAV_BAR_LIFT)
-            .fillMaxWidth(navWidthFraction)
-            .padding(vertical = (navHeightDeltaDp / 2f).coerceAtLeast(0f).dp),
+        modifier = Modifier.fillMaxWidth(),
         tabBarContentModifier = glassSurface,
+        expandedTabBarWidth = navTargetWidth,
+        expandedTabBarHeight = if (tabletMode) tabletNavHeightDp.dp else null,
+        expandedAccessoryWidth = miniTargetWidth,
+        leadingPillAction = sidebarButton,
+        inlineMaxWidth = inlineMaxWidth,
+        navReveal = navReveal,
+        navBarAtTop = navBarAtTop,
+        accessorySlideUpPx = accessorySlideUpPx,
+        navSlidePx = navSlidePx,
+        hideTabs = hideTabs,
+        hideAccessory = hideAccessory,
         inlineAccessory = song?.let { current ->
             { accessoryModifier, _ ->
                 GlassNowPlaying(
@@ -171,6 +257,7 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
+                    tabletState = tabletState,
                     modifier = accessoryModifier.then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
                 )
@@ -193,6 +280,7 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
+                    tabletState = tabletState,
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
                 )
@@ -223,7 +311,7 @@ fun GlassNavBar(
         // inset the ripple.
         sizes = FloatingTabBarDefaults.sizes(
             tabBarContentPadding = PaddingValues(PILL_INSET),
-            tabExpandedContentPadding = PaddingValues(vertical = TAB_VERTICAL_PADDING),
+            tabExpandedContentPadding = PaddingValues(vertical = navVerticalPadding),
             // Collapsed, Apple's row is narrower and more spaced: 48pt circles
             // 28pt in from the screen's sides, 14pt apart, centred on the line
             // the expanded bar's middle runs along.
@@ -236,8 +324,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor) {
-            listOf(selectedIndex, tabs, contentColor, selectedColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor, horizontalPill, topNavDepth) {
+            listOf(selectedIndex, tabs, contentColor, selectedColor, horizontalPill, topNavDepth)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -254,26 +342,43 @@ fun GlassNavBar(
                 }
                 currentOnTabSelected(index)
             }
+            val isSearchTab = tab.label.equals("Search", ignoreCase = true)
+            val topLabelSp = (12.5f + 5.0f * topNavDepth).sp
+            val topIconDp = (18.0f + 6.0f * topNavDepth).dp
+            val topActiveWeight = FontWeight((500 + 300 * topNavDepth).roundToInt().coerceIn(400, 900))
+            val topInactiveWeight = FontWeight((400 + 250 * topNavDepth).roundToInt().coerceIn(400, 800))
             val icon = @Composable {
-                Icon(
-                    imageVector = tab.icon,
-                    contentDescription = tab.label,
-                    tint = tint,
-                    modifier = Modifier.size(TAB_ICON_SIZE),
-                )
+                if (!horizontalPill || isSearchTab) {
+                    Icon(
+                        imageVector = tab.icon,
+                        contentDescription = tab.label,
+                        tint = tint,
+                        modifier = Modifier.size(if (horizontalPill) topIconDp else TAB_ICON_SIZE),
+                    )
+                } else {
+                    Text(
+                        text = tab.label,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontSize = topLabelSp,
+                            fontWeight = if (isSelected) topActiveWeight else topInactiveWeight,
+                        ),
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
             val title = @Composable {
-                Text(
-                    text = tab.label,
-                    style = tabLabelStyle(),
-                    color = tint,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    // The library's Tab stacks the glyph and the label
-                    // with nothing between them; the plain bar spaces
-                    // them, and this is where that gap goes.
-                    modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
-                )
+                if (!horizontalPill) {
+                    Text(
+                        text = tab.label,
+                        style = tabLabelStyle(),
+                        color = tint,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = TAB_ICON_LABEL_GAP),
+                    )
+                }
             }
             if (index == standaloneIndex) {
                 // Titled for the expanded bar, where it is the pill's last tab.
@@ -282,6 +387,7 @@ fun GlassNavBar(
                 tab(key = index, icon = icon, title = title, onClick = onClick, indication = null)
             }
         }
+    }
     }
 }
 
@@ -315,12 +421,14 @@ private fun GlassNowPlaying(
     onBlockedControl: () -> Unit,
     dock: PlayerDock?,
     pull: MiniPlayerPull?,
+    tabletState: TabletMiniPlayerState? = null,
     modifier: Modifier = Modifier,
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)?,
 ) {
     val haptics = rememberHaptics()
     val pressSource = remember { MutableInteractionSource() }
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = false)
+    val prevMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = false)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
         isPlaying = isPlaying,
         active = animationsActive && !isLoading,
@@ -343,24 +451,43 @@ private fun GlassNowPlaying(
         fontSize = ACCESSORY_ARTIST_SIZE,
         letterSpacing = ACCESSORY_ARTIST_TRACKING,
     )
-    val glyphSlot = if (isInline) 32.dp else 40.dp
-    val glyphSize = if (isInline) 24.dp else EXPANDED_GLYPH_SIZE
-
+    val miniHeightDp by AppSettings.miniPlayerHeightDp.collectAsStateWithLifecycle()
+    val contentOffsetDp by AppSettings.miniPlayerContentOffsetDp.collectAsStateWithLifecycle()
+    val navHeightDeltaDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val showShuffleRepeat by AppSettings.tabletMiniShowShuffleRepeat.collectAsStateWithLifecycle()
+    val showMenu by AppSettings.tabletMiniShowMenu.collectAsStateWithLifecycle()
+    val showLyrics by AppSettings.tabletMiniShowLyrics.collectAsStateWithLifecycle()
+    val showAutoplay by AppSettings.tabletMiniShowAutoplay.collectAsStateWithLifecycle()
+    val artStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
+    val artSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
+    val miniIconSizeDp by AppSettings.miniPlayerIconSizeDp.collectAsStateWithLifecycle()
+    val spinningArt by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
+    val barHeightDp = if (isInline) 48 else miniHeightDp.coerceIn(
+        AppSettings.MIN_MINI_PLAYER_HEIGHT_DP,
+        AppSettings.MAX_MINI_PLAYER_HEIGHT_DP,
+    )
+    val heightT = if (isInline) 1f else ((barHeightDp - 20f) / 40f).coerceIn(0f, 1f)
+    val effectiveArtDp = if (isInline) {
+        artSizeDp.coerceIn(28, (44 + navHeightDeltaDp.coerceAtLeast(0)))
+    } else {
+        minOf(artSizeDp, (barHeightDp - 4).coerceAtLeast(14))
+    }
+    val artSize = effectiveArtDp.dp
+    val artShape = miniPlayerArtShape(artStyle, artSize)
+    val hideArtistLine = !isInline && barHeightDp < 28
+    val maxFitIcon = if (isInline) 24f else (barHeightDp - 6).coerceAtLeast(12).toFloat()
+    val baseIcon = minOf(miniIconSizeDp.toFloat(), maxFitIcon)
+    val glyphSlotW = if (isInline) 30.dp else (baseIcon + 4f + 6f * heightT).dp
+    val glyphSlotH = if (isInline) 32.dp else (barHeightDp - 2).coerceAtLeast(18).dp
+    val glyphSize = if (isInline) minOf(24f, baseIcon + 2f).dp else minOf(baseIcon * 1.18f, (barHeightDp - 4).coerceAtLeast(12).toFloat()).dp
+    val nextGlyphSize = baseIcon.dp
+    val spinnerSize = (baseIcon * 0.82f).coerceAtLeast(11f).dp
+    val contentOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { contentOffsetDp.dp.toPx() }
+    val useTabletLayout = !isInline && tabletMode && tabletState != null
     Box(
-        // Inline, the accessory is stretched to the row's height by the tab bar
-        // (`fillMaxHeight` on a row measured at IntrinsicSize.Max), and this row
-        // is shorter than that — the tab pill beside it, with a 28dp glyph in
-        // 10dp of padding, is the tallest thing in the row and sets the height.
-        // A Box defaults to TopStart, so the artwork and the transport sat a
-        // couple of dp above the pill's centre line. Expanded the Box wraps its
-        // content, so centring is a no-op there.
         contentAlignment = Alignment.Center,
-        // The gestures and the tap belong to the whole glass surface, not the
-        // row centred in it. Inline, that row is shorter than the pill it sits
-        // in, and a pull started in the strip above or below it went nowhere —
-        // on a bar only 48dp tall to begin with.
         modifier = Modifier
-            // Outside the press scale, which it lifts along with everything else.
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -385,80 +512,108 @@ private fun GlassNowPlaying(
                 onClick = onExpand,
             ),
     ) {
+        if (useTabletLayout && tabletState != null) {
+            TabletMiniPlayerContent(
+                song = song,
+                isPlaying = isPlaying,
+                isLoading = isLoading,
+                controlsLocked = controlsLocked,
+                contentColor = contentColor,
+                secondaryColor = contentColor.copy(alpha = 0.7f),
+                accentColor = com.music.ochord.ui.theme.LocalAccentColor.current,
+                barHeightDp = barHeightDp,
+                artSize = artSize,
+                artStyle = artStyle,
+                artShape = artShape,
+                spinning = spinningArt && isPlaying && animationsActive,
+                contentOffsetPx = contentOffsetPx,
+                showShuffleRepeat = showShuffleRepeat,
+                showMenu = showMenu,
+                showLyrics = showLyrics,
+                showAutoplay = showAutoplay,
+                tabletState = tabletState,
+                playPauseMotion = playPauseMotion,
+                nextMotion = nextMotion,
+                prevMotion = prevMotion,
+                dock = dock,
+                onPlayPause = onPlayPause,
+                onNext = onNext,
+                onPrevious = onPrevious,
+                autoMixArtwork = autoMixArtwork,
+            )
+        } else {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .fillMaxWidth()
+                .then(if (isInline) Modifier else Modifier.height(barHeightDp.dp))
                 .padding(
-                    // The artwork sits in the end of a capsule, which curves
-                    // away from it; at 8dp its corner met the curve.
-                    start = 16.dp,
-                    end = if (isInline) 8.dp else 12.dp,
-                    // Expanded, the 40dp play button and these come to the 48dp
-                    // Apple's accessory is.
-                    top = 4.dp,
-                    bottom = 4.dp,
+                    start = if (isInline) 12.dp else (8f + 6f * heightT).dp,
+                    end = if (isInline) 8.dp else (8f + 4f * heightT).dp,
                 ),
         ) {
-            val artStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
-            val artSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
-            val spinningArt by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
-            val artSize = if (isInline) {
-                (ACCESSORY_ART_SIZE * (artSizeDp / AppSettings.DEFAULT_MINI_PLAYER_ART_SIZE_DP.toFloat()))
-                    .coerceIn(26.dp, 38.dp)
-            } else {
-                artSizeDp.dp
-            }
-            val artShape = miniPlayerArtShape(artStyle, artSize)
-            Box(
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
-                    .size(artSize)
-                    .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
-                    .clip(artShape)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .weight(1f)
+                    .graphicsLayer { translationX = if (isInline) 0f else contentOffsetPx },
             ) {
-                MiniPlayerArtwork(
-                    song = song,
-                    autoMixArtwork = autoMixArtwork,
-                    spinning = spinningArt && isPlaying && animationsActive,
-                )
-            }
-            Spacer(Modifier.width(if (isInline) 8.dp else 9.dp))
-            // Title and artist at both densities, as Apple Music has them, in its
-            // small, openly spaced type (see [ACCESSORY_TITLE_SIZE]). The inline
-            // row shares its width with the tab pill and the Search circle, so
-            // a long line fades out at its end, as Apple's does.
-            Column(Modifier.weight(1f)) {
-                val secondary = contentColor.copy(alpha = 0.7f)
-                ExplicitSongTitle(
-                    song = song,
-                    style = titleStyle,
-                    color = contentColor,
-                    badgeColor = secondary,
-                    fadeOverflow = true,
-                )
-                FadingLine(
-                    text = song.artist,
-                    style = artistStyle,
-                    color = secondary,
-                )
+                Box(
+                    modifier = Modifier
+                        .size(artSize)
+                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
+                        .clip(artShape)
+                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                ) {
+                    MiniPlayerArtwork(
+                        song = song,
+                        autoMixArtwork = autoMixArtwork,
+                        spinning = spinningArt && isPlaying && animationsActive,
+                    )
+                }
+                Spacer(Modifier.width(if (isInline) 6.dp else (6f + 3f * heightT).dp))
+                Column(Modifier.weight(1f)) {
+                    val secondary = contentColor.copy(alpha = 0.7f)
+                    val titleSp = if (isInline) ACCESSORY_TITLE_SIZE.value else (10.5f + 2.5f * heightT)
+                    ExplicitSongTitle(
+                        song = song,
+                        style = titleStyle.copy(
+                            fontSize = titleSp.sp,
+                            lineHeight = (titleSp + 2f).sp,
+                        ),
+                        color = contentColor,
+                        badgeColor = secondary,
+                        fadeOverflow = true,
+                    )
+                    if (!hideArtistLine) {
+                        val artistSp = if (isInline) ACCESSORY_ARTIST_SIZE.value else (9f + 3f * heightT)
+                        FadingLine(
+                            text = song.artist,
+                            style = artistStyle.copy(
+                                fontSize = artistSp.sp,
+                                lineHeight = (artistSp + 2f).sp,
+                            ),
+                            color = secondary,
+                        )
+                    }
+                }
             }
             if (isLoading) {
-                Box(Modifier.size(glyphSlot), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(width = glyphSlotW, height = glyphSlotH), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(
                         color = contentColor,
                         strokeWidth = 2.dp,
-                        modifier = Modifier.size(if (isInline) 18.dp else 20.dp),
+                        modifier = Modifier.size(spinnerSize),
                     )
                 }
             } else {
-                IconButton(
+                MiniPlayerIconTap(
                     onClick = {
                         haptics.play(if (isPlaying) Haptic.Pause else Haptic.Resume)
                         playPauseMotion.onTap()
                         onPlayPause()
                     },
-                    modifier = Modifier.size(glyphSlot),
+                    modifier = Modifier.size(width = glyphSlotW, height = glyphSlotH),
                 ) {
                     PlayerPlayPauseGlyph(
                         motion = playPauseMotion,
@@ -472,27 +627,25 @@ private fun GlassNowPlaying(
                     )
                 }
             }
-            // Dropped inline: the collapsed row is sharing its width with the
-            // tab pill and the Search circle, and the title is what has to
-            // survive that, not a second transport button.
             if (!isInline) {
-                // Glyph centres 44dp apart, as Apple's are.
-                Spacer(Modifier.width(4.dp))
-                IconButton(
+                Spacer(Modifier.width((2f + 4f * heightT).dp))
+                MiniPlayerIconTap(
                     onClick = {
                         haptics.play(Haptic.SkipNext)
                         nextMotion.onTap()
                         onNext()
                     },
                     enabled = !controlsLocked,
-                    modifier = Modifier.size(glyphSlot),
+                    modifier = Modifier.size(width = glyphSlotW, height = glyphSlotH),
                 ) {
                     MiniPlayerNextGlyph(
                         motion = nextMotion,
                         tint = contentColor.copy(alpha = if (controlsLocked) 0.3f else 1f),
+                        glyphSize = nextGlyphSize,
                     )
                 }
             }
+        }
         }
     }
 }

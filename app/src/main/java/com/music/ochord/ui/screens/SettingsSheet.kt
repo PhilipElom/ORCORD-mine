@@ -43,6 +43,7 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Animation
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BlurOff
@@ -70,6 +71,7 @@ import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.LocalOffer
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
@@ -332,12 +334,22 @@ fun SettingsScreen(
     val showNavRadio by AppSettings.showNavRadio.collectAsStateWithLifecycle()
     val showNavSearch by AppSettings.showNavSearch.collectAsStateWithLifecycle()
     val showLocalMusic by AppSettings.showLocalMusic.collectAsStateWithLifecycle()
-    val navBarWidthFraction by AppSettings.navBarWidthFraction.collectAsStateWithLifecycle()
+    val navBarWidthDp by AppSettings.navBarWidthDp.collectAsStateWithLifecycle()
     val navBarHeightDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
-    val miniPlayerWidthFraction by AppSettings.miniPlayerWidthFraction.collectAsStateWithLifecycle()
+    val tabletNavBarHeightDp by AppSettings.tabletNavBarHeightDp.collectAsStateWithLifecycle()
+    val miniPlayerWidthDp by AppSettings.miniPlayerWidthDp.collectAsStateWithLifecycle()
     val miniPlayerHeightDp by AppSettings.miniPlayerHeightDp.collectAsStateWithLifecycle()
+    val miniPlayerIconSizeDp by AppSettings.miniPlayerIconSizeDp.collectAsStateWithLifecycle()
+    val miniPlayerContentOffsetDp by AppSettings.miniPlayerContentOffsetDp.collectAsStateWithLifecycle()
+    val tabletMode by AppSettings.tabletMode.collectAsStateWithLifecycle()
+    val tabletNavBarAtTop by AppSettings.tabletNavBarAtTop.collectAsStateWithLifecycle()
+    val tabletMiniShowShuffleRepeat by AppSettings.tabletMiniShowShuffleRepeat.collectAsStateWithLifecycle()
+    val tabletMiniShowMenu by AppSettings.tabletMiniShowMenu.collectAsStateWithLifecycle()
+    val tabletMiniShowLyrics by AppSettings.tabletMiniShowLyrics.collectAsStateWithLifecycle()
+    val tabletMiniShowAutoplay by AppSettings.tabletMiniShowAutoplay.collectAsStateWithLifecycle()
     val miniPlayerArtSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
     val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColor by AppSettings.rimColor.collectAsStateWithLifecycle()
     val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
     val miniPlayerArtStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
@@ -346,6 +358,8 @@ fun SettingsScreen(
     val hideStatusBarInPlayer by AppSettings.hideStatusBarInPlayer.collectAsStateWithLifecycle()
     val showAudioOutputButton by AppSettings.showAudioOutputButton.collectAsStateWithLifecycle()
     val showCastButton by AppSettings.showCastButton.collectAsStateWithLifecycle()
+    val swipeToChangeTrack by AppSettings.swipeToChangeTrack.collectAsStateWithLifecycle()
+    val topNavSizeDepth by AppSettings.topNavSizeDepth.collectAsStateWithLifecycle()
     val showQueueHistory by AppSettings.showQueueHistory.collectAsStateWithLifecycle()
     val filterNonMusicAudio by AppSettings.filterNonMusicAudio.collectAsStateWithLifecycle()
     val localMusicFolderUri by AppSettings.localMusicFolderUri.collectAsStateWithLifecycle()
@@ -461,7 +475,7 @@ fun SettingsScreen(
     val version = remember(context) {
         runCatching {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
-        }.getOrNull() ?: "1.0"
+        }.getOrNull() ?: "1.2"
     }
 
     // Made fresh on every pass rather than remembered: it tallies the rows
@@ -1346,6 +1360,21 @@ fun SettingsScreen(
                     onClick = { AppSettings.setShowCastButton(!showCastButton) },
                 )
             }
+            val swipeTrackTitle = "Swipe to change track"
+            row(swipeTrackTitle, "swipe", "gesture", "skip", "next", "previous", "track", "song", "artwork", "mini") {
+                SettingsRow(
+                    icon = SfIcons.Shuffle,
+                    title = swipeTrackTitle,
+                    subtitle = "Swipe left or right on the player artwork or mini player to skip tracks",
+                    trailing = {
+                        IosSwitch(
+                            checked = swipeToChangeTrack,
+                            onCheckedChange = AppSettings::setSwipeToChangeTrack,
+                        )
+                    },
+                    onClick = { AppSettings.setSwipeToChangeTrack(!swipeToChangeTrack) },
+                )
+            }
         }
 
         if (shows(SettingsCategory.APPEARANCE)) SearchableSettingsGroup(search, header = stringResource(R.string.appearance)) {
@@ -1418,7 +1447,7 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = Icons.Rounded.UnfoldMore,
                         title = animatedNavBarTitle,
-                        subtitle = "Fold the Mini Player and Navigation Bar while scrolling down",
+                        subtitle = "Fold bars while scrolling down (automatically pauses Tablet Mode and restores it when turned off)",
                         trailing = {
                             IosSwitch(
                                 checked = animatedNavBar,
@@ -1551,6 +1580,44 @@ fun SettingsScreen(
                     },
                     onClick = { AppSettings.setSwapTranslatedLyrics(!swapTranslatedLyrics) },
                 )
+            }
+            val slideSpeedTitle = "App Animation Speed"
+            val slideSpeedLabels = listOf("Slow", "Classic", "Smooth", "Snappy", "Fast")
+            row(slideSpeedTitle, "animation", "speed", "app", "player", "popup", "menu", "dialog", "sheet", "slide") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = ROW_INSET, vertical = 14.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = slideSpeedTitle,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Text(
+                            text = slideSpeedLabels.getOrElse(playerSlideSpeed) { "Smooth" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "Controls speed for player transitions, popups, menus, dialogs, and sheets",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    SegmentedControl(
+                        options = slideSpeedLabels,
+                        selectedIndex = playerSlideSpeed.coerceIn(0, 4),
+                        onSelect = { AppSettings.setPlayerSlideSpeed(it) },
+                    )
+                }
             }
         }
 
@@ -1719,156 +1786,7 @@ fun SettingsScreen(
             }
         }
 
-        if (shows(SettingsCategory.MISCELLANEOUS)) {
-            SearchableSettingsGroup(
-                search,
-                header = stringResource(R.string.miscellaneous),
-            ) {
-                // High Performance Mode stays first in Miscellaneous.
-                val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
-                row(highPerformanceModeTitle, "performance", "frame rate", "refresh rate", "hz", "battery", "smooth") {
-                    SettingsRow(
-                        icon = SfIcons.Performance,
-                        title = highPerformanceModeTitle,
-                        subtitle = if (highPerformanceMode) {
-                            stringResource(R.string.high_performance_active, selectedPerformanceRefreshRate)
-                        } else {
-                            stringResource(R.string.high_performance_subtitle)
-                        },
-                        trailing = {
-                            IosSwitch(
-                                checked = highPerformanceMode,
-                                onCheckedChange = { enabled ->
-                                    if (enabled) {
-                                        showPerformanceWarning = true
-                                    } else {
-                                        AppSettings.setHighPerformanceMode(false)
-                                    }
-                                },
-                            )
-                        },
-                        onClick = {
-                            if (highPerformanceMode) {
-                                AppSettings.setHighPerformanceMode(false)
-                            } else {
-                                showPerformanceWarning = true
-                            }
-                        },
-                    )
-                }
-                if (highPerformanceMode) {
-                    val refreshRateTitle = stringResource(R.string.refresh_rate)
-                    row(refreshRateTitle, "performance", "hz", "frame rate") {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = ROW_INSET, vertical = 14.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    text = refreshRateTitle,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onBackground,
-                                    modifier = Modifier.weight(1f),
-                                )
-                                Text(
-                                    text = "$selectedPerformanceRefreshRate Hz",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            SegmentedControl(
-                                options = supportedRefreshRates.map { "$it Hz" },
-                                selectedIndex = supportedRefreshRates.indexOf(selectedPerformanceRefreshRate),
-                                onSelect = { index ->
-                                    AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
-                                },
-                            )
-                        }
-                    }
-                }
-                val slideSpeedTitle = "App Animation Speed"
-                val slideSpeedLabels = listOf("Slow", "Classic", "Smooth", "Snappy", "Fast")
-                row(slideSpeedTitle, "animation", "speed", "app", "player", "popup", "menu", "dialog", "sheet", "slide") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = ROW_INSET, vertical = 14.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = slideSpeedTitle,
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text(
-                                text = slideSpeedLabels.getOrElse(playerSlideSpeed) { "Smooth" },
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            text = "Controls speed for player transitions, popups, menus, dialogs, and sheets",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        SegmentedControl(
-                            options = slideSpeedLabels,
-                            selectedIndex = playerSlideSpeed.coerceIn(0, 4),
-                            onSelect = { AppSettings.setPlayerSlideSpeed(it) },
-                        )
-                    }
-                }
-                val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
-                row(showQueueHistoryTitle, "queue", "history", "previously", "played", "25") {
-                    SettingsRow(
-                        icon = SfIcons.History,
-                        title = showQueueHistoryTitle,
-                        subtitle = stringResource(R.string.show_queue_history_subtitle),
-                        trailing = {
-                            IosSwitch(
-                                checked = showQueueHistory,
-                                onCheckedChange = AppSettings::setShowQueueHistory,
-                            )
-                        },
-                        onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
-                    )
-                }
-                val debugLoggingTitle = "Debug Logging"
-                val toggleDebugLogging: (Boolean) -> Unit = { enabled ->
-                    if (enabled) {
-                        BitChordApplication.resetDebugLog(context)
-                        AppSettings.setDebugLoggingEnabled(true)
-                    } else {
-                        AppSettings.setDebugLoggingEnabled(false)
-                        BitChordApplication.shareDebugLogFile(context)
-                    }
-                }
-                row(debugLoggingTitle, "debug", "log", "logging", "report", "file", "share", "diagnostic") {
-                    SettingsRow(
-                        icon = SfIcons.Bug,
-                        title = debugLoggingTitle,
-                        subtitle = "Turn on to start recording logs. Turn off to save or share the log file.",
-                        trailing = {
-                            IosSwitch(
-                                checked = debugLoggingEnabled,
-                                onCheckedChange = toggleDebugLogging,
-                            )
-                        },
-                        onClick = { toggleDebugLogging(!debugLoggingEnabled) },
-                    )
-                }
-            }
+        if (shows(SettingsCategory.CUSTOMISATIONS)) {
             SearchableSettingsGroup(
                 search,
                 header = "Mini Player",
@@ -1919,51 +1837,287 @@ fun SettingsScreen(
                         },
                     )
                 }
+                val defaultIconSize = if (tabletMode) {
+                    AppSettings.TABLET_DEFAULT_MINI_PLAYER_ICON_SIZE_DP
+                } else {
+                    AppSettings.DEFAULT_MINI_PLAYER_ICON_SIZE_DP
+                }
+                val miniIconSizeTitle = "Mini Player Icon Size"
+                row(miniIconSizeTitle, "mini", "player", "icon", "control", "button", "size", "slider") {
+                    ThinSettingsSliderRow(
+                        title = miniIconSizeTitle,
+                        valueText = if (miniPlayerIconSizeDp == defaultIconSize) {
+                            "$miniPlayerIconSizeDp dp (Default)"
+                        } else {
+                            "$miniPlayerIconSizeDp dp"
+                        },
+                        value = miniPlayerIconSizeDp.toFloat(),
+                        onValueChange = { AppSettings.setMiniPlayerIconSizeDp(it.roundToInt()) },
+                        valueRange = AppSettings.MIN_MINI_PLAYER_ICON_SIZE_DP.toFloat()..
+                            AppSettings.MAX_MINI_PLAYER_ICON_SIZE_DP.toFloat(),
+                        onReset = if (miniPlayerIconSizeDp != defaultIconSize) {
+                            { AppSettings.setMiniPlayerIconSizeDp(defaultIconSize) }
+                        } else {
+                            null
+                        },
+                    )
+                }
             }
             SearchableSettingsGroup(
                 search,
                 header = "Navigation Bar & Mini Player",
                 suppressHeaderWhenInPage = false,
             ) {
+                val defaultBarWidth = if (tabletMode) {
+                    AppSettings.TABLET_DEFAULT_BAR_WIDTH_DP
+                } else {
+                    AppSettings.DEFAULT_BAR_WIDTH_DP
+                }
                 val navBarWidthTitle = "Navigation Bar Width"
-                row(navBarWidthTitle, "navigation", "bar", "width", "size", "bottom") {
+                row(navBarWidthTitle, "navigation", "bar", "width", "size", "bottom", "tablet") {
                     ThinSettingsSliderRow(
                         title = navBarWidthTitle,
-                        valueText = "${(navBarWidthFraction * 100f).roundToInt()}%",
-                        value = navBarWidthFraction,
-                        onValueChange = AppSettings::setNavBarWidthFraction,
-                        valueRange = 0.72f..1.0f,
+                        valueText = if (navBarWidthDp == defaultBarWidth) {
+                            "$navBarWidthDp dp (Default)"
+                        } else {
+                            "$navBarWidthDp dp"
+                        },
+                        value = navBarWidthDp.toFloat(),
+                        onValueChange = { AppSettings.setNavBarWidthDp(it.roundToInt()) },
+                        valueRange = AppSettings.MIN_BAR_WIDTH_DP.toFloat()..
+                            AppSettings.MAX_BAR_WIDTH_DP.toFloat(),
+                        onReset = if (navBarWidthDp != defaultBarWidth) {
+                            { AppSettings.setNavBarWidthDp(defaultBarWidth) }
+                        } else {
+                            null
+                        },
                     )
                 }
                 val navBarHeightTitle = "Navigation Bar Height"
-                row(navBarHeightTitle, "navigation", "bar", "height", "size", "bottom") {
-                    ThinSettingsSliderRow(
-                        title = navBarHeightTitle,
-                        valueText = if (navBarHeightDp == 0) "Default" else "${if (navBarHeightDp > 0) "+" else ""}${navBarHeightDp} dp",
-                        value = navBarHeightDp.toFloat(),
-                        onValueChange = { AppSettings.setNavBarHeightDp(it.roundToInt()) },
-                        valueRange = -6f..14f,
-                    )
+                row(navBarHeightTitle, "navigation", "bar", "height", "size", "bottom", "tablet") {
+                    if (tabletMode) {
+                        ThinSettingsSliderRow(
+                            title = navBarHeightTitle,
+                            valueText = if (tabletNavBarHeightDp == AppSettings.TABLET_DEFAULT_BAR_HEIGHT_DP) {
+                                "$tabletNavBarHeightDp dp (Default)"
+                            } else {
+                                "$tabletNavBarHeightDp dp"
+                            },
+                            value = tabletNavBarHeightDp.toFloat(),
+                            onValueChange = { AppSettings.setTabletNavBarHeightDp(it.roundToInt()) },
+                            valueRange = AppSettings.MIN_TABLET_NAV_BAR_HEIGHT_DP.toFloat()..
+                                AppSettings.MAX_TABLET_NAV_BAR_HEIGHT_DP.toFloat(),
+                            onReset = if (tabletNavBarHeightDp != AppSettings.TABLET_DEFAULT_BAR_HEIGHT_DP) {
+                                { AppSettings.setTabletNavBarHeightDp(AppSettings.TABLET_DEFAULT_BAR_HEIGHT_DP) }
+                            } else {
+                                null
+                            },
+                        )
+                    } else {
+                        val actualNavDp = AppSettings.BASE_NAV_BAR_HEIGHT_DP + navBarHeightDp
+                        val defaultNormalNavDp = AppSettings.BASE_NAV_BAR_HEIGHT_DP + AppSettings.DEFAULT_NAV_BAR_HEIGHT_DP
+                        ThinSettingsSliderRow(
+                            title = navBarHeightTitle,
+                            valueText = if (navBarHeightDp == AppSettings.DEFAULT_NAV_BAR_HEIGHT_DP) {
+                                "$defaultNormalNavDp dp (Default)"
+                            } else {
+                                "$actualNavDp dp"
+                            },
+                            value = navBarHeightDp.toFloat(),
+                            onValueChange = { AppSettings.setNavBarHeightDp(it.roundToInt()) },
+                            valueRange = AppSettings.MIN_NAV_BAR_HEIGHT_DP.toFloat()..
+                                AppSettings.MAX_NAV_BAR_HEIGHT_DP.toFloat(),
+                            onReset = if (navBarHeightDp != AppSettings.DEFAULT_NAV_BAR_HEIGHT_DP) {
+                                { AppSettings.setNavBarHeightDp(AppSettings.DEFAULT_NAV_BAR_HEIGHT_DP) }
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
                 val miniWidthTitle = "Mini Player Width"
-                row(miniWidthTitle, "mini", "player", "width", "size", "bar") {
+                row(miniWidthTitle, "mini", "player", "width", "size", "bar", "tablet") {
                     ThinSettingsSliderRow(
                         title = miniWidthTitle,
-                        valueText = "${(miniPlayerWidthFraction * 100f).roundToInt()}%",
-                        value = miniPlayerWidthFraction,
-                        onValueChange = AppSettings::setMiniPlayerWidthFraction,
-                        valueRange = 0.72f..1.0f,
+                        valueText = if (miniPlayerWidthDp == defaultBarWidth) {
+                            "$miniPlayerWidthDp dp (Default)"
+                        } else {
+                            "$miniPlayerWidthDp dp"
+                        },
+                        value = miniPlayerWidthDp.toFloat(),
+                        onValueChange = { AppSettings.setMiniPlayerWidthDp(it.roundToInt()) },
+                        valueRange = AppSettings.MIN_BAR_WIDTH_DP.toFloat()..
+                            AppSettings.MAX_BAR_WIDTH_DP.toFloat(),
+                        onReset = if (miniPlayerWidthDp != defaultBarWidth) {
+                            { AppSettings.setMiniPlayerWidthDp(defaultBarWidth) }
+                        } else {
+                            null
+                        },
                     )
                 }
+                val defaultMiniHeight = if (tabletMode) {
+                    AppSettings.TABLET_DEFAULT_BAR_HEIGHT_DP
+                } else {
+                    AppSettings.DEFAULT_MINI_PLAYER_HEIGHT_DP
+                }
                 val miniHeightTitle = "Mini Player Height"
-                row(miniHeightTitle, "mini", "player", "height", "size", "bar") {
+                row(miniHeightTitle, "mini", "player", "height", "size", "bar", "tablet") {
                     ThinSettingsSliderRow(
                         title = miniHeightTitle,
-                        valueText = "${miniPlayerHeightDp} dp",
+                        valueText = if (miniPlayerHeightDp == defaultMiniHeight) {
+                            "$miniPlayerHeightDp dp (Default)"
+                        } else {
+                            "$miniPlayerHeightDp dp"
+                        },
                         value = miniPlayerHeightDp.toFloat(),
                         onValueChange = { AppSettings.setMiniPlayerHeightDp(it.roundToInt()) },
-                        valueRange = 48f..76f,
+                        valueRange = AppSettings.MIN_MINI_PLAYER_HEIGHT_DP.toFloat()..
+                            AppSettings.MAX_MINI_PLAYER_HEIGHT_DP.toFloat(),
+                        onReset = if (miniPlayerHeightDp != defaultMiniHeight) {
+                            { AppSettings.setMiniPlayerHeightDp(defaultMiniHeight) }
+                        } else {
+                            null
+                        },
                     )
+                }
+                val miniOffsetTitle = "Mini Player Content Position"
+                row(miniOffsetTitle, "mini", "player", "content", "position", "offset", "horizontal", "shift", "tablet") {
+                    ThinSettingsSliderRow(
+                        title = miniOffsetTitle,
+                        valueText = when {
+                            miniPlayerContentOffsetDp == 0 -> "0 dp (Center)"
+                            miniPlayerContentOffsetDp > 0 -> "+$miniPlayerContentOffsetDp dp"
+                            else -> "$miniPlayerContentOffsetDp dp"
+                        },
+                        value = miniPlayerContentOffsetDp.toFloat(),
+                        onValueChange = { AppSettings.setMiniPlayerContentOffsetDp(it.roundToInt()) },
+                        valueRange = AppSettings.MIN_MINI_PLAYER_CONTENT_OFFSET_DP.toFloat()..
+                            AppSettings.MAX_MINI_PLAYER_CONTENT_OFFSET_DP.toFloat(),
+                        onReset = if (miniPlayerContentOffsetDp != 0) {
+                            { AppSettings.setMiniPlayerContentOffsetDp(0) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+                val topNavSizeDepthTitle = "Top Nav Bar Size & Depth"
+                val topNavPct = (topNavSizeDepth * 100f).roundToInt()
+                val defaultTopNavPct = (AppSettings.DEFAULT_TOP_NAV_SIZE_DEPTH * 100f).roundToInt()
+                row(topNavSizeDepthTitle, "top", "nav", "navigation", "bar", "size", "depth", "weight", "bold", "font", "tablet") {
+                    ThinSettingsSliderRow(
+                        title = topNavSizeDepthTitle,
+                        valueText = if (topNavPct == defaultTopNavPct) {
+                            "$topNavPct% (Default)"
+                        } else {
+                            "$topNavPct%"
+                        },
+                        value = topNavSizeDepth,
+                        onValueChange = AppSettings::setTopNavSizeDepth,
+                        valueRange = 0f..1f,
+                        onReset = if (abs(topNavSizeDepth - AppSettings.DEFAULT_TOP_NAV_SIZE_DEPTH) > 0.005f) {
+                            { AppSettings.setTopNavSizeDepth(AppSettings.DEFAULT_TOP_NAV_SIZE_DEPTH) }
+                        } else {
+                            null
+                        },
+                    )
+                }
+            }
+            SearchableSettingsGroup(
+                search,
+                header = "Tablet Mode",
+                suppressHeaderWhenInPage = false,
+            ) {
+                val tabletModeTitle = "Tablet Mode"
+                row(tabletModeTitle, "tablet", "mode", "ipad", "pad", "landscape", "3-zone", "three zone", "sidebar") {
+                    SettingsRow(
+                        icon = BitChordIcons.GridView,
+                        title = tabletModeTitle,
+                        subtitle = "Apple Music–style 3-zone mini player, 700×60 dp default bars, sidebar, and optional top navigation pill",
+                        trailing = {
+                            IosSwitch(
+                                checked = tabletMode,
+                                onCheckedChange = AppSettings::setTabletMode,
+                            )
+                        },
+                        onClick = { AppSettings.setTabletMode(!tabletMode) },
+                    )
+                }
+                if (tabletMode) {
+                    val topNavTitle = "Navigation Bar at Top"
+                    row(topNavTitle, "navigation", "bar", "top", "tablet", "pill", "sidebar") {
+                        SettingsRow(
+                            icon = Icons.Rounded.ArrowUpward,
+                            title = topNavTitle,
+                            subtitle = "Moves the floating navigation pill to top center and turns off Animated Navigation Bar",
+                            trailing = {
+                                IosSwitch(
+                                    checked = tabletNavBarAtTop,
+                                    onCheckedChange = AppSettings::setTabletNavBarAtTop,
+                                )
+                            },
+                            onClick = { AppSettings.setTabletNavBarAtTop(!tabletNavBarAtTop) },
+                        )
+                    }
+                    val shuffleRepeatTitle = "Show Shuffle & Repeat"
+                    row(shuffleRepeatTitle, "tablet", "mini", "player", "shuffle", "repeat") {
+                        SettingsRow(
+                            icon = SfIcons.Shuffle,
+                            title = shuffleRepeatTitle,
+                            subtitle = "Show Shuffle and Repeat controls in the left zone of the tablet mini player",
+                            trailing = {
+                                IosSwitch(
+                                    checked = tabletMiniShowShuffleRepeat,
+                                    onCheckedChange = AppSettings::setTabletMiniShowShuffleRepeat,
+                                )
+                            },
+                            onClick = { AppSettings.setTabletMiniShowShuffleRepeat(!tabletMiniShowShuffleRepeat) },
+                        )
+                    }
+                    val miniMenuTitle = "Show 3-dot Menu"
+                    row(miniMenuTitle, "tablet", "mini", "player", "menu", "more", "options") {
+                        SettingsRow(
+                            icon = Icons.Rounded.MoreVert,
+                            title = miniMenuTitle,
+                            subtitle = "Open the Main Player song menu directly from the right zone",
+                            trailing = {
+                                IosSwitch(
+                                    checked = tabletMiniShowMenu,
+                                    onCheckedChange = AppSettings::setTabletMiniShowMenu,
+                                )
+                            },
+                            onClick = { AppSettings.setTabletMiniShowMenu(!tabletMiniShowMenu) },
+                        )
+                    }
+                    val miniLyricsTitle = "Show Lyrics Button"
+                    row(miniLyricsTitle, "tablet", "mini", "player", "lyrics") {
+                        SettingsRow(
+                            icon = BitChordIcons.Lyrics,
+                            title = miniLyricsTitle,
+                            subtitle = "Show Lyrics shortcut in the right zone of the tablet mini player",
+                            trailing = {
+                                IosSwitch(
+                                    checked = tabletMiniShowLyrics,
+                                    onCheckedChange = AppSettings::setTabletMiniShowLyrics,
+                                )
+                            },
+                            onClick = { AppSettings.setTabletMiniShowLyrics(!tabletMiniShowLyrics) },
+                        )
+                    }
+                    val miniAutoplayTitle = "Show Autoplay Button"
+                    row(miniAutoplayTitle, "tablet", "mini", "player", "autoplay", "infinite", "infinity") {
+                        SettingsRow(
+                            icon = BitChordIcons.Infinity,
+                            title = miniAutoplayTitle,
+                            subtitle = "Show Infinite / Autoplay toggle in the right zone of the tablet mini player",
+                            trailing = {
+                                IosSwitch(
+                                    checked = tabletMiniShowAutoplay,
+                                    onCheckedChange = AppSettings::setTabletMiniShowAutoplay,
+                                )
+                            },
+                            onClick = { AppSettings.setTabletMiniShowAutoplay(!tabletMiniShowAutoplay) },
+                        )
+                    }
                 }
             }
             SearchableSettingsGroup(
@@ -1980,6 +2134,38 @@ fun SettingsScreen(
                         onValueChange = AppSettings::setRimBrightness,
                         valueRange = 0f..1f,
                     )
+                }
+                val rimColorTitle = "Rim color"
+                val rimColorOptions = com.music.ochord.data.settings.RimColor.entries
+                row(rimColorTitle, "rim", "color", "colour", "white", "grey", "gray", "border", "glass", "edge") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = ROW_INSET, vertical = 14.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = rimColorTitle,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onBackground,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = rimColor.label,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        SegmentedControl(
+                            options = rimColorOptions.map { it.label },
+                            selectedIndex = rimColorOptions.indexOf(rimColor).coerceAtLeast(0),
+                            onSelect = { AppSettings.setRimColor(rimColorOptions[it]) },
+                        )
+                    }
                 }
                 val barOpacityTitle = "Bar opacity"
                 row(barOpacityTitle, "bar", "opacity", "transparency", "glass", "frost", "navigation", "mini") {
@@ -2052,6 +2238,119 @@ fun SettingsScreen(
                             }
                         }
                     }
+                }
+            }
+        }
+
+        if (shows(SettingsCategory.MISCELLANEOUS)) {
+            SearchableSettingsGroup(
+                search,
+                header = stringResource(R.string.miscellaneous),
+            ) {
+                val highPerformanceModeTitle = stringResource(R.string.high_performance_mode)
+                row(highPerformanceModeTitle, "performance", "frame rate", "refresh rate", "hz", "battery", "smooth") {
+                    SettingsRow(
+                        icon = SfIcons.Performance,
+                        title = highPerformanceModeTitle,
+                        subtitle = if (highPerformanceMode) {
+                            stringResource(R.string.high_performance_active, selectedPerformanceRefreshRate)
+                        } else {
+                            stringResource(R.string.high_performance_subtitle)
+                        },
+                        trailing = {
+                            IosSwitch(
+                                checked = highPerformanceMode,
+                                onCheckedChange = { enabled ->
+                                    if (enabled) {
+                                        showPerformanceWarning = true
+                                    } else {
+                                        AppSettings.setHighPerformanceMode(false)
+                                    }
+                                },
+                            )
+                        },
+                        onClick = {
+                            if (highPerformanceMode) {
+                                AppSettings.setHighPerformanceMode(false)
+                            } else {
+                                showPerformanceWarning = true
+                            }
+                        },
+                    )
+                }
+                if (highPerformanceMode) {
+                    val refreshRateTitle = stringResource(R.string.refresh_rate)
+                    row(refreshRateTitle, "performance", "hz", "frame rate") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = ROW_INSET, vertical = 14.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    text = refreshRateTitle,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text(
+                                    text = "$selectedPerformanceRefreshRate Hz",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            SegmentedControl(
+                                options = supportedRefreshRates.map { "$it Hz" },
+                                selectedIndex = supportedRefreshRates.indexOf(selectedPerformanceRefreshRate),
+                                onSelect = { index ->
+                                    AppSettings.setPerformanceRefreshRate(supportedRefreshRates[index])
+                                },
+                            )
+                        }
+                    }
+                }
+                val showQueueHistoryTitle = stringResource(R.string.show_queue_history)
+                row(showQueueHistoryTitle, "queue", "history", "previously", "played", "25") {
+                    SettingsRow(
+                        icon = SfIcons.History,
+                        title = showQueueHistoryTitle,
+                        subtitle = stringResource(R.string.show_queue_history_subtitle),
+                        trailing = {
+                            IosSwitch(
+                                checked = showQueueHistory,
+                                onCheckedChange = AppSettings::setShowQueueHistory,
+                            )
+                        },
+                        onClick = { AppSettings.setShowQueueHistory(!showQueueHistory) },
+                    )
+                }
+                val debugLoggingTitle = "Debug Logging"
+                val toggleDebugLogging: (Boolean) -> Unit = { enabled ->
+                    if (enabled) {
+                        BitChordApplication.resetDebugLog(context)
+                        AppSettings.setDebugLoggingEnabled(true)
+                    } else {
+                        AppSettings.setDebugLoggingEnabled(false)
+                        BitChordApplication.shareDebugLogFile(context)
+                    }
+                }
+                row(debugLoggingTitle, "debug", "log", "logging", "report", "file", "share", "diagnostic") {
+                    SettingsRow(
+                        icon = SfIcons.Bug,
+                        title = debugLoggingTitle,
+                        subtitle = "Turn on to start recording logs. Turn off to save or share the log file.",
+                        trailing = {
+                            IosSwitch(
+                                checked = debugLoggingEnabled,
+                                onCheckedChange = toggleDebugLogging,
+                            )
+                        },
+                        onClick = { toggleDebugLogging(!debugLoggingEnabled) },
+                    )
                 }
             }
         }
@@ -3332,6 +3631,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
     APPEARANCE(R.string.appearance),
     STORAGE_AND_LOCAL_MUSIC(R.string.storage_and_local_music),
     YOUR_DATA(R.string.your_data),
+    CUSTOMISATIONS(R.string.customisations),
     MISCELLANEOUS(R.string.miscellaneous),
     LANGUAGE_AND_LOCATION(R.string.language_and_location),
     ;
@@ -3345,6 +3645,7 @@ enum class SettingsCategory(@param:StringRes val title: Int) {
             APPEARANCE -> SfIcons.Appearance
             STORAGE_AND_LOCAL_MUSIC -> SfIcons.Storage
             YOUR_DATA -> SfIcons.YourData
+            CUSTOMISATIONS -> Icons.Rounded.Tune
             MISCELLANEOUS -> SfIcons.Miscellaneous
             LANGUAGE_AND_LOCATION -> SfIcons.Language
         }
