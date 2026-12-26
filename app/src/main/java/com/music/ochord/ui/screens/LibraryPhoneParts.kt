@@ -48,13 +48,15 @@ import com.music.ochord.ui.replay.ReplayStoryPage
  * Artists (just below Spotify — opens subscribed/library artists), Playlists, and Albums.
  */
 @Composable
-fun libraryLinks(): List<LibraryLink> {
+fun libraryLinks(includeHidden: Boolean = false): List<LibraryLink> {
     val webdavConfigured by AppSettings.webdavUrl.collectAsStateWithLifecycle()
     val smbHost by AppSettings.smbHost.collectAsStateWithLifecycle()
     val smbShare by AppSettings.smbShare.collectAsStateWithLifecycle()
     val showLocalMusic by AppSettings.showLocalMusic.collectAsStateWithLifecycle()
     val showCacheFolder by AppSettings.showCacheFolder.collectAsStateWithLifecycle()
     val spotifyConnected by AppSettings.spotifySpdcToken.collectAsStateWithLifecycle()
+    val categoryOrder by AppSettings.libraryCategoryOrder.collectAsStateWithLifecycle()
+    val hiddenCategories by AppSettings.hiddenLibraryCategories.collectAsStateWithLifecycle()
     fun link(title: String, subtitle: String, browseId: String, icon: ImageVector = deviceFolderIcon(browseId) ?: Icons.Rounded.Cloud) = LibraryLink(
         item = ShelfItem(
             title = title,
@@ -65,7 +67,7 @@ fun libraryLinks(): List<LibraryLink> {
         ),
         icon = icon,
     )
-    return listOfNotNull(
+    val defaults = listOfNotNull(
         link(
             stringResource(R.string.downloads),
             stringResource(R.string.downloaded_songs),
@@ -116,7 +118,56 @@ fun libraryLinks(): List<LibraryLink> {
             icon = Icons.Rounded.Album,
         ),
     )
+    val ordered = applyLibraryCategoryOrder(defaults, categoryOrder)
+    return if (includeHidden) ordered else ordered.filterNot { it.item.browseId in hiddenCategories }
 }
+
+/**
+ * Category rows for the offline-only Downloaded mirror of Library:
+ * Playlists, Artists, and Albums in the exact same relative order as Library
+ * (omitting the Downloaded row itself and respecting Edit Categories visibility).
+ */
+@Composable
+fun downloadedLibraryLinks(): List<LibraryLink> {
+    val categoryOrder by AppSettings.libraryCategoryOrder.collectAsStateWithLifecycle()
+    val hiddenCategories by AppSettings.hiddenLibraryCategories.collectAsStateWithLifecycle()
+    fun link(title: String, browseId: String, icon: ImageVector) = LibraryLink(
+        item = ShelfItem(
+            title = title,
+            subtitle = "",
+            thumbnailUrl = null,
+            videoId = null,
+            browseId = browseId,
+        ),
+        icon = icon,
+    )
+    val defaults = listOf(
+        link(stringResource(R.string.artists), DOWNLOADED_ARTISTS_BROWSE_ID, Icons.Rounded.Mic),
+        link(stringResource(R.string.playlists), DOWNLOADED_PLAYLISTS_BROWSE_ID, Icons.AutoMirrored.Rounded.QueueMusic),
+        link(stringResource(R.string.albums), DOWNLOADED_ALBUMS_BROWSE_ID, Icons.Rounded.Album),
+    )
+    return applyLibraryCategoryOrder(defaults, categoryOrder)
+        .filterNot { canonicalCategoryId(it.item.browseId) in hiddenCategories }
+}
+
+private fun canonicalCategoryId(browseId: String?): String = when (browseId) {
+    DOWNLOADED_PLAYLISTS_BROWSE_ID -> PLAYLISTS_BROWSE_ID
+    DOWNLOADED_ARTISTS_BROWSE_ID -> ARTISTS_BROWSE_ID
+    DOWNLOADED_ALBUMS_BROWSE_ID -> ALBUMS_BROWSE_ID
+    else -> browseId.orEmpty()
+}
+
+private fun applyLibraryCategoryOrder(links: List<LibraryLink>, savedOrder: List<String>): List<LibraryLink> {
+    if (savedOrder.isEmpty()) return links
+    val positions = savedOrder.withIndex().associate { it.value to it.index }
+    return links.withIndex()
+        .sortedWith(compareBy({ positions[canonicalCategoryId(it.value.item.browseId)] ?: Int.MAX_VALUE }, { it.index }))
+        .map { it.value }
+}
+
+const val DOWNLOADED_PLAYLISTS_BROWSE_ID = "downloaded:playlists"
+const val DOWNLOADED_ARTISTS_BROWSE_ID = "downloaded:artists"
+const val DOWNLOADED_ALBUMS_BROWSE_ID = "downloaded:albums"
 
 /**
  * The phone's "On device" shelf: the playlists and albums downloaded whole.
@@ -126,7 +177,7 @@ fun libraryDeviceItems(downloadedReleases: List<SavedCollection>): List<ShelfIte
     val downloadedPlaylist = stringResource(R.string.downloaded_playlist)
     return downloadedReleases.map { release ->
         ShelfItem(
-            title = release.title,
+            title = com.music.ochord.ui.components.displayFavouriteSongsTitle(release.id, release.title),
             subtitle = release.subtitle.ifBlank { if (release.playlist) downloadedPlaylist else "" },
             thumbnailUrl = release.thumbnailUrl,
             videoId = null,

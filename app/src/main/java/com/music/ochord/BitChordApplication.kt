@@ -75,14 +75,18 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         com.music.ochord.ui.screens.SpeedDialSetting.mixesDial = AppSettings.homeMixesDial
         com.music.ochord.ui.screens.SpeedDialSetting.feelingLucky = AppSettings.homeFeelingLucky
         com.music.ochord.ui.AppUi.install(com.music.ochord.ui.AndroidAppUiHost)
-        // Android Phone/Tablet only: default app locale to English and skip Connect LAN server.
-        androidx.appcompat.app.AppCompatDelegate.setApplicationLocales(
-            androidx.core.os.LocaleListCompat.forLanguageTags("en"),
-        )
-        // The shared data layer (lyrics, the YouTube Music client) logs to
-        // logcat on debug builds only, as the app's own DebugLog always has.
-        if (BuildConfig.DEBUG) {
-            DebugLog.sink = DebugLog.Sink { level, tag, message, error ->
+        com.music.ochord.data.PlaylistCovers.init(this)
+        // Android Phone/Tablet only: default app locale to English only when no per-app locale is set yet.
+        if (AppCompatDelegate.getApplicationLocales().isEmpty) {
+            AppCompatDelegate.setApplicationLocales(
+                androidx.core.os.LocaleListCompat.forLanguageTags("en"),
+            )
+        }
+        // Install DebugLog sink: always routes to logcat on debug builds, and
+        // appends timestamped entries to cache/shared/ochord_debug.log when
+        // Settings -> Miscellaneous -> Debug Logging is turned on.
+        DebugLog.sink = DebugLog.Sink { level, tag, message, error ->
+            if (BuildConfig.DEBUG) {
                 when (level) {
                     'D' -> android.util.Log.d(tag, message, error)
                     'I' -> android.util.Log.i(tag, message, error)
@@ -90,7 +94,11 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
                     else -> android.util.Log.e(tag, message, error)
                 }
             }
-        } else {
+            if (AppSettings.debugLoggingEnabled.value) {
+                appendDebugLogLine(this, level, tag, message, error)
+            }
+        }
+        if (!BuildConfig.DEBUG) {
             // R8 strips android.util.Log from a release build (proguard-rules.pro);
             // this stops Media3 composing the lines it would have handed it.
             androidx.media3.common.util.Log.setLogLevel(androidx.media3.common.util.Log.LOG_LEVEL_OFF)
@@ -111,9 +119,10 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
         SpotifyLibrary.auth = SpotifyLibrary.Auth {
             SpotifyToken.accessToken()?.let { SpotifyLibrary.Tokens(it, SpotifyToken.clientToken()) }
         }
-        // The per-app language picker, which YouTube Music's `hl` follows.
+        // The per-app language picker and country override, which YouTube Music's `hl` / `gl` follow.
         // Full tag (zh-Hant / zh-Hans preserved); Innertube maps to hl/gl.
         Innertube.appLanguage = { AppCompatDelegate.getApplicationLocales().get(0)?.toLanguageTag() }
+        Innertube.countryOverride = { AppSettings.contentCountry.value.ifBlank { null } }
         migrateScriptOnlyAppLocale()
         // PlaybackService shares this process, so seeding the cookie here means
         // stream resolution is authenticated from the first play onwards.
@@ -157,6 +166,15 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        AppCompatDelegate.setDefaultNightMode(
+            when (AppSettings.themeMode.value) {
+                com.music.ochord.data.settings.ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+                com.music.ochord.data.settings.ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+                com.music.ochord.data.settings.ThemeMode.DARK,
+                com.music.ochord.data.settings.ThemeMode.AMOLED,
+                -> AppCompatDelegate.MODE_NIGHT_YES
+            },
+        )
         // The durable scrobble queue: it has to be open before the first listen
         // can be accepted, and delivery starts from the flush below.
         ScrobbleRetry.install(this)
@@ -367,6 +385,82 @@ class BitChordApplication : Application(), SingletonImageLoader.Factory, Configu
     companion object {
         lateinit var authStore: AuthStore
             private set
+
+        private val debugLogLock = Any()
+        private const val DEBUG_LOG_MAX_BYTES = 4L * 1024L * 1024L
+
+        fun debugLogFile(context: android.content.Context): java.io.File =
+            java.io.File(java.io.File(context.cacheDir, "shared").apply { mkdirs() }, "ochord_debug.log")
+
+        fun resetDebugLog(context: android.content.Context) {
+            synchronized(debugLogLock) {
+                runCatching {
+                    val file = debugLogFile(context)
+                    file.writeText(
+                        "=== OCHORD Debug Log started ${java.time.Instant.now()} ===\n" +
+                            "App: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})\n" +
+                            "Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} (SDK ${android.os.Build.VERSION.SDK_INT})\n\n",
+                    )
+                }
+            }
+        }
+
+        private fun appendDebugLogLine(
+            context: android.content.Context,
+            level: Char,
+            tag: String,
+            message: String,
+            error: Throwable?,
+        ) {
+            synchronized(debugLogLock) {
+                runCatching {
+                    val file = debugLogFile(context)
+                    if (file.exists() && file.length() > DEBUG_LOG_MAX_BYTES) {
+                        val tail = file.readText().takeLast((DEBUG_LOG_MAX_BYTES / 2).toInt())
+                        file.writeText("... (log truncated) ...\n$tail")
+                    }
+                    val ts = java.time.Instant.now().toString()
+                    val stack = error?.let { "\n${android.util.Log.getStackTraceString(it)}" }.orEmpty()
+                    file.appendText("$ts [$level/$tag] $message$stack\n")
+                }
+            }
+        }
+
+        fun shareDebugLogFile(context: android.content.Context) {
+            val file = synchronized(debugLogLock) {
+                debugLogFile(context).takeIf { it.exists() && it.length() > 0L }
+            } ?: run {
+                android.widget.Toast.makeText(
+                    context,
+                    "Debug logging stopped (no entries recorded).",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+                return
+            }
+            runCatching {
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file,
+                )
+                val intent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "OCHORD Debug Log")
+                    addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = android.content.Intent.createChooser(intent, "Save or share debug log").apply {
+                    if (context !is android.app.Activity) addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(chooser)
+            }.onFailure {
+                android.widget.Toast.makeText(
+                    context,
+                    "Could not share debug log: ${it.message ?: "unknown error"}",
+                    android.widget.Toast.LENGTH_SHORT,
+                ).show()
+            }
+        }
 
         /**
          * One-time move from region-less script tags to regional ones.

@@ -1,8 +1,10 @@
 package com.music.ochord.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -23,14 +27,18 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -46,10 +54,8 @@ import com.music.ochord.auth.YouTubeProfile
 import com.music.ochord.data.settings.AppSettings
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.HazeStyle
-import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
-import dev.chrisbanes.haze.materials.HazeMaterials
+import kotlinx.coroutines.launch
 
 /** Shared compact selector for every visible YouTube account avatar. */
 @OptIn(ExperimentalHazeMaterialsApi::class)
@@ -67,80 +73,116 @@ fun AccountProfileSelector(
     modifier: Modifier = Modifier,
 ) {
     var managing by remember { mutableStateOf(false) }
+    var closing by remember { mutableStateOf(false) }
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val shape = MaterialTheme.shapes.extraLarge
+    val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
+    val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val enterScale = remember { Animatable(0.88f) }
+    val enterAlpha = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) {
+        launch { enterScale.animateTo(1f, AppMotion.popupSpring(motionLevel)) }
+        enterAlpha.animateTo(1f, AppMotion.enterTween(motionLevel))
+    }
+
+    val dismissWithMotion: (() -> Unit) -> Unit = { after ->
+        if (!closing) {
+            closing = true
+            scope.launch {
+                val exit = AppMotion.exitTween<Float>(motionLevel)
+                launch { enterScale.animateTo(0.90f, exit) }
+                enterAlpha.animateTo(0f, exit)
+                after()
+            }
+        }
+    }
+
+    val shape = IosMenuShape
     val surface = MaterialTheme.colorScheme.surface
     val dark = surface.luminance() < 0.5f
-    // The thin material lets too much of the page through behind the text. Dark
-    // mode gets a black wash over it; light mode a white one, which keeps the
-    // dark text readable over a busy cover instead of muddying it.
-    val material = HazeMaterials.thin(surface)
-    val style = remember(material, dark) {
-        HazeStyle(
-            backgroundColor = material.backgroundColor,
-            tints = material.tints + HazeTint(
-                if (dark) Color.Black.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.40f),
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = enterAlpha.value.coerceIn(0f, 1f) }
+            .background(Color.Black.copy(alpha = if (dark) 0.30f else 0.14f))
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { dismissWithMotion(onDismiss) },
             ),
-            blurRadius = material.blurRadius,
-            noiseFactor = material.noiseFactor,
-            fallbackTint = material.fallbackTint,
-        )
-    }
-    Column(
-        modifier = modifier.fillMaxSize().background(MaterialTheme.colorScheme.scrim.copy(alpha = .48f))
-            .clickable(onClick = onDismiss),
-        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Surface(
             color = Color.Transparent,
             contentColor = MaterialTheme.colorScheme.onSurface,
             shape = shape,
             modifier = Modifier
-                .padding(top = 56.dp, start = 20.dp, end = 20.dp)
-                .fillMaxWidth()
+                .align(Alignment.TopEnd)
+                .statusBarsPadding()
+                .padding(top = 50.dp, end = PAGE_GUTTER)
+                .widthIn(min = 248.dp, max = 276.dp)
+                .heightIn(max = 460.dp)
+                .graphicsLayer {
+                    val s = enterScale.value
+                    scaleX = s
+                    scaleY = s
+                    transformOrigin = TransformOrigin(0.92f, 0.0f)
+                }
+                .iosMenuShadow(shape)
                 .clip(shape)
-                .then(
-                    if (reduceDynamicBlur) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
-                    } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = style,
-                        )
-                    },
+                .deepFrostedGlass(
+                    shape = shape,
+                    isLight = !dark,
+                    opacity = menuOpacity,
+                    hazeState = hazeState,
+                    fallbackColor = if (dark) Color(0xFF1C1C1E) else Color.White,
                 )
-                // The same hairline the mini player and the nav bar wear.
                 .border(
                     0.5.dp,
-                    // White on dark like the bars; a light surface has nothing
-                    // for a white hairline to show against.
-                    if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.10f),
+                    if (dark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f),
                     shape,
                 )
-                .clickable(onClick = {}),
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {},
+                ),
         ) {
-            // Room under the last row to match the space between rows, so the
-            // list doesn't stop short against the card's edge.
-            LazyColumn(contentPadding = PaddingValues(bottom = 14.dp)) {
-                item { Text(stringResource(R.string.switch_account), style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(20.dp, 18.dp, 20.dp, 8.dp)) }
-                accounts.forEach { account ->
+            LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
                 item {
-                    Text(account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(20.dp, 12.dp, 20.dp, 4.dp))
+                    Text(
+                        text = stringResource(R.string.switch_account),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                    )
                 }
-                items(account.profiles.size) { index ->
-                    val profile = account.profiles[index]
-                    ProfileRow(profile, account.accountId == activeAccountId && profile.profileId == activeProfileId,
-                        managing, { onSelect(account, profile); onDismiss() }, { onRemoveAccount(account) })
+                accounts.forEach { account ->
+                    item {
+                        Text(
+                            text = account.email.ifBlank { account.name.ifBlank { stringResource(R.string.accounts) } },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 2.dp),
+                        )
+                    }
+                    items(account.profiles.size) { index ->
+                        val profile = account.profiles[index]
+                        ProfileRow(
+                            profile = profile,
+                            selected = account.accountId == activeAccountId && profile.profileId == activeProfileId,
+                            managing = managing,
+                            onClick = { dismissWithMotion { onSelect(account, profile); onDismiss() } },
+                            onRemove = { onRemoveAccount(account) },
+                        )
+                    }
                 }
-                }
-                item { SelectorAction(SfIcons.Add, stringResource(R.string.add_account), onClick = onAddAccount) }
-                item { SelectorAction(SfIcons.Close, stringResource(R.string.manage_accounts)) { managing = !managing } }
-                item { SelectorAction(SfIcons.Settings, stringResource(R.string.settings), onClick = onOpenSettings) }
+                item { IosMenuSeparator() }
+                item { SelectorAction(SfIcons.Add, stringResource(R.string.add_account), iconSize = 20.dp, onClick = { dismissWithMotion(onAddAccount) }) }
+                item { SelectorAction(SfIcons.Close, stringResource(R.string.manage_accounts), iconSize = 20.dp) { managing = !managing } }
+                item { SelectorAction(SfIcons.Settings, stringResource(R.string.settings), iconSize = 20.dp, onClick = { dismissWithMotion(onOpenSettings) }) }
             }
         }
     }
@@ -149,31 +191,32 @@ fun AccountProfileSelector(
 @Composable private fun ProfileRow(profile: YouTubeProfile, selected: Boolean, managing: Boolean,
     onClick: () -> Unit, onRemove: () -> Unit) {
     val description = stringResource(if (selected) R.string.selected_account else R.string.switch_account)
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.RadioButton, onClick = if (managing) onRemove else onClick)
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.RadioButton, onClick = if (managing) onRemove else onClick)
         .semantics { contentDescription = description }
-        .padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        if (profile.avatar != null) AsyncImage(profile.avatar, null, Modifier.size(38.dp).clip(MaterialTheme.shapes.extraLarge))
-        else Icon(SfIcons.AccountPlaceholder, null, Modifier.size(38.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.width(12.dp)); Column(Modifier.weight(1f)) {
-            Text(profile.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        .padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (profile.avatar != null) AsyncImage(profile.avatar, null, Modifier.size(32.dp).clip(MaterialTheme.shapes.extraLarge))
+        else Icon(SfIcons.AccountPlaceholder, null, Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) {
+            Text(profile.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(profile.handle.ifBlank { stringResource(if (profile.isBrandAccount) R.string.brand_account else R.string.personal) },
-                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        if (selected && !managing) Icon(Icons.Rounded.Check, stringResource(R.string.selected_account), tint = MaterialTheme.colorScheme.primary)
-        if (managing) Text(stringResource(R.string.sign_out), color = MaterialTheme.colorScheme.error)
+        if (selected && !managing) Icon(Icons.Rounded.Check, stringResource(R.string.selected_account), tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+        if (managing) Text(stringResource(R.string.sign_out), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
     }
 }
 
 @Composable private fun SelectorAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    iconSize: Dp = 24.dp,
+    iconSize: Dp = 20.dp,
     onClick: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = label }.padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
-        // In the avatars' column, so the labels line up with the names above.
-        Box(Modifier.width(38.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(iconSize)) }
-        Spacer(Modifier.width(12.dp)); Text(label)
+    Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clickable(role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.width(32.dp), contentAlignment = Alignment.Center) { Icon(icon, null, Modifier.size(iconSize)) }
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

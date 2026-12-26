@@ -370,6 +370,7 @@ private fun DownloadManagerRow(
             Spacer(Modifier.height(4.dp))
             when (progress) {
                 is DownloadProgress.Queued -> RowStatus(stringResource(R.string.queued))
+                is DownloadProgress.Paused -> RowStatus("Paused")
                 is DownloadProgress.Running -> {
                     LinearProgressIndicator(
                         // Indeterminate until the first response names a

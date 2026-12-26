@@ -129,7 +129,7 @@
     <string name="queue_from_autoplay_repeat_all">From AutoPlay (Queue is repeating, AutoPlay paused)</string>
     <string name="queue_from_autoplay_repeat_one">From AutoPlay (Track is repeating, skip for similar music)</string>
     <string name="queue_is_empty">Queue Is Empty</string>
-    <string name="remove_from_liked">Remove from Liked Music</string>
+    <string name="remove_from_liked">Remove from Favourite Songs</string>
     <string name="add_to_queue">Add to queue</string>
     <string name="remove_from_queue">Remove from queue</string>
     <string name="repeat_all">Repeat all</string>
@@ -172,7 +172,7 @@
     <string name="downloaded">Downloaded</string>
     <string name="explore">Explore</string>
     <string name="library">Library</string>
-    <string name="library_sign_in_description">Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.</string>
+    <string name="library_sign_in_description">Sign in to your Google account to see your Favourite Songs, playlists, and YouTube Music history.</string>
     <string name="new_playlist">New playlist</string>
     <string name="on_device">On Device</string>
     <string name="personalized_recommendations">Get personalized recommendations for you</string>

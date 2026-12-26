@@ -1,6 +1,8 @@
 package com.music.ochord.ui.components
 
 import com.music.ochord.ui.icons.SfIcons
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
@@ -109,6 +111,10 @@ fun BrowseActionsMenu(
     modifier: Modifier = Modifier,
     onPlay: (() -> Unit)? = null,
     onShuffle: (() -> Unit)? = null,
+    /** Saves a public/community playlist to the user's Library & YouTube Music account. */
+    onAddToLibrary: (() -> Unit)? = null,
+    /** Removes a saved (non-owned) public playlist from Library. */
+    onRemoveFromLibrary: (() -> Unit)? = null,
     onAddToPlaylists: (() -> Unit)? = null,
     /** Null where the menu was opened from the page it would navigate to. */
     onOpen: (() -> Unit)? = null,
@@ -128,6 +134,10 @@ fun BrowseActionsMenu(
      */
     isPinned: Boolean = false,
     onTogglePin: (() -> Unit)? = null,
+    /** Shown for imported playlists that haven't fully synced to YouTube Music yet. */
+    syncActionLabel: String? = null,
+    onSyncToAccount: (() -> Unit)? = null,
+    onEditPlaylist: (() -> Unit)? = null,
     onRename: ((String) -> Unit)? = null,
     /**
      * Opens the reorder page for one of the account's own playlists — set
@@ -155,6 +165,7 @@ fun BrowseActionsMenu(
     var renaming by remember { mutableStateOf(startRenaming) }
     var confirmingDelete by remember { mutableStateOf(false) }
     var confirmingDeleteDownload by remember { mutableStateOf(false) }
+    var confirmingRemoveFromLibrary by remember { mutableStateOf(false) }
 
     val playlist = target.playlist
     if (renaming && playlist != null && onRename != null) {
@@ -184,6 +195,13 @@ fun BrowseActionsMenu(
             }
             onPlay?.let { ActionRow(SfIcons.Play, stringResource(R.string.play), onClick = it) }
             onShuffle?.let { ActionRow(SfIcons.Shuffle, stringResource(R.string.shuffle), onClick = it) }
+            onAddToLibrary?.let {
+                ActionRow(
+                    icon = SfIcons.Add,
+                    label = stringResource(R.string.add_to_library),
+                    onClick = it,
+                )
+            }
             if (target.fromCard) {
                 onAddToPlaylists?.let {
                     ActionRow(
@@ -238,7 +256,7 @@ fun BrowseActionsMenu(
                     label = stringResource(R.string.download_all),
                     value = when {
                         waiting -> stringResource(R.string.downloading)
-                        downloaded -> stringResource(R.string.downloaded)
+                        downloaded -> "Saved"
                         else -> null
                     },
                     onClick = download,
@@ -261,7 +279,16 @@ fun BrowseActionsMenu(
                     onClick = it,
                 )
             }
-            if (onRename != null) {
+            onSyncToAccount?.let {
+                ActionRow(
+                    Icons.Rounded.Sync,
+                    syncActionLabel ?: "Sync to YouTube Music",
+                    onClick = it,
+                )
+            }
+            if (onEditPlaylist != null) {
+                ActionRow(SfIcons.Pencil, "Edit Playlist", onClick = onEditPlaylist)
+            } else if (onRename != null) {
                 ActionRow(SfIcons.Pencil, stringResource(R.string.rename)) {
                     if (onRenameInSheet != null) {
                         onRenameInSheet()
@@ -272,6 +299,20 @@ fun BrowseActionsMenu(
             }
             onReorder?.let {
                 ActionRow(SfIcons.Reorder, stringResource(R.string.reorder_songs), onClick = it)
+            }
+            if (onRemoveFromLibrary != null) {
+                if (confirmingRemoveFromLibrary) {
+                    ActionRow(
+                        icon = SfIcons.Trash,
+                        label = stringResource(R.string.delete_playlist_confirmation, target.title),
+                        tint = MaterialTheme.colorScheme.error,
+                        onClick = onRemoveFromLibrary,
+                    )
+                } else {
+                    ActionRow(SfIcons.Trash, stringResource(R.string.remove_from_library)) {
+                        confirmingRemoveFromLibrary = true
+                    }
+                }
             }
             if (onDelete != null) {
                 if (confirmingDelete) {

@@ -53,15 +53,15 @@
     <string name="more">More</string>
     <string name="lyrics_offset">Lyrics offset</string>
     <string name="automix_overview">Automix overview</string>
-    <string name="auto_liked">Liked songs</string>
+    <string name="auto_liked">Favourite Songs</string>
     <string name="auto_login_title">Sign in to YouTube on your phone</string>
     <string name="auto_login_subtitle">Open OCHORD on your phone to sign in</string>
     <string name="auto_empty_recents_title">No recent songs</string>
     <string name="auto_empty_recents_subtitle">Songs you play will appear here</string>
     <string name="auto_empty_playlists_title">No playlists available</string>
     <string name="auto_empty_playlists_subtitle">Check your connection and try again</string>
-    <string name="auto_empty_liked_title">No liked songs</string>
-    <string name="auto_empty_liked_subtitle">Songs you like will appear here</string>
+    <string name="auto_empty_liked_title">No favourite songs</string>
+    <string name="auto_empty_liked_subtitle">Songs you favourite will appear here</string>
     <string name="auto_empty_offline_title">No offline songs</string>
     <string name="auto_empty_offline_subtitle">Download songs on your phone to listen here</string>
     <string name="auto_unavailable_title">Content unavailable</string>
@@ -386,11 +386,28 @@
     <string name="app_icon_apple_white_black" translatable="false">Pure White</string>
     <string name="app_icon_apple_dark_pink" translatable="false">Dark Pink</string>
     <string name="app_icon_apple_red_glass" translatable="false">Red Glass</string>
-    <string name="performance_and_layout">Performance &amp; Layout</string>
+    <string name="app_icon_liquid_glass_silver" translatable="false">Liquid Silver</string>
+    <string name="app_icon_liquid_glass_obsidian" translatable="false">Liquid Obsidian</string>
+    <string name="app_icon_liquid_glass_frost" translatable="false">Liquid Frost</string>
+    <string name="app_icon_liquid_glass_ruby" translatable="false">Liquid Ruby</string>
+    <string name="app_icon_ochord_black" translatable="false">Black</string>
+    <string name="app_icon_ochord_red" translatable="false">Red</string>
+    <string name="app_icon_ochord_yellow" translatable="false">Yellow</string>
+    <string name="app_icon_ochord_blue" translatable="false">Blue</string>
+    <string name="app_icon_ochord_orange" translatable="false">Orange</string>
+    <string name="app_icon_ochord_green" translatable="false">Green</string>
+    <string name="app_icon_ochord_pink" translatable="false">Pink</string>
+    <string name="app_icon_ochord_purple" translatable="false">Purple</string>
+    <string name="app_icon_ochord_neon_cyan" translatable="false">Neon Cyan</string>
+    <string name="app_icon_ochord_neon_pink" translatable="false">Neon Pink</string>
+    <string name="app_icon_ochord_neon_purple" translatable="false">Neon Purple</string>
+    <string name="app_icon_ochord_neon_lime" translatable="false">Neon Lime</string>
+    <string name="mini_player_art_style">Mini Player Artwork Style</string>
+    <string name="performance_and_layout">Miscellaneous</string>
     <string name="mixes_dial">Mixes Dial</string>
     <string name="mixes_dial_subtitle">Shows 9 random mixes on the 3rd Speed Dial page</string>
     <string name="feeling_lucky">Feeling Lucky</string>
-    <string name="feeling_lucky_subtitle">Places a dice tile in the 9th Speed Dial slot on page 1 to start radio from recently played, loved, or liked songs</string>
+    <string name="feeling_lucky_subtitle">Places a dice tile in the 9th Speed Dial slot on page 1 to start radio from recently played, loved, or favourite songs</string>
     <string name="force_dolby_atmos">Force Dolby Atmos</string>
     <string name="force_dolby_atmos_subtitle">Allow Dolby Atmos even if Android doesn\'t advertise a hardware E-AC-3 decoder</string>
     <string name="theme">Theme</string>
@@ -447,11 +464,18 @@
     <string name="hide_volume_bar_subtitle">Removes the volume slider from the main player</string>
     <string name="hide_player_handle">Hide player handle</string>
     <string name="hide_player_handle_subtitle">Removes the dash at the top of the main player</string>
-    <string name="hide_status_bar_in_player">Hide status bar in player</string>
+    <string name="hide_status_bar_in_player">Hide status bar on full-screen player</string>
     <string name="hide_status_bar_in_player_subtitle">Hides the clock, battery and notification icons while the main player is open</string>
     <string name="hide_song_status">Hide Song Status</string>
     <string name="show_queue_history">Show queue history</string>
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>
+    <string name="show_audio_output_button">Show Audio Output button on player</string>
+    <string name="show_audio_output_button_subtitle">Show the audio output icon between Lyrics and Queue on the main player</string>
+    <string name="show_cast_button">Show Cast button on player</string>
+    <string name="show_cast_button_subtitle">Show the Cast icon between Lyrics and Queue on the main player</string>
+    <string name="storage_and_local_music">Storage and Local Music</string>
+    <string name="player_settings">Player</string>
+    <string name="language_and_location">Language &amp; Location</string>
     <string name="hide_song_status_subtitle">Hides the “Playing from” or “Played by” text in the main player</string>
     <string name="off">Off</string>
     <string name="low">Low</string>
@@ -462,6 +486,7 @@
     <string name="system">System</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
+    <string name="amoled" translatable="false">AMOLED</string>
     <string name="full_screen_cover_art_subtitle">Runs the cover to the edges of the player instead of a square sleeve</string>
     <string name="portrait_cover_art">4:3 cover art</string>
     <string name="full_screen_detail_cover">Full-screen album/playlist cover</string>
@@ -590,7 +615,7 @@
     <string name="wifi_only_download_refusal">Downloads are limited to Wi-Fi. Turn that off in Settings to use mobile data.</string>
     <string name="pinned_playlist_limit">Only %1$d playlists can be pinned</string>
     <string name="downloaded_playlist">Downloaded playlist</string>
-    <string name="library_sign_in_description">Sign in to your Google account to see your liked songs, playlists, and YouTube Music history.</string>
+    <string name="library_sign_in_description">Sign in to your Google account to see your Favourite Songs, playlists, and YouTube Music history.</string>
     <string name="downloads_progress">Downloads · %1$d%%</string>
     <string name="downloads_finished">Downloads · finished</string>
     <string name="downloading_progress">Downloading · %1$d%%</string>
@@ -722,7 +747,7 @@
     <string name="quality_per_track">%1$s · %2$s per track</string>
     <string name="queued">Queued</string>
     <string name="remove">Remove</string>
-    <string name="remove_from_liked">Remove from Liked Music</string>
+    <string name="remove_from_liked">Remove from Favourite Songs</string>
     <string name="remove_from_playlist">Remove from this playlist</string>
     <string name="rename_playlist">Rename playlist</string>
     <string name="reorder_songs">Reorder songs</string>
@@ -1153,8 +1178,10 @@
     <string name="export_compatible_downloads">Export compatible downloads</string>
     <string name="sync_downloaded_playlists">Keep playlists updated</string>
     <string name="sync_downloaded_playlists_subtitle">Checks twice a day and downloads songs newly added to your downloaded playlists</string>
-    <string name="download_liked_songs">Download liked songs</string>
-    <string name="download_liked_songs_subtitle">Downloads your Liked Music and every song you like from now on</string>
+    <string name="download_liked_songs">Download Favourite Songs</string>
+    <string name="download_liked_songs_subtitle">Downloads your Favourite Songs and every song you favourite from now on</string>
+    <string name="direct_source_download">Direct Source Download</string>
+    <string name="direct_source_download_subtitle">Search and download from enabled addon sources first; fall back to YouTube only when unavailable</string>
     <string name="playlist_sync_ask_title">New songs in %1$s: %2$d</string>
     <string name="playlist_sync_ask_text">Tap to download</string>
     <string name="playlist_sync_done_title">Added to %1$s: %2$d</string>
@@ -1361,7 +1388,7 @@
     <string name="folder">Folder</string>
     <string name="no_local_folders">No folders with music in them</string>
     <string name="offline_playlist_empty">Nothing in this playlist yet. Add songs to it from their menu.</string>
-    <string name="offline_liked_empty">Songs you like on this device show up here</string>
+    <string name="offline_liked_empty">Songs you favourite on this device show up here</string>
     <string name="saved_on_this_device">Saved on this device</string>
     <string name="spotify_import_empty_playlist">No songs in this playlist</string>
     <string name="spotify_import_language_preference" translatable="false">Language preference</string>

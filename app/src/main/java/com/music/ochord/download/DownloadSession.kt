@@ -15,6 +15,9 @@ sealed interface DownloadProgress {
     /** [fraction] is 0f until the length is known, which is one request in. */
     data class Running(val fraction: Float) : DownloadProgress
 
+    /** Paused by the user from the Downloading queue sheet; kept waiting until resumed. */
+    data object Paused : DownloadProgress
+
     data object Done : DownloadProgress
 
     data class Failed(val reason: String) : DownloadProgress
@@ -96,7 +99,7 @@ object DownloadSession {
                 val total = items.sumOf { item ->
                     when (val progress = item.progress) {
                         is DownloadProgress.Running -> progress.fraction.toDouble()
-                        DownloadProgress.Queued -> 0.0
+                        DownloadProgress.Queued, DownloadProgress.Paused -> 0.0
                         else -> 1.0
                     }
                 }
@@ -164,6 +167,8 @@ object DownloadSession {
 
     fun running(videoId: String, fraction: Float) =
         set(videoId, DownloadProgress.Running(fraction))
+
+    fun paused(videoId: String) = set(videoId, DownloadProgress.Paused)
 
     fun done(videoId: String) = set(videoId, DownloadProgress.Done)
 

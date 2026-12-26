@@ -86,9 +86,12 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showNerdStats get() = AppSettings.showNerdStats
         override val showBestPart get() = AppSettings.showBestPart
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
+        override val showAudioOutputButton get() = AppSettings.showAudioOutputButton
+        override val showCastButton get() = AppSettings.showCastButton
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
+        override val qualityBadgeOpacity get() = AppSettings.qualityBadgeOpacity
 
         override fun setLastPlayerScreen(value: LastPlayerScreen) = AppSettings.setLastPlayerScreen(value)
         override fun setLyricsOffsetMs(value: Int) = AppSettings.setLyricsOffsetMs(value)

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.data.importplaylist.PlaylistImportManager
 import com.music.ochord.data.importplaylist.PlaylistImportState
+import com.music.ochord.data.spotify.PlaylistSyncStatus
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 
@@ -65,6 +66,8 @@ import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 @Composable
 fun ImportPlaylistAlert(
     hazeState: HazeState,
+    signedIn: Boolean = false,
+    onRemoteSynced: ((remoteId: String, title: String, count: Int, thumb: String?) -> Unit)? = null,
     onOpenPlaylist: (browseId: String, title: String, count: Int) -> Unit,
     onOpenSpotifyLoginImport: () -> Unit,
     onDismiss: () -> Unit,
@@ -80,7 +83,13 @@ fun ImportPlaylistAlert(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
         if (uri != null) {
-            PlaylistImportManager.importFromFile(context, uri, customName.takeIf { it.isNotBlank() })
+            PlaylistImportManager.importFromFile(
+                context = context,
+                uri = uri,
+                customName = customName.takeIf { it.isNotBlank() },
+                signedIn = signedIn,
+                onRemoteSynced = onRemoteSynced,
+            )
         }
     }
 
@@ -153,11 +162,65 @@ fun ImportPlaylistAlert(
                     }
                 }
 
+                is PlaylistImportState.Syncing -> {
+                    Text(
+                        text = s.playlistTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = s.message,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(14.dp))
+                    Button(onClick = onDismiss) { Text("Run in Background") }
+                }
+
                 is PlaylistImportState.Done -> {
                     Text(
                         text = "Imported ${s.matchedCount} of ${s.totalCount} tracks into \"${s.playlistTitle}\".",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    val syncMessage = when (s.syncStatus) {
+                        PlaylistSyncStatus.SYNCED -> "Synced to your YouTube Music account."
+                        PlaylistSyncStatus.PARTIAL -> buildString {
+                            append("Partially synced (${s.syncedCount} on YouTube Music")
+                            if (s.localOnlyCount > 0) append(", ${s.localOnlyCount} not found on YT Music")
+                            if (s.failedSyncCount > 0) append(", ${s.failedSyncCount} failed")
+                            append(").")
+                            if (!s.syncError.isNullOrBlank()) {
+                                append(" ${s.syncError}.")
+                            } else {
+                                append(" Retry anytime from the playlist menu.")
+                            }
+                        }
+                        PlaylistSyncStatus.FAILED -> "Couldn't sync to YouTube Music" +
+                            (s.syncError?.let { ": $it" } ?: ".") +
+                            " Saved safely on this device."
+                        PlaylistSyncStatus.LOCAL_ONLY -> if (!s.signedIn) {
+                            "Saved on this device. Sign in to YouTube Music to sync across devices."
+                        } else {
+                            "Saved on this device."
+                        }
+                    }
+                    Text(
+                        text = syncMessage,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when (s.syncStatus) {
+                            PlaylistSyncStatus.SYNCED -> MaterialTheme.colorScheme.primary
+                            PlaylistSyncStatus.FAILED -> MaterialTheme.colorScheme.error
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         textAlign = TextAlign.Center,
                     )
                     if (s.failedTracks.isNotEmpty()) {
@@ -192,14 +255,26 @@ fun ImportPlaylistAlert(
                     }
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(onClick = {
-                            PlaylistImportManager.resetIfFinished()
-                            onDismiss()
-                        }) {
-                            Text("Close")
+                        if (signedIn && (s.syncStatus == PlaylistSyncStatus.FAILED || s.syncStatus == PlaylistSyncStatus.PARTIAL)) {
+                            OutlinedButton(onClick = {
+                                PlaylistImportManager.retrySyncCurrent(s.browseId, onRemoteSynced)
+                            }) {
+                                Text("Retry Sync")
+                            }
+                        } else {
+                            OutlinedButton(onClick = {
+                                PlaylistImportManager.resetIfFinished()
+                                onDismiss()
+                            }) {
+                                Text("Close")
+                            }
                         }
                         Button(onClick = {
-                            val id = s.browseId
+                            val id = if (s.syncStatus == PlaylistSyncStatus.SYNCED && !s.remotePlaylistId.isNullOrBlank()) {
+                                "VL${s.remotePlaylistId.removePrefix("VL")}"
+                            } else {
+                                s.browseId
+                            }
                             val t = s.playlistTitle
                             val c = s.matchedCount
                             PlaylistImportManager.resetIfFinished()
@@ -294,7 +369,13 @@ fun ImportPlaylistAlert(
                             keyboardActions = KeyboardActions(
                                 onDone = {
                                     if (link.isNotBlank()) {
-                                        PlaylistImportManager.importFromUrl(context, link, customName.takeIf { it.isNotBlank() })
+                                        PlaylistImportManager.importFromUrl(
+                                            context = context,
+                                            url = link,
+                                            customName = customName.takeIf { it.isNotBlank() },
+                                            signedIn = signedIn,
+                                            onRemoteSynced = onRemoteSynced,
+                                        )
                                     }
                                 },
                             ),
@@ -308,7 +389,13 @@ fun ImportPlaylistAlert(
                             Button(
                                 enabled = link.isNotBlank(),
                                 onClick = {
-                                    PlaylistImportManager.importFromUrl(context, link, customName.takeIf { it.isNotBlank() })
+                                    PlaylistImportManager.importFromUrl(
+                                        context = context,
+                                        url = link,
+                                        customName = customName.takeIf { it.isNotBlank() },
+                                        signedIn = signedIn,
+                                        onRemoteSynced = onRemoteSynced,
+                                    )
                                 },
                             ) {
                                 Text("Import")

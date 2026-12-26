@@ -7,8 +7,12 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -24,16 +28,34 @@ import com.music.ochord.data.settings.AppFont
 // spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
+// Default app accent when Dynamic Color Accent is disabled (Apple Blue).
+val DefaultAccentBlue = Color(0xFF007AFF)
+
+/** Live UI accent color: dynamic artwork accent when enabled, else [DefaultAccentBlue]. */
+val LocalAccentColor = staticCompositionLocalOf { DefaultAccentBlue }
+
 private val DarkColors = darkColorScheme(
+    primary = Color.White,
+    onPrimary = Color.Black,
+    background = Color(0xFF121214),
+    onBackground = Color.White,
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color.White,
+    surfaceVariant = Color(0xFF262629),
+    onSurfaceVariant = Color(0xFF98989F),
+    outline = Color(0xFF38383A),
+)
+
+private val AmoledColors = darkColorScheme(
     primary = Color.White,
     onPrimary = Color.Black,
     background = Color.Black,
     onBackground = Color.White,
-    surface = Color(0xFF0D0D0F),
+    surface = Color.Black,
     onSurface = Color.White,
-    surfaceVariant = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFF111113),
     onSurfaceVariant = Color(0xFF8E8E93),
-    outline = Color(0xFF2C2C2E),
+    outline = Color(0xFF222224),
 )
 
 private val LightColors = lightColorScheme(
@@ -166,19 +188,50 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 @Composable
 fun BitChordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    amoled: Boolean = false,
     font: AppFont = AppFont.DEFAULT,
+    accentColor: Color? = null,
     content: @Composable () -> Unit,
 ) {
     val isPersian = LocalConfiguration.current.locales.get(0)?.language == "fa"
-    MaterialTheme(
-        colorScheme = if (darkTheme) DarkColors else LightColors,
-        typography = when {
-            isPersian -> VazirmatnTypography
-            font == AppFont.LEGACY -> LegacyTypography
-            else -> BitChordTypography
-        },
-        content = content,
-    )
+    val baseScheme = when {
+        darkTheme && amoled -> AmoledColors
+        darkTheme -> DarkColors
+        else -> LightColors
+    }
+    val resolvedAccent = if (accentColor != null) {
+        if (darkTheme) {
+            if (accentColor.luminance() < 0.30f) lerp(accentColor, Color.White, 0.42f) else accentColor
+        } else {
+            if (accentColor.luminance() > 0.45f) lerp(accentColor, Color.Black, 0.34f) else accentColor
+        }
+    } else {
+        DefaultAccentBlue
+    }
+    val colorScheme = if (accentColor != null) {
+        val onAccent = if (resolvedAccent.luminance() > 0.50f) Color.Black else Color.White
+        baseScheme.copy(
+            primary = resolvedAccent,
+            onPrimary = onAccent,
+            primaryContainer = resolvedAccent.copy(alpha = if (darkTheme) 0.24f else 0.16f),
+            onPrimaryContainer = resolvedAccent,
+            secondary = resolvedAccent,
+            surfaceTint = resolvedAccent,
+        )
+    } else {
+        baseScheme
+    }
+    CompositionLocalProvider(LocalAccentColor provides resolvedAccent) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = when {
+                isPersian -> VazirmatnTypography
+                font == AppFont.LEGACY -> LegacyTypography
+                else -> BitChordTypography
+            },
+            content = content,
+        )
+    }
 }
 
 /**

@@ -1,0 +1,12 @@
+{
+  "name": "ochord-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Official landing page for OCHORD, built for Cloudflare Workers with Static Assets.",
+  "scripts": {
+    "dev": "npx wrangler dev",
+    "deploy": "npx wrangler deploy",
+    "dry-run": "npx wrangler deploy --dry-run"
+  }
+}

@@ -65,6 +65,10 @@ object Innertube {
     @Volatile
     var appLanguage: () -> String? = { null }
 
+    /** Explicit region override (ISO 3166-1 alpha-2, e.g. "IN", "US") from Language & Location settings. */
+    @Volatile
+    var countryOverride: () -> String? = { null }
+
     val currentLocaleTag: String
         get() {
             val raw = appLanguage()?.ifEmpty { null }
@@ -76,11 +80,13 @@ object Innertube {
         get() = com.music.ochord.data.LocaleTags.ytHl(currentLocaleTag)
 
     val currentRegion: String
-        get() = com.music.ochord.data.LocaleTags.ytGl(currentLocaleTag)
+        get() = countryOverride()?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 }
+            ?: com.music.ochord.data.LocaleTags.ytGl(currentLocaleTag)
 
     /** [currentRegion] for search, where null lets YouTube place us — see [LocaleTags.ytSearchGl]. */
     private val searchRegion: String?
-        get() = com.music.ochord.data.LocaleTags.ytSearchGl(currentLocaleTag)
+        get() = countryOverride()?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 }
+            ?: com.music.ochord.data.LocaleTags.ytSearchGl(currentLocaleTag)
 
     private val acceptLanguageHeader: String
         get() = com.music.ochord.data.LocaleTags.acceptLanguage(currentLocaleTag)
@@ -1193,10 +1199,34 @@ object Innertube {
     }
 
     suspend fun renamePlaylist(playlistId: String, title: String) {
+        editPlaylistMetadata(playlistId, title = title)
+    }
+
+    suspend fun editPlaylistMetadata(
+        playlistId: String,
+        title: String? = null,
+        description: String? = null,
+        privacy: PlaylistPrivacy? = null,
+    ) {
+        if (title == null && description == null && privacy == null) return
         editPlaylist(playlistId) {
-            addJsonObject {
-                put("action", "ACTION_SET_PLAYLIST_NAME")
-                put("playlistName", title)
+            if (title != null) {
+                addJsonObject {
+                    put("action", "ACTION_SET_PLAYLIST_NAME")
+                    put("playlistName", title)
+                }
+            }
+            if (description != null) {
+                addJsonObject {
+                    put("action", "ACTION_SET_PLAYLIST_DESCRIPTION")
+                    put("playlistDescription", description)
+                }
+            }
+            if (privacy != null) {
+                addJsonObject {
+                    put("action", "ACTION_SET_PLAYLIST_PRIVACY")
+                    put("playlistPrivacy", privacy.apiValue)
+                }
             }
         }
     }

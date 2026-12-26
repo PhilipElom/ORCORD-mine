@@ -121,8 +121,8 @@ fun GlassNavBar(
     // lambda, which the tab bar sees as a changed argument and recomposes on.
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
-    val selectedColor = contentColor
-    val unselectedColor = contentColor.copy(alpha = 0.65f)
+    val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
+    val unselectedColor = contentColor.copy(alpha = 0.78f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -203,7 +203,7 @@ fun GlassNavBar(
         colors = FloatingTabBarDefaults.colors(
             backgroundColor = Color.Transparent,
             accessoryBackgroundColor = Color.Transparent,
-            indicatorColor = glassIndicatorColor(),
+            indicatorColor = Color.Transparent,
         ),
         // Flat, because the glass is not. Every surface here already draws its
         // own [Shadow.Default] as part of the backdrop pass, and the library's
@@ -236,8 +236,8 @@ fun GlassNavBar(
         ),
         // Held too: this is declared `Any?`, so a fresh list every pass is a
         // changed argument by identity and defeats skipping on its own.
-        contentKey = remember(selectedIndex, tabs, contentColor) {
-            listOf(selectedIndex, tabs, contentColor)
+        contentKey = remember(selectedIndex, tabs, contentColor, selectedColor) {
+            listOf(selectedIndex, tabs, contentColor, selectedColor)
         },
         // Expanded, Search shares the tab pill; collapsed, it is the circle at
         // the end of the row.
@@ -277,9 +277,9 @@ fun GlassNavBar(
             }
             if (index == standaloneIndex) {
                 // Titled for the expanded bar, where it is the pill's last tab.
-                standaloneTab(key = index, icon = icon, onClick = onClick, title = title)
+                standaloneTab(key = index, icon = icon, onClick = onClick, title = title, indication = null)
             } else {
-                tab(key = index, icon = icon, title = title, onClick = onClick)
+                tab(key = index, icon = icon, title = title, onClick = onClick, indication = null)
             }
         }
     }
@@ -326,9 +326,10 @@ private fun GlassNowPlaying(
         active = animationsActive && !isLoading,
         reduceMotion = false,
     )
+    val liquidGlassAnimation by AppSettings.liquidGlassAnimation.collectAsStateWithLifecycle()
     val isPressed by pressSource.collectIsPressedAsState()
     val pressScale by animateFloatAsState(
-        targetValue = if (isPressed) 1.04f else 1f,
+        targetValue = if (liquidGlassAnimation && isPressed) 1.04f else 1f,
         animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
         label = "accessoryPressScale",
     )
@@ -400,12 +401,19 @@ private fun GlassNowPlaying(
                 ),
         ) {
             val artStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
+            val artSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
             val spinningArt by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
-            val artShape = miniPlayerArtShape(artStyle)
+            val artSize = if (isInline) {
+                (ACCESSORY_ART_SIZE * (artSizeDp / AppSettings.DEFAULT_MINI_PLAYER_ART_SIZE_DP.toFloat()))
+                    .coerceIn(26.dp, 38.dp)
+            } else {
+                artSizeDp.dp
+            }
+            val artShape = miniPlayerArtShape(artStyle, artSize)
             Box(
                 modifier = Modifier
-                    .size(ACCESSORY_ART_SIZE)
-                    .playerDockArt(dock, miniPlayerArtCorner(artStyle))
+                    .size(artSize)
+                    .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
                     .clip(artShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {

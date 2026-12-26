@@ -93,11 +93,6 @@ import java.util.Locale
  * [showSleepTimer] and [onShare] are the player's extras: a sleep timer isn't a
  * property of some row in a list, so it only appears where it means something.
  *
- * [onDownload] is only the *start* of a download — cancelling one and deleting
- * a saved file are answered here, because neither needs anything the caller
- * has. Starting one might: below API 29 it needs a storage permission that only
- * an Activity can ask for.
- *
  * Only the rows, in the iOS panel's own colours: the frame is the host's —
  * [IosMenuPopover] hung off the ⋮ or the player's ⋯ that opened it, or
  * [HeldContextMenu] under the row a hold lifted.
@@ -110,7 +105,6 @@ fun SongActionsMenu(
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onStartRadio: () -> Unit,
-    onDownload: () -> Unit,
     /**
      * Copies this track to the WebDAV server. Null hides the row — the caller
      * passes one only for a readable device file while a server is
@@ -193,6 +187,12 @@ fun SongActionsMenu(
     resolvingLinks: Boolean = false,
     /** Queue rows already belong to the queue, so hide its insertion actions. */
     fromQueue: Boolean = false,
+    /** Individual download action, populated strictly for tracks inside a playlist. */
+    onDownloadTrack: (() -> Unit)? = null,
+    /** Individual remove-download action, populated strictly for downloaded tracks inside a playlist. */
+    onRemoveDownload: (() -> Unit)? = null,
+    /** Hides "Open album" / "Open artist" (omitted from the Main Player's 3-dot menu). */
+    showGoToLinks: Boolean = true,
 ) {
     var showingSongInfo by remember(song.videoId) { mutableStateOf(false) }
     var pickingSleepTimer by remember { mutableStateOf(false) }
@@ -355,7 +355,23 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
-        DownloadRow(song, palette, isOffline, onDownload)
+        // Individual song downloads are restricted to playlist contexts;
+        // callers outside playlists pass null for both callbacks.
+        if (onRemoveDownload != null) {
+            ActionRow(
+                icon = SfIcons.Downloaded,
+                label = "Remove download",
+                accent = palette.accent,
+                onClick = onRemoveDownload,
+            )
+        } else if (onDownloadTrack != null) {
+            ActionRow(
+                icon = SfIcons.Download,
+                label = "Download",
+                accent = palette.accent,
+                onClick = onDownloadTrack,
+            )
+        }
         onRemoveFromCache?.let {
             ActionRow(
                 icon = SfIcons.Trash,
@@ -366,40 +382,47 @@ fun SongActionsMenu(
         }
         WebDavUploadRow(song, palette, song.localUri != null, onUploadToWebDav)
 
-        if (startsGroup()) IosMenuSeparator()
-        // Names where each one leads under it, as a menu's "Go to" does.
-        when (val id = song.albumId) {
-            null -> if (resolvingLinks) {
-                LoadingActionRow(SfIcons.Album, stringResource(R.string.open_album), palette)
+        if (showGoToLinks) {
+            if (startsGroup()) IosMenuSeparator()
+            // Names where each one leads under it, as a menu's "Go to" does.
+            when (val id = song.albumId) {
+                null -> if (resolvingLinks) {
+                    LoadingActionRow(SfIcons.Album, stringResource(R.string.open_album), palette)
+                }
+                else -> ActionRow(
+                    SfIcons.Album,
+                    stringResource(R.string.open_album),
+                    accent = palette.accent,
+                    description = song.albumName,
+                ) { onOpenAlbum(id) }
             }
-            else -> ActionRow(
-                SfIcons.Album,
-                stringResource(R.string.open_album),
-                accent = palette.accent,
-                description = song.albumName,
-            ) { onOpenAlbum(id) }
-        }
-        val creditedArtists = song.openableArtists()
-        if (creditedArtists.isEmpty()) {
-            if (resolvingLinks) {
-                LoadingActionRow(SfIcons.Artist, stringResource(R.string.open_artist), palette)
+            val creditedArtists = song.openableArtists()
+            if (creditedArtists.isEmpty()) {
+                if (resolvingLinks) {
+                    LoadingActionRow(SfIcons.Artist, stringResource(R.string.open_artist), palette)
+                }
+            } else {
+                ActionRow(
+                    SfIcons.Artist,
+                    stringResource(R.string.open_artist),
+                    accent = palette.accent,
+                    description = song.artist.takeIf { it.isNotBlank() },
+                ) { onOpenArtist(creditedArtists) }
             }
-        } else {
-            ActionRow(
-                SfIcons.Artist,
-                stringResource(R.string.open_artist),
-                accent = palette.accent,
-                description = song.artist.takeIf { it.isNotBlank() },
-            ) { onOpenArtist(creditedArtists) }
-        }
-        ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
-            showingSongInfo = true
+            ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
+                showingSongInfo = true
+            }
         }
 
         // The player's own: about the track playing right now rather than
         // about the song as a thing in a library.
-        if (showSleepTimer || onLyricsOffset != null || onCopyLog != null) {
+        if (!showGoToLinks || showSleepTimer || onLyricsOffset != null || onCopyLog != null) {
             if (startsGroup()) IosMenuSeparator()
+            if (!showGoToLinks) {
+                ActionRow(SfIcons.Info, stringResource(R.string.song_info), accent = palette.accent) {
+                    showingSongInfo = true
+                }
+            }
             if (showSleepTimer) {
                 ActionRow(
                     icon = SfIcons.SleepTimer,
@@ -419,10 +442,7 @@ fun SongActionsMenu(
                     onClick = it,
                 )
             }
-            // Last: the one row here nobody reaches for by accident.
-            onCopyLog?.let {
-                ActionRow(SfIcons.Bug, stringResource(R.string.copy_log), accent = palette.accent, onClick = it)
-            }
+            // Copy Log removed — use Debug Logging in Settings → Miscellaneous instead.
         }
     }
 
@@ -470,98 +490,7 @@ private fun neutralMenuPalette(): ArtworkPalette {
 }
 
 /**
- * One row carrying the whole life of a download: start it, watch it, cancel it,
- * and delete what it produced.
- *
- * A row rather than a screen because that is the size of the decision. The
- * files land in the device's own Music folder, which already has a manager
- * — the Files app — and building a second one inside this app would be
- * duplicating it in a worse place. What this app uniquely knows is which *song*
- * a file belongs to, and that is exactly what this row says.
- *
- * The state comes straight from [Downloads] rather than through the caller: it
- * changes while the menu is open, and threading a flow through the menu's
- * signature would buy nothing over reading it where it's drawn — the same
- * arrangement the sleep timer row already uses.
- */
-@Composable
-private fun DownloadRow(song: Song, palette: ArtworkPalette, isOffline: Boolean, onDownload: () -> Unit) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val active by Downloads.active.collectAsStateWithLifecycle()
-    val saved by Downloads.saved.collectAsStateWithLifecycle()
-
-    // The record is a claim about a folder the user manages themselves, so it
-    // is checked against the disk rather than trusted — re-checked whenever the
-    // record for this track changes, which is what makes the row settle onto
-    // "Saved" the moment a download finishes.
-    //
-    // Seeded with the record rather than with null so that moment isn't a
-    // flicker: a finished download clears the running state and writes the
-    // record in the same breath, and starting pessimistic would show "Download"
-    // again for as long as the check off the main thread takes.
-    val recorded = saved[song.videoId]
-    val file by produceState(recorded?.let(Uri::parse), song.videoId, recorded) {
-        value = Downloads.savedUri(context, song.videoId)
-    }
-
-    // A failure is worth stating once. Leaving it set would have the row still
-    // reporting last week's dead connection the next time the menu is opened.
-    DisposableEffect(song.videoId) {
-        onDispose { Downloads.dismissFailure(song.videoId) }
-    }
-
-    when (val state = active[song.videoId]) {
-        is DownloadState.Queued -> ActionRow(
-            icon = SfIcons.Download,
-            label = stringResource(R.string.queued),
-            value = stringResource(R.string.cancel),
-            accent = palette.accent,
-        ) { Downloads.cancel(song.videoId) }
-
-        is DownloadState.Running -> ActionRow(
-            icon = SfIcons.Download,
-            label = stringResource(R.string.download_notification_title),
-            // Indeterminate until the first response names a length; a
-            // stuck "0%" reads as broken where a bare label reads as starting.
-            value = if (state.fraction > 0f) "${(state.fraction * 100).toInt()}%" else null,
-            tint = palette.accent,
-            accent = palette.accent,
-        ) { Downloads.cancel(song.videoId) }
-
-        is DownloadState.Failed -> ActionRow(
-            icon = SfIcons.ErrorOutline,
-            label = state.reason,
-            value = stringResource(R.string.retry),
-            // Not the artwork's colour: a failure has to stay legible as a
-            // failure whatever the sleeve happens to be tinted.
-            tint = MaterialTheme.colorScheme.error,
-            accent = MaterialTheme.colorScheme.error,
-            onClick = onDownload,
-        )
-
-        null -> if (file != null) {
-            ActionRow(
-                icon = SfIcons.Downloaded,
-                label = stringResource(R.string.saved_to_downloads),
-                value = stringResource(R.string.delete),
-                tint = palette.accent,
-                accent = palette.accent,
-            ) { scope.launch { Downloads.delete(context, song.videoId) } }
-        } else if (!isOffline) {
-            ActionRow(
-                icon = SfIcons.Download,
-                label = stringResource(R.string.download),
-                accent = palette.accent,
-                onClick = onDownload,
-            )
-        }
-    }
-}
-
-/**
- * Sends a device file to the WebDAV server. Sits beside the download row
- * because it is the same idea in the other direction — and like that row it
+ * Sends a device file to the WebDAV server. Sits beside the cache row because
  * reads its state where it is drawn rather than threading it through the
  * menu's signature.
  *

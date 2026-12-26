@@ -769,17 +769,20 @@ object SourceResolver {
         request: StreamRequest = requestForDownload(),
         keep: suspend (SourceStream) -> SourceStream? = { it },
         budgetMs: Long? = null,
+        preferDirectSources: Boolean = AppSettings.directSourceDownload.value,
     ): SourceStream? = coroutineScope {
         val until = budgetMs?.let { System.nanoTime() + it * 1_000_000 }
         if (target.title.isBlank()) return@coroutineScope null
-        val wantsLossless = when (request) {
+        // When Direct Source Download is on, still consult enabled addons even
+        // on Standard quality (requesting their best copy) and keep any valid
+        // addon match before falling back to YouTube.
+        val effectiveRequest = when (request) {
+            is StreamRequest.Capped -> if (preferDirectSources) StreamRequest.Best else return@coroutineScope null
+            else -> request
+        }
+        val wantsLossless = when (effectiveRequest) {
             is StreamRequest.Lossless -> true
             is StreamRequest.Best -> false
-            // Standard, and the one rung the sources are no use for: it is a
-            // ceiling of 128kbps chosen to fit more on the device, and a source
-            // has no way to be asked for *that* rung rather than for the best it
-            // has. JioSaavn's 320 is not a better answer to it, it is the wrong
-            // answer to it. YouTube's ladder is the only one that can be capped.
             is StreamRequest.Capped -> return@coroutineScope null
         }
         // [SourceRegistry.active] rather than the playback list: a download is
@@ -795,7 +798,11 @@ object SourceResolver {
         // an absent YouTube means everything enabled outranks it, which is
         // already what [rankedAbove] says about a config that isn't in the list.
         val youtubeId = active.firstOrNull { it.kind == SourceKind.YOUTUBE }?.configId
-        val ranked = rankedAbove(youtubeId.orEmpty(), active)
+        val ranked = if (preferDirectSources) {
+            active.filter { it.kind != SourceKind.YOUTUBE }
+        } else {
+            rankedAbove(youtubeId.orEmpty(), active)
+        }
         val strictLength = target.durationSec != null
 
         // Who is in the bit-exact walk, and who is left to the race below it.
@@ -833,7 +840,7 @@ object SourceResolver {
                 refine = { _, stream -> keep(stream) },
                 timeoutMs = budgetMs,
             ) { source, stream ->
-                val ok = wantsLossless || stream.format.isLossless != true
+                val ok = wantsLossless || preferDirectSources || stream.format.isLossless != true
                 if (!ok) {
                     TrackLog.d(
                         TAG,
@@ -857,7 +864,7 @@ object SourceResolver {
                     target,
                     // The request the guard above already narrowed, rather than a
                     // second statement of it that could drift from the first.
-                    request,
+                    effectiveRequest,
                     waitForAll = true,
                     strictLength = strictLength,
                 )?.let { keep(it) }
@@ -912,7 +919,7 @@ object SourceResolver {
         elsewhereBest.await()?.let { (source, stream) ->
             if (isBetter(stream.format, best?.second?.format)) best = source to stream
         }
-        val lossy = best?.takeIf { beatsYouTubeAac(it.second.format) }
+        val lossy = best?.takeIf { preferDirectSources || beatsYouTubeAac(it.second.format) }
         if (lossy == null) {
             losslessOverBudget?.let { (source, stream) ->
                 TrackLog.d(

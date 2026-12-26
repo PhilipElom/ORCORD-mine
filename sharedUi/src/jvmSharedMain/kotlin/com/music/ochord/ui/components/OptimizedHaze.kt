@@ -43,10 +43,32 @@ fun Modifier.optimizedHazeEffect(
  *
  * [fill] alone stands in where the blur can't be drawn.
  */
+/**
+ * Bright, airy frosted-glass style matching Apple Music's floating Navigation
+ * Bar, Mini-Player, and 3-dot / context menus. Underlying album art visibly
+ * bleeds through smoothly under a crisp soft blur.
+ */
+fun airyFrostStyle(isLight: Boolean, liquidGlass: Boolean = false): HazeStyle {
+    val base = if (isLight) Color.White else Color(0xFF1C1C1E)
+    val alpha = when {
+        liquidGlass && isLight -> 0.30f
+        liquidGlass -> 0.32f
+        isLight -> 0.42f
+        else -> 0.44f
+    }
+    return HazeStyle(
+        backgroundColor = base.copy(alpha = if (isLight) 0.06f else 0.08f),
+        tints = listOf(HazeTint(base.copy(alpha = alpha))),
+        blurRadius = if (liquidGlass) 20.dp else 22.dp,
+        noiseFactor = 0f,
+        fallbackTint = HazeTint(base),
+    )
+}
+
 fun menuFrost(fill: Color, alpha: Float = MENU_FROST_ALPHA): HazeStyle = HazeStyle(
-    backgroundColor = fill,
+    backgroundColor = fill.copy(alpha = 0.12f),
     tints = listOf(HazeTint(fill.copy(alpha = alpha))),
-    blurRadius = 24.dp,
+    blurRadius = 28.dp,
     noiseFactor = 0f,
     fallbackTint = HazeTint(fill),
 )

@@ -27,7 +27,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import com.music.ochord.ui.components.SearchField
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -62,11 +70,14 @@ import com.music.ochord.data.model.UiState
 import com.music.ochord.data.settings.LibrarySort
 import com.music.ochord.ui.AppUi
 import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.components.FavouriteSongsTile
 import com.music.ochord.ui.components.LIBRARY_GRID_SPACING
 import com.music.ochord.ui.components.MessageState
 import com.music.ochord.ui.components.PAGE_GUTTER
 import com.music.ochord.ui.components.PullToRefresh
 import com.music.ochord.ui.components.SHELF_CARD_WIDTH
+import com.music.ochord.ui.components.displayFavouriteSongsTitle
+import com.music.ochord.ui.components.isFavouriteSongsId
 import com.music.ochord.ui.components.libraryGrid
 import com.music.ochord.ui.components.librarySkeleton
 
@@ -135,6 +146,16 @@ fun LibraryScreen(
     localPlaylists: List<ShelfItem> = emptyList(),
     /** The big "Library" heading; the desktop's pages carry none. */
     showTitle: Boolean = true,
+    /**
+     * When true, renders this exact screen as an offline-only mirror of Library
+     * for the Downloaded page: keeps only downloaded pinned items in their
+     * Library positions, renders [links] (Playlists/Artists/Albums), displays
+     * [recentItems] under [recentSectionTitle], and hides non-downloaded items.
+     */
+    downloadedOnly: Boolean = false,
+    recentSectionTitle: String? = null,
+    recentItems: List<ShelfItem> = emptyList(),
+    emptyMessage: String? = null,
 ) {
     val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
     val playlistsShelf = remember(state) {
@@ -144,11 +165,17 @@ fun LibraryScreen(
         downloadedPlaylistIds.map { it.removePrefix("VL") }.toSet()
     }
     val normalizedPinnedIds = remember(pinnedPlaylists) {
-        pinnedPlaylists.map { it.removePrefix("VL") }
+        pinnedPlaylists.map { it.removePrefix("local:playlist:").removePrefix("VL") }
     }
-    val offlineMode = isOffline
+    val offlineMode = isOffline || downloadedOnly
     val availablePlaylists = remember(playlistsShelf, offlineFallbackPlaylists, localPlaylists, offlineMode, downloadedIdSet) {
-        val base = playlistsShelf?.items?.takeIf { it.isNotEmpty() } ?: offlineFallbackPlaylists
+        val base = if (offlineMode) {
+            (offlineFallbackPlaylists + playlistsShelf?.items.orEmpty())
+                .distinctBy { (it.browseId ?: it.title).removePrefix("VL") }
+        } else {
+            (playlistsShelf?.items.orEmpty() + offlineFallbackPlaylists)
+                .distinctBy { (it.browseId ?: it.title).removePrefix("VL") }
+        }
         val remoteFiltered = if (offlineMode) {
             base.filter { item ->
                 val clean = item.browseId?.removePrefix("VL")
@@ -157,16 +184,101 @@ fun LibraryScreen(
         } else {
             playlistsShelf?.items.orEmpty()
         }
-        (localPlaylists + remoteFiltered).distinctBy { it.browseId ?: it.title }
-    }
-    val pinnedItems = remember(availablePlaylists, normalizedPinnedIds) {
-        if (normalizedPinnedIds.isEmpty() || availablePlaylists.isEmpty()) emptyList()
-        else {
-            val byId = availablePlaylists
-                .filter { it.browseId != null }
-                .associateBy { it.browseId!!.removePrefix("VL") }
-            normalizedPinnedIds.mapNotNull { byId[it] }.take(6)
+        val localFiltered = if (downloadedOnly) {
+            localPlaylists.filter { item ->
+                val clean = item.browseId?.removePrefix("VL")
+                clean != null && clean in downloadedIdSet
+            }
+        } else {
+            localPlaylists
         }
+        (localFiltered + remoteFiltered).distinctBy { (it.browseId ?: it.title).removePrefix("VL") }
+    }
+    val pinnedCandidates = remember(availablePlaylists, recentItems, downloadedOnly, downloadedIdSet) {
+        if (downloadedOnly) {
+            (availablePlaylists + recentItems)
+                .filter { item ->
+                    val clean = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL")
+                    clean != null && clean in downloadedIdSet
+                }
+                .distinctBy { (it.browseId ?: it.title).removePrefix("local:playlist:").removePrefix("VL") }
+        } else {
+            availablePlaylists
+        }
+    }
+    val pinnedItems = remember(pinnedCandidates, normalizedPinnedIds) {
+        if (normalizedPinnedIds.isEmpty() || pinnedCandidates.isEmpty()) emptyList()
+        else {
+            val byId = pinnedCandidates
+                .filter { it.browseId != null }
+                .associateBy { it.browseId!!.removePrefix("local:playlist:").removePrefix("VL") }
+            normalizedPinnedIds.mapNotNull { byId[it] }
+        }
+    }
+    if (downloadedOnly) {
+        LazyColumn(
+            state = listState,
+            modifier = modifier.fillMaxSize(),
+            contentPadding = contentPadding,
+        ) {
+            if (pinnedItems.isEmpty() && recentItems.isEmpty()) {
+                item(key = "downloaded_empty") {
+                    MessageState(
+                        message = emptyMessage ?: "No downloaded music yet.\nDownload a playlist, Favourite Songs, or a saved album to listen offline.",
+                    )
+                }
+                return@LazyColumn
+            }
+            if (pinnedItems.isNotEmpty()) {
+                item(key = "pinned_grid") {
+                    PinnedPlaylistsGrid(
+                        items = pinnedItems,
+                        onItemClick = onShelfItemClick,
+                        onItemLongPress = onShelfItemLongPress,
+                    )
+                }
+            }
+            if (links.isNotEmpty()) {
+                item(key = "links") { LibraryLinkList(links = links, onClick = onShelfItemClick) }
+            }
+            if (recentItems.isNotEmpty()) {
+                item(key = "recent_downloaded_header") {
+                    Column(Modifier.padding(bottom = 8.dp)) {
+                        SectionHeader(title = recentSectionTitle ?: "Recently Downloaded")
+                    }
+                }
+                val rows = recentItems.chunked(2)
+                items(
+                    count = rows.size,
+                    key = { idx ->
+                        "recent_dl_row:" + rows[idx].joinToString("|") { it.browseId ?: it.title }
+                    },
+                ) { idx ->
+                    val row = rows[idx]
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = PAGE_GUTTER)
+                            .padding(bottom = 18.dp),
+                        horizontalArrangement = Arrangement.spacedBy(LIBRARY_GRID_SPACING),
+                    ) {
+                        row.forEach { item ->
+                            ShelfCard(
+                                item = item,
+                                onClick = { onShelfItemClick(item) },
+                                onLongPress = { onShelfItemLongPress(item) },
+                                modifier = Modifier.weight(1f),
+                                isPinned = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL") in normalizedPinnedIds,
+                                showPinIcon = false,
+                                showSubtitle = false,
+                            )
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        return
     }
     PullToRefresh(
         refreshing = refreshing,
@@ -177,16 +289,33 @@ fun LibraryScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
+            contentPadding = if (showTitle) {
+                PaddingValues(
+                    top = (contentPadding.calculateTopPadding() - 52.dp).coerceAtLeast(0.dp),
+                    bottom = contentPadding.calculateBottomPadding(),
+                )
+            } else {
+                contentPadding
+            },
         ) {
             if (showTitle) {
                 item(key = "title") {
-                    Text(
-                        text = stringResource(Res.string.library),
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(start = PAGE_GUTTER, end = 148.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = stringResource(Res.string.library),
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
                 }
             }
             // Pinned playlists 3×2 grid (up to 6), matching Apple Music's top Library grid.
@@ -207,14 +336,15 @@ fun LibraryScreen(
             // inside Downloads, and playlists with downloaded songs stay in their
             // normal place below (and in Pinned Playlists above) even offline.
             if (!signedIn) {
-                if (availablePlaylists.isNotEmpty()) {
+                val lowerPlaylists = hidePinnedFavouriteSongs(availablePlaylists, normalizedPinnedIds)
+                if (lowerPlaylists.isNotEmpty()) {
                     item(key = "playlists_grid_header") {
                         PlaylistTwoColumnHeader(
                             onNewPlaylist = onNewPlaylist,
                             onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         )
                     }
-                    val offlineRows = availablePlaylists.chunked(2)
+                    val offlineRows = lowerPlaylists.chunked(2)
                     items(
                         count = offlineRows.size,
                         key = { idx ->
@@ -235,7 +365,9 @@ fun LibraryScreen(
                                     onClick = { onShelfItemClick(item) },
                                     onLongPress = { onShelfItemLongPress(item) },
                                     modifier = Modifier.weight(1f),
-                                    isPinned = item.browseId?.removePrefix("VL") in normalizedPinnedIds,
+                                    isPinned = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL") in normalizedPinnedIds,
+                                    showPinIcon = false,
+                                    showSubtitle = false,
                                 )
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -265,14 +397,15 @@ fun LibraryScreen(
             if (offlineMode) {
                 // Offline Apple Music mode: keep only playlists that have at least one
                 // downloaded song, in their normal 2×N form. Playlists with none vanish.
-                if (availablePlaylists.isNotEmpty()) {
+                val lowerPlaylists = hidePinnedFavouriteSongs(availablePlaylists, normalizedPinnedIds)
+                if (lowerPlaylists.isNotEmpty()) {
                     item(key = "playlists_grid_header") {
                         PlaylistTwoColumnHeader(
                             onNewPlaylist = onNewPlaylist,
                             onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         )
                     }
-                    val offlineRows = availablePlaylists.chunked(2)
+                    val offlineRows = lowerPlaylists.chunked(2)
                     items(
                         count = offlineRows.size,
                         key = { idx ->
@@ -293,7 +426,9 @@ fun LibraryScreen(
                                     onClick = { onShelfItemClick(item) },
                                     onLongPress = { onShelfItemLongPress(item) },
                                     modifier = Modifier.weight(1f),
-                                    isPinned = item.browseId?.removePrefix("VL") in normalizedPinnedIds,
+                                    isPinned = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL") in normalizedPinnedIds,
+                                    showPinIcon = false,
+                                    showSubtitle = false,
                                 )
                             }
                             if (row.size == 1) Spacer(Modifier.weight(1f))
@@ -309,14 +444,22 @@ fun LibraryScreen(
                 }
                 is UiState.Success -> {
                     val remoteSorted = playlistsShelf?.pinnedFirst(pinnedPlaylists)?.items.orEmpty()
-                    val allPlaylists = (localPlaylists + remoteSorted).distinctBy { it.browseId ?: it.title }
+                    val albumsShelfItems = state.data.shelves
+                        .firstOrNull { it.title == "Albums" }
+                        ?.items
+                        .orEmpty()
+                    val recentlyAdded = hidePinnedFavouriteSongs(
+                        (localPlaylists + remoteSorted + albumsShelfItems)
+                            .distinctBy { (it.browseId ?: it.title).removePrefix("VL") },
+                        normalizedPinnedIds,
+                    )
                     item(key = "playlists_grid_header") {
                         PlaylistTwoColumnHeader(
                             onNewPlaylist = onNewPlaylist,
                             onImportSpotifyPlaylist = onImportSpotifyPlaylist,
                         )
                     }
-                    val rows = allPlaylists.chunked(2)
+                    val rows = recentlyAdded.chunked(2)
                     items(
                         count = rows.size,
                         key = { idx ->
@@ -338,7 +481,9 @@ fun LibraryScreen(
                                     onClick = { onShelfItemClick(item) },
                                     onLongPress = { onShelfItemLongPress(item) },
                                     modifier = Modifier.weight(1f),
-                                    isPinned = item.browseId?.removePrefix("VL") in normalizedPinnedIds,
+                                    isPinned = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL") in normalizedPinnedIds,
+                                    showPinIcon = false,
+                                    showSubtitle = false,
                                 )
                             }
                             if (row.size == 1) {
@@ -357,6 +502,18 @@ fun LibraryScreen(
 data class LibraryLink(val item: ShelfItem, val icon: ImageVector, val logo: DrawableResource? = null)
 
 /**
+ * Hides "Favourite Songs" from the lower Playlists grid when it is already
+ * shown in the top Pinned row. All other pinned playlists stay visible below.
+ */
+private fun hidePinnedFavouriteSongs(
+    items: List<ShelfItem>,
+    normalizedPinnedIds: List<String>,
+): List<ShelfItem> = items.filterNot { item ->
+    val norm = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL")
+    isFavouriteSongsId(item.browseId) && norm != null && norm in normalizedPinnedIds
+}
+
+/**
  * The folders as a plain list — icon, name, chevron, hairlines between — the
  * way a music app's library has always opened, rather than as cards that all
  * look alike because none of them has artwork.
@@ -369,24 +526,29 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 50.dp)
+                    .heightIn(min = 56.dp)
                     .clickable { onClick(link.item) }
-                    .padding(horizontal = PAGE_GUTTER),
+                    .padding(start = PAGE_GUTTER + LINK_LEADING_INSET, end = PAGE_GUTTER),
             ) {
-                if (link.logo != null) {
-                    Icon(
-                        painter = painterResource(link.logo),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
-                } else {
-                    Icon(
-                        imageVector = link.icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(LINK_ICON_SIZE),
-                    )
+                Box(
+                    modifier = Modifier.width(LINK_ICON_SIZE),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (link.logo != null) {
+                        Icon(
+                            painter = painterResource(link.logo),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(LINK_ICON_SIZE),
+                        )
+                    } else {
+                        Icon(
+                            imageVector = link.icon,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(LINK_ICON_SIZE),
+                        )
+                    }
                 }
                 Spacer(Modifier.width(LINK_ICON_GAP))
                 Text(
@@ -406,7 +568,10 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
             }
             if (index < links.lastIndex) {
                 HorizontalDivider(
-                    modifier = Modifier.padding(start = PAGE_GUTTER + LINK_ICON_SIZE + LINK_ICON_GAP),
+                    modifier = Modifier.padding(
+                        start = PAGE_GUTTER + LINK_LEADING_INSET + LINK_ICON_SIZE + LINK_ICON_GAP,
+                        end = PAGE_GUTTER,
+                    ),
                     thickness = 0.5.dp,
                     color = MaterialTheme.colorScheme.outline,
                 )
@@ -415,8 +580,9 @@ private fun LibraryLinkList(links: List<LibraryLink>, onClick: (ShelfItem) -> Un
     }
 }
 
-private val LINK_ICON_SIZE = 20.dp
-private val LINK_ICON_GAP = 14.dp
+private val LINK_LEADING_INSET = 6.dp
+private val LINK_ICON_SIZE = 24.dp
+private val LINK_ICON_GAP = 16.dp
 
 /** Up to 6 pinned playlists in a crisp Apple-Music-style 3×2 grid. */
 @OptIn(ExperimentalFoundationApi::class)
@@ -426,7 +592,7 @@ private fun PinnedPlaylistsGrid(
     onItemClick: (ShelfItem) -> Unit,
     onItemLongPress: (ShelfItem) -> Unit,
 ) {
-    val rows = items.take(6).chunked(3)
+    val rows = items.chunked(3)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -458,15 +624,22 @@ private fun PinnedPlaylistsGrid(
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                             contentAlignment = Alignment.Center,
                         ) {
-                            AsyncImage(
-                                model = item.thumbnailUrl,
-                                contentDescription = item.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            if (isFavouriteSongsId(item.browseId)) {
+                                FavouriteSongsTile(
+                                    shape = RoundedCornerShape(10.dp),
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = item.thumbnailUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                         Text(
-                            text = item.title,
+                            text = displayFavouriteSongsTitle(item.browseId, item.title),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
@@ -492,7 +665,7 @@ private fun PlaylistTwoColumnHeader(
     onImportSpotifyPlaylist: (() -> Unit)? = null,
 ) {
     Column(Modifier.padding(bottom = 8.dp)) {
-        SectionHeader(title = PLAYLISTS)
+        SectionHeader(title = "Recently Added")
     }
 }
 
@@ -628,6 +801,169 @@ internal fun shelfCardKeys(items: List<ShelfItem>): List<String> {
 }
 
 /**
+ * Apple Music-style vertical Playlists page with large bold title, rounded
+ * "Search in Playlists" bar (reusing the exact Settings [SearchField]),
+ *Favourite Songs red-star tile, star indicators on pinned/favourite rows, and
+ * existing [LibrarySort] ordering. No standalone "New playlist" tile.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun PlaylistsListPage(
+    shelf: HomeShelf,
+    listState: LazyListState,
+    onItemClick: (ShelfItem) -> Unit,
+    onItemLongPress: (ShelfItem) -> Unit,
+    contentPadding: PaddingValues,
+    downloadedOnly: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
+    val pinnedPlaylists by AppUi.host.pinnedPlaylists.collectAsStateWithLifecycle()
+    val librarySort by AppUi.host.librarySort.collectAsStateWithLifecycle()
+    val normalizedPinnedIds = remember(pinnedPlaylists) {
+        pinnedPlaylists.map { it.removePrefix("local:playlist:").removePrefix("VL") }.toSet()
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    val sorted = remember(shelf, pinnedPlaylists, librarySort) {
+        val normalizedShelf = shelf.copy(
+            items = shelf.items.map { item ->
+                item.copy(title = displayFavouriteSongsTitle(item.browseId, item.title))
+            },
+        )
+        normalizedShelf.pinnedFirst(pinnedPlaylists).sortedForLibrary(librarySort).items
+    }
+    val visible = remember(sorted, query) {
+        val q = query.trim()
+        if (q.isEmpty()) sorted
+        else sorted.filter { it.title.contains(q, ignoreCase = true) }
+    }
+    val starGold = Color(0xFFFFC107)
+
+    LazyColumn(
+        state = listState,
+        modifier = modifier.fillMaxSize(),
+        contentPadding = contentPadding,
+    ) {
+        item(key = "playlists_title") {
+            Text(
+                text = if (downloadedOnly) "Downloaded Playlists" else shelf.title,
+                style = MaterialTheme.typography.displayLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.padding(horizontal = PAGE_GUTTER, vertical = 8.dp),
+            )
+        }
+        item(key = "playlists_search") {
+            SearchField(
+                query = query,
+                onQueryChange = { query = it },
+                onSubmit = {},
+                placeholder = "Search in Playlists",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = PAGE_GUTTER)
+                    .padding(top = 4.dp, bottom = 12.dp),
+            )
+        }
+        if (visible.isEmpty()) {
+            item(key = "playlists_empty") {
+                MessageState(
+                    message = when {
+                        query.isNotBlank() -> "No playlists match \"${query.trim()}\""
+                        downloadedOnly -> "No downloaded playlists yet."
+                        else -> "No playlists yet."
+                    },
+                )
+            }
+        } else {
+            items(
+                count = visible.size,
+                key = { idx ->
+                    val item = visible[idx]
+                    "pl_row:${item.browseId ?: item.title}:$idx"
+                },
+            ) { idx ->
+                val item = visible[idx]
+                val isFav = isFavouriteSongsId(item.browseId)
+                val cleanId = item.browseId?.removePrefix("local:playlist:")?.removePrefix("VL")
+                val isPinned = cleanId != null && cleanId in normalizedPinnedIds
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .combinedClickable(
+                            onClick = { onItemClick(item) },
+                            onLongClick = { onItemLongPress(item) },
+                        )
+                        .padding(start = 6.dp, end = PAGE_GUTTER, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.width(14.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (isFav || isPinned) {
+                            Icon(
+                                imageVector = Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = starGold,
+                                modifier = Modifier.size(10.dp),
+                            )
+                        }
+                    }
+                    if (isFav) {
+                        FavouriteSongsTile(
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.size(52.dp),
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            if (!item.thumbnailUrl.isNullOrBlank()) {
+                                AsyncImage(
+                                    model = item.thumbnailUrl,
+                                    contentDescription = item.title,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = displayFavouriteSongsTitle(item.browseId, item.title),
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal),
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (item.subtitle.isNotBlank() && !isFav) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = item.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                if (idx < visible.lastIndex) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(start = 6.dp + 14.dp + 52.dp + 14.dp),
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
  * Everything a Library shelf's "Show all" opens onto — the same cards, at the
  * same [libraryGrid] width, run down the screen instead of stopping at one row.
  */
@@ -695,11 +1031,12 @@ fun LibraryGridPage(
  */
 private fun HomeShelf.pinnedFirst(pinned: List<String>): HomeShelf {
     if (pinned.isEmpty()) return this
-    val byId = items.filter { it.browseId != null }.associateBy { it.browseId }
-    val pinnedItems = pinned.mapNotNull { byId[it] }
+    fun norm(id: String) = id.removePrefix("local:playlist:").removePrefix("VL")
+    val byId = items.filter { it.browseId != null }.associateBy { norm(it.browseId!!) }
+    val pinnedItems = pinned.mapNotNull { byId[norm(it)] }.distinctBy { norm(it.browseId!!) }
     if (pinnedItems.isEmpty()) return this
-    val pinnedSet = pinnedItems.toSet()
-    return copy(items = pinnedItems + items.filter { it !in pinnedSet })
+    val pinnedSet = pinnedItems.mapTo(HashSet()) { norm(it.browseId!!) }
+    return copy(items = pinnedItems + items.filter { it.browseId == null || norm(it.browseId!!) !in pinnedSet })
 }
 
 /**

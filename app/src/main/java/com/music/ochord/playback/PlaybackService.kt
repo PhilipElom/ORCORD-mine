@@ -213,6 +213,7 @@ import java.util.UUID
 
 /** Session command used by both the player UI and the media notification. */
 const val ACTION_TOGGLE_AUTOPLAY = "com.music.ochord.action.TOGGLE_AUTOPLAY"
+const val ACTION_SET_AUTOPLAY_OFF = "com.music.ochord.action.SET_AUTOPLAY_OFF"
 
 /** Backoff before each retry of a failed bounded continuation page. */
 private val BOUNDED_CONTINUATION_RETRIES_MS = longArrayOf(2_000L, 5_000L, 15_000L)
@@ -1044,6 +1045,7 @@ class PlaybackService : MediaLibraryService() {
     private val clearBoundedContextCommand = SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY)
     private val favoriteCommand = SessionCommand(ACTION_TOGGLE_FAVORITE, Bundle.EMPTY)
     private val autoplayCommand = SessionCommand(ACTION_TOGGLE_AUTOPLAY, Bundle.EMPTY)
+    private val autoplayOffCommand = SessionCommand(ACTION_SET_AUTOPLAY_OFF, Bundle.EMPTY)
     private val shuffleCommand = SessionCommand(ACTION_TOGGLE_SHUFFLE, Bundle.EMPTY)
     private val startStationCommand = SessionCommand(ACTION_START_STATION, Bundle.EMPTY)
     private val partyStartCommand = SessionCommand(ACTION_PARTY_START, Bundle.EMPTY)
@@ -4061,6 +4063,24 @@ class PlaybackService : MediaLibraryService() {
             repeatAllStash = emptyList()
             repeatAllStashSeed = null
         }
+        refreshCustomLayouts()
+    }
+
+    private fun setAutoplayOffFromSession() {
+        val party = ListenTogether.state.value
+        if (party.controlsLocked) return
+        AppSettings.setAutoplay(false)
+        if (party.inParty) {
+            ListenTogether.setAutoplay(false)
+            refreshCustomLayouts()
+            return
+        }
+        autoplayLoadJob?.cancel()
+        autoplayLoadJob = null
+        autoplaySeed = null
+        dropAutoplayTracksFromQueue()
+        repeatAllStash = emptyList()
+        repeatAllStashSeed = null
         refreshCustomLayouts()
     }
 
@@ -10250,6 +10270,7 @@ class PlaybackService : MediaLibraryService() {
                 .add(boundedContextCommand)
                 .add(clearBoundedContextCommand)
                 .add(autoplayCommand)
+                .add(autoplayOffCommand)
                 .add(shuffleCommand)
                 .add(startStationCommand)
                 .add(partyStartCommand)
@@ -10324,6 +10345,7 @@ class PlaybackService : MediaLibraryService() {
                 ACTION_START_BOUNDED_CONTEXT -> startBoundedContext(args)
                 ACTION_CLEAR_BOUNDED_CONTEXT -> clearBoundedContext()
                 ACTION_TOGGLE_AUTOPLAY -> toggleAutoplayFromNotification()
+                ACTION_SET_AUTOPLAY_OFF -> setAutoplayOffFromSession()
                 ACTION_TOGGLE_SHUFFLE -> toggleShuffleFromSession()
                 ACTION_START_STATION -> startStationFromSession()
                 ACTION_PARTY_START -> startPartyFromCar()

@@ -80,10 +80,10 @@ data class BottomTab(
 internal val PILL_INSET = 4.dp
 
 /**
- * The tab bar's margin at either side of the screen: Apple's is 19pt, wider
- * than the page's own [BAR_GUTTER].
+ * The tab bar's margin at either side of the screen, sharing [BAR_GUTTER] so
+ * the nav bar, mini player, top bar, and page content align along one edge.
  */
-internal val NAV_BAR_GUTTER = 19.dp
+internal val NAV_BAR_GUTTER = BAR_GUTTER
 
 /**
  * How far above [floatingBarInsets] the bar sits: on a gesture inset of 15dp
@@ -188,6 +188,10 @@ fun FloatingBottomBar(
     val pillShape = RoundedCornerShape(percent = 50)
     val container = MaterialTheme.colorScheme.surface
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
+    val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    val rimColor = Color.White.copy(alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness)
     val widthFraction by AppSettings.navBarWidthFraction.collectAsStateWithLifecycle()
     val heightDeltaDp by AppSettings.navBarHeightDp.collectAsStateWithLifecycle()
     val useGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -236,17 +240,26 @@ fun FloatingBottomBar(
             .clip(pillShape)
             .then(
                 if (reduceDynamicBlur) {
-                    Modifier.background(container)
+                    Modifier.background(if (isLight) Color.White else container)
                 } else if (useGlass) {
                     Modifier.liquidGlass(shape = pillShape)
                 } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.regular(container),
+                    Modifier.deepFrostedGlass(
+                        shape = pillShape,
+                        isLight = isLight,
+                        opacity = barOpacity,
+                        hazeState = hazeState,
+                        fallbackColor = container,
                     )
                 },
             )
-            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, pillShape)
+            .then(
+                if (!useGlass && rimBrightness > 0.01f) {
+                    Modifier.border(0.75.dp, rimColor, pillShape)
+                } else {
+                    Modifier
+                },
+            )
             .padding(horizontal = PILL_INSET, vertical = verticalInset),
     ) {
         Row(
@@ -294,11 +307,11 @@ fun FloatingBottomBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Pure black icons & labels on light theme (pure white on dark theme),
-            // turning Apple Music Blue (#007AFF) on selection, with no moving pill.
+            // turning Dynamic Color Accent (or default Apple Blue) on selection, with no pill.
             val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
-            val selectedColor = Color(0xFF007AFF)
+            val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
             val unselectedColor = if (isLight) Color.Black else Color.White
-            val hoverTint = if (isLight) Color.Black.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.12f)
+            val hoverTint = Color.Transparent
             tabs.forEachIndexed { index, tab ->
                 BottomBarItem(
                     tab = tab,
@@ -335,9 +348,10 @@ private fun BottomBarItem(
         label = "tabScale",
     )
     val haptics = rememberHaptics()
+    val defaultAccent = com.music.ochord.ui.theme.LocalAccentColor.current
     val tint by animateColorAsState(
         targetValue = if (selected) {
-            selectedTint ?: Color(0xFF007AFF)
+            selectedTint ?: defaultAccent
         } else {
             unselectedTint ?: Color.Black
         },
@@ -349,7 +363,6 @@ private fun BottomBarItem(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
             .clip(RoundedCornerShape(percent = 50))
-            .background(if (selected) hoverTint else Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,

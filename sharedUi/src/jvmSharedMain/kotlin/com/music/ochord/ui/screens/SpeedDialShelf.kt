@@ -162,6 +162,7 @@ internal fun SpeedDialShelf(
         label = "speedDialDiceSecondary",
     )
 
+    var highlightedPage by remember { mutableIntStateOf(0) }
     var highlightedSlot by remember { mutableStateOf<Int?>(null) }
     var diceFaceIndex by remember { mutableIntStateOf(0) }
     var rolling by remember { mutableStateOf(false) }
@@ -197,38 +198,60 @@ internal fun SpeedDialShelf(
     val isMixesPage = mixesPage != null && pagerState.currentPage == pages.lastIndex && pages.size >= 2
     val activeTitle = if (isMixesPage) "Mixes" else title
 
+    val rollPool = remember(pages) {
+        buildList {
+            pages.forEachIndexed { pageIdx, items ->
+                items.forEachIndexed { slotIdx, item ->
+                    add(Triple(pageIdx, slotIdx, item))
+                }
+            }
+        }
+    }
+
     val startDiceRoll: () -> Unit = {
         haptics.play(Haptic.Select)
         if (!rolling) {
-            if (page1Items.isEmpty()) {
+            if (rollPool.isEmpty()) {
                 SpeedDialSetting.onFeelingLucky?.invoke()
             } else {
                 rolling = true
                 rollJob?.cancel()
                 rollJob = scope.launch {
                     try {
-                        var current = Random.nextInt(page1Items.size)
+                        val hopSize = page1Items.size.coerceAtLeast(1)
+                        var current = Random.nextInt(hopSize)
                         for (step in ROULETTE_DELAYS_MS.indices) {
-                            if (page1Items.size > 1) {
-                                var next = Random.nextInt(page1Items.size)
-                                while (next == current) next = Random.nextInt(page1Items.size)
+                            if (hopSize > 1) {
+                                var next = Random.nextInt(hopSize)
+                                while (next == current) next = Random.nextInt(hopSize)
                                 current = next
                             }
-                            highlightedSlot = current
+                            highlightedPage = 0
+                            highlightedSlot = if (page1Items.isNotEmpty()) current else null
                             diceFaceIndex = (step + 1) % DICE_FACES.size
                             haptics.play(Haptic.Tick)
                             delay(ROULETTE_DELAYS_MS[step])
                         }
-                        // Final firm landing beat on the chosen cover tile.
-                        val winningItem = page1Items[current]
+                        // Pick across ALL Speed Dial pages (pages 1, 2, and 3).
+                        val (winningPage, winningSlot, winningItem) = rollPool.random()
+                        if (winningPage != pagerState.currentPage) {
+                            pagerState.animateScrollToPage(winningPage)
+                        }
+                        highlightedPage = winningPage
+                        highlightedSlot = winningSlot
                         haptics.play(Haptic.Slam)
                         diceFaceIndex = 0
-                        delay(200L)
-                        SpeedDialSetting.onFeelingLuckyPick?.invoke(winningItem)
-                            ?: onItemClick(winningItem)
                         delay(220L)
+                        if (winningItem.videoId != null) {
+                            SpeedDialSetting.onFeelingLuckyPick?.invoke(winningItem)
+                                ?: onItemClick(winningItem)
+                        } else {
+                            onItemClick(winningItem)
+                        }
+                        delay(200L)
                     } finally {
                         highlightedSlot = null
+                        highlightedPage = 0
                         diceFaceIndex = 0
                         rolling = false
                     }
@@ -273,7 +296,7 @@ internal fun SpeedDialShelf(
                                 } else {
                                     val item = pageItems.getOrNull(slot)
                                     if (item != null) {
-                                        val isHighlighted = pageIndex == 0 && highlightedSlot == slot
+                                        val isHighlighted = highlightedPage == pageIndex && highlightedSlot == slot
                                         SpeedDialTile(
                                             item = item,
                                             size = tile,

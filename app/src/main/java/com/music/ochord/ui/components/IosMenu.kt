@@ -8,6 +8,7 @@ import com.music.ochord.ui.components.backdrop.Backdrop
 import com.music.ochord.ui.components.backdrop.drawBackdrop
 import com.music.ochord.ui.components.backdrop.effects.blur
 import com.music.ochord.ui.components.backdrop.effects.colorControls
+import com.music.ochord.ui.components.backdrop.highlight.Highlight
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -120,7 +121,7 @@ private val PlainDarkMenu = DarkMenu.copy(
 
 private val LightMenu = IosMenuColors(
     dark = false,
-    fill = Color(0xFFF6F6F7),
+    fill = Color.White,
     rim = Color.Black.copy(alpha = 0.06f),
     label = Color(0xFF1A1A1A),
     secondaryLabel = Color(0xFF1A1A1A).copy(alpha = 0.55f),
@@ -149,6 +150,29 @@ private val IosMenuShadowShape: Shape = RoundedCornerShape(30.dp)
 val IosMenuWidth = 256.dp
 
 /**
+ * Shared app-wide surface mode derived from the user's Appearance transparency
+ * settings so menus, long-press context popups, top bars, nav bars, and
+ * snackbars all react consistently while staying legible over artwork.
+ */
+enum class ChromeSurfaceMode {
+    SOLID,
+    FROSTED,
+    LIQUID_GLASS,
+}
+
+@Composable
+fun currentChromeSurfaceMode(): ChromeSurfaceMode {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    return when {
+        reduceDynamicBlur -> ChromeSurfaceMode.SOLID
+        liquidGlass && !glassPerformance && isGlassSupported() -> ChromeSurfaceMode.LIQUID_GLASS
+        else -> ChromeSurfaceMode.FROSTED
+    }
+}
+
+/**
  * Shadow, slab and rim — the menu's material, without its contents.
  *
  * [translucent] lets what is behind show through the slab, as iOS menus do.
@@ -158,8 +182,9 @@ val IosMenuWidth = 256.dp
  * [backdrop] — the player recorded live, blurred with the page's hue drawn up —
  * or else [hazeState], the page's own haze, which every page is a source of.
  *
- * "Reduce dynamic blur" turns the frost off and the slab opaque: an unblurred
- * page seen through it is exactly what the frost was there to prevent.
+ * Follows [currentChromeSurfaceMode] across Solid, Frosted glass, and Liquid
+ * glass with high-legibility tint opacities in every mode so artwork behind
+ * never bleeds through menu labels.
  */
 @Composable
 fun Modifier.iosMenuPanel(
@@ -173,30 +198,43 @@ fun Modifier.iosMenuPanel(
     /** False where the caller casts [iosMenuShadow] itself, apart from the panel. */
     castsShadow: Boolean = true,
 ): Modifier {
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    val blurs = translucent && !reduceDynamicBlur
-    val backdropFrost = blurs && backdrop != null && isGlassSupported()
+    val mode = currentChromeSurfaceMode()
+    val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
+    val blurs = translucent && mode != ChromeSurfaceMode.SOLID
+    val backdropReady = backdrop != null && (backdrop !is SnapshotBackdrop || backdrop.hasStill)
+    val backdropFrost = blurs && backdropReady && isGlassSupported()
     val hazeFrost = blurs && !backdropFrost && hazeState != null
     val fill = fillOverride ?: if (backdropFrost || hazeFrost) {
-        // Thinner on a dark panel while its rows are blended, which takes them
-        // further into the colour behind; plain rows want the denser slab back.
-        colors.fill.copy(alpha = if (!colors.dark) 0.72f else if (plain) 0.80f else 0.60f)
+        colors.fill.copy(alpha = menuOpacity.coerceIn(0f, 1f))
     } else {
         colors.fill
     }
     val shadowed = if (castsShadow) iosMenuShadow() else this
     val surface = if (hazeFrost) {
-        val style = remember(colors, fill) { menuFrost(colors.fill, alpha = fill.alpha) }
+        val style = remember(colors, fill, mode) {
+            menuFrost(colors.fill, alpha = fill.alpha).let { base ->
+                if (mode == ChromeSurfaceMode.LIQUID_GLASS) base.copy(blurRadius = 22.dp) else base.copy(blurRadius = 24.dp)
+            }
+        }
         shadowed.clip(IosMenuShape).optimizedHazeEffect(state = hazeState, style = style)
     } else if (backdropFrost) {
-        shadowed.menuBackdropFrost(backdrop, IosMenuShape, fill)
+        shadowed.menuBackdropFrost(
+            backdrop = backdrop!!,
+            shape = IosMenuShape,
+            fill = fill,
+            liquidGlass = mode == ChromeSurfaceMode.LIQUID_GLASS,
+        )
     } else {
         shadowed.clip(IosMenuShape).background(fill)
     }
+    val rim = rimOverride ?: if (mode == ChromeSurfaceMode.LIQUID_GLASS && !colors.dark) {
+        Color.Black.copy(alpha = 0.09f)
+    } else {
+        colors.rim
+    }
     return surface
         .clip(IosMenuShape)
-        .border(0.5.dp, rimOverride ?: colors.rim, IosMenuShape)
+        .border(0.5.dp, rim, IosMenuShape)
 }
 
 /** The shadow the menu panel casts. */
@@ -212,22 +250,67 @@ fun Modifier.iosMenuShadow(shape: Shape = IosMenuShape): Modifier = shadow(
  * [fill] — the panel's own, and the player's drawers' and popups', so the two
  * are one material (see [com.music.ochord.ui.player.PlayerFrost]).
  */
-fun Modifier.menuBackdropFrost(backdrop: Backdrop, shape: Shape, fill: Color): Modifier = drawBackdrop(
+fun Modifier.menuBackdropFrost(
+    backdrop: Backdrop,
+    shape: Shape,
+    fill: Color,
+    liquidGlass: Boolean = false,
+): Modifier = drawBackdrop(
     backdrop = backdrop,
     shape = { shape },
     effects = {
         // iOS menus carry the page's hue through more strongly than the page
         // has it.
-        colorControls(saturation = 1.8f)
+        colorControls(saturation = if (liquidGlass) 1.6f else 1.8f)
         blur(MENU_BLUR.toPx() * MENU_BACKDROP_SCALE)
     },
-    highlight = null,
+    highlight = if (liquidGlass) ({ Highlight.Default }) else null,
     shadow = null,
     onDrawSurface = { drawRect(fill) },
     // Sampled small: the blur hides the upscale, and the effect then runs over
     // a fraction of the pixels.
     backdropScale = MENU_BACKDROP_SCALE,
 )
+
+/**
+ * Shared deep frosted-glass rendering used across the Navigation Bar,
+ * Mini-Player Bar, Switch Account dropdown, dialogs, and popups when Liquid
+ * Glass is OFF (matching the Library 3-dot menu's saturated GPU RenderEffect
+ * blur). Falls back to Haze only on pre-Android-12 devices without RenderEffect.
+ */
+@Composable
+fun Modifier.deepFrostedGlass(
+    shape: Shape,
+    isLight: Boolean,
+    opacity: Float,
+    hazeState: HazeState? = null,
+    backdrop: Backdrop? = null,
+    fallbackColor: Color? = null,
+): Modifier {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val base = if (isLight) Color.White else Color(0xFF1C1C1E)
+    if (reduceDynamicBlur) {
+        return clip(shape).background(fallbackColor ?: base)
+    }
+    val fill = base.copy(alpha = opacity.coerceIn(0f, 1f))
+    if (isGlassSupported()) {
+        val source = backdrop ?: LocalAppBackdrop.current
+        return menuBackdropFrost(
+            backdrop = source,
+            shape = shape,
+            fill = fill,
+            liquidGlass = false,
+        )
+    }
+    return if (hazeState != null) {
+        clip(shape).optimizedHazeEffect(
+            state = hazeState,
+            style = menuFrost(base, alpha = opacity.coerceIn(0f, 1f)),
+        )
+    } else {
+        clip(shape).background(fill)
+    }
+}
 
 private val MENU_BLUR = 24.dp
 private const val MENU_BACKDROP_SCALE = 0.25f
@@ -260,9 +343,9 @@ fun IosMenuQuickActions(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(66.dp)
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            .height(80.dp)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         content = content,
     )
 }
@@ -287,7 +370,7 @@ fun RowScope.IosMenuQuickAction(
             .clip(RoundedCornerShape(16.dp))
             .background(if (pressed) colors.pressed else Color.Transparent)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -295,13 +378,13 @@ fun RowScope.IosMenuQuickAction(
             imageVector = icon,
             contentDescription = null,
             tint = tint ?: color,
-            modifier = Modifier.size(23.dp),
+            modifier = Modifier.size(28.dp),
         )
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,
             color = color,
-            fontSize = 12.sp,
+            fontSize = 12.5.sp,
             lineHeight = 15.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
@@ -477,12 +560,15 @@ fun <T : Any> IosMenuPopover(
                 if (reduceMotion) {
                     tween(durationMillis = 120, easing = LinearEasing)
                 } else {
-                    // Critically damped: it settles without overshooting.
-                    spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 600f)
+                    AppMotion.popupSpring()
                 },
             )
         } else {
-            progress.animateTo(0f, tween(durationMillis = if (reduceMotion) 100 else 170, easing = FastOutSlowInEasing))
+            progress.animateTo(
+                0f,
+                if (reduceMotion) tween(durationMillis = 100, easing = FastOutSlowInEasing)
+                else AppMotion.exitTween(),
+            )
             last = null
         }
     }

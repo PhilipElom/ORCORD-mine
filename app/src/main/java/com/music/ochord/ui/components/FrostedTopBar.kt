@@ -179,6 +179,12 @@ fun FrostedTopBar(
      * Root tabs have no back button there for it to collide with.
      */
     accessory: (@Composable () -> Unit)? = null,
+    /** Optional centered header title even when [artworkPageChrome] is enabled (e.g., Downloaded). */
+    centeredTitle: String? = null,
+    /** When true, renders each trailing action inside its own matching circle instead of one merged pill. */
+    separateActions: Boolean = false,
+    /** Optional standalone leading button when [onBack] is null (e.g., Library Download Queue). */
+    leadingAction: (@Composable () -> Unit)? = null,
     actions: @Composable () -> Unit = {},
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
@@ -287,6 +293,19 @@ fun FrostedTopBar(
              */
             // On a pushed page the back affordance is always visible, since
             // there is no large in-list header to fall back on.
+            if (!centeredTitle.isNullOrBlank()) {
+                Text(
+                    text = centeredTitle,
+                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 64.dp),
+                )
+            }
             if (onBack != null) {
                 if (useFloatingChrome) {
                     ArtworkPageBackButton(
@@ -311,6 +330,14 @@ fun FrostedTopBar(
                         )
                     }
                 }
+            } else if (leadingAction != null) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterStart)
+                        .padding(start = BAR_GUTTER),
+                ) {
+                    leadingAction()
+                }
             }
             // No wordmark at the leading end: the root tabs carry it above
             // their large heading instead (LargePageTitle in :sharedUi).
@@ -333,7 +360,14 @@ fun FrostedTopBar(
                     }
                     Spacer(Modifier.width(ACCESSORY_GAP))
                 }
-                if (useFloatingChrome) {
+                if (separateActions) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        actions()
+                    }
+                } else if (useFloatingChrome) {
                     ArtworkPageActions(hazeState = backButtonHazeState, content = actions)
                 } else {
                     actions()
@@ -374,6 +408,36 @@ private fun ArtworkPageBackButton(
             tint = contentColor,
         )
     }
+}
+
+/** Matching standalone circular floating button for top-bar actions (e.g., Library). */
+@OptIn(ExperimentalHazeMaterialsApi::class)
+@Composable
+fun TopBarCircleActionButton(
+    onClick: () -> Unit,
+    hazeState: HazeState?,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    val shape = CircleShape
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val useLiquidGlass = LocalLiquidGlassEnabled.current && isGlassSupported()
+    val container = MaterialTheme.colorScheme.surface
+    val surfaceMod = if (useLiquidGlass || (!reduceDynamicBlur && hazeState != null)) {
+        artworkPageSurface(shape = shape, hazeState = hazeState)
+    } else {
+        Modifier
+            .clip(shape)
+            .background(container.copy(alpha = 0.92f))
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
+    IconButton(
+        onClick = onClick,
+        modifier = modifier
+            .size(TOP_CONTROL_SIZE)
+            .then(surfaceMod),
+        content = content,
+    )
 }
 
 /** One shared pill for every action at the right of a floating top bar. */

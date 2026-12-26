@@ -179,9 +179,6 @@ internal fun QueueSelectionBar(
                     val identities = selectedQueueEntryIdentities(selected, timeline)
                     run { onRemoveSelected(identities); true }
                 }
-                BulkActionButton(BitChordIcons.Download, stringResource(Res.string.queue_download), enabled) {
-                    run { onAction(songs, QueueBulkAction.DOWNLOAD) }
-                }
             }
         }
     }

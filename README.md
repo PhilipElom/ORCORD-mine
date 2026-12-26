@@ -2,36 +2,39 @@
 
 <br/>
 
-<img src="Logo.png" alt="OCHORD app icon" width="160" />
+<img src="Logo.png" alt="OCHORD app icon" width="148" />
 
 # OCHORD
 
-### Smooth, Hi-Res Lossless Android Music Player
+### Experience Apple Music–Quality Design & Hi-Res Lossless Audio on Android — Free
 
-*A lightweight, performance-focused fork of [BitChord](https://github.com/kushagrasinghx/BitChord)*
+*A fast, lightweight, open-source Android fork of [BitChord](https://github.com/kushagrasinghx/BitChord)*
 
 <br/>
 
-[![Latest release](https://img.shields.io/github/v/release/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/releases)
-[![License](https://img.shields.io/github/license/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/blob/main/LICENSE)
+[![Website](https://img.shields.io/badge/Website-OCHORD%20Pages-FA233B?style=for-the-badge&labelColor=0d1117)](https://aajib-mohammad.github.io/OCHORD/)
+[![Latest release](https://img.shields.io/github/v/release/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/releases/latest)
+[![License](https://img.shields.io/github/license/aajib-mohammad/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/aajib-mohammad/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/aajib-mohammad/OCHORD/releases)
 
 <br/>
 
-[**Download**](#download) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Default Settings**](#default-settings) · [**Notes**](#notes) · [**Disclaimer**](#disclaimer)
+[**Website**](https://aajib-mohammad.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Credits & License**](#credits)
 
 </div>
 
 > [!IMPORTANT]
-> OCHORD is an independent Android phone/tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord). It is not affiliated with, endorsed by, or connected to Google, YouTube Music, Apple, Spotify, or Deezer in any way.
+> **OCHORD** (`com.music.ochord`, **v1.0**) is an independent Android phone & tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord) under **GNU GPL v3.0**. It is not affiliated with or endorsed by Apple, Google, YouTube Music, Spotify, or Deezer.
 
 ---
 
-## Overview
+## Why OCHORD?
 
-**OCHORD** (`com.music.ochord`, `v1.00`) is designed for **audio-only** music playback on Android phones and tablets with fast, fluid animations (tuned for high refresh rate displays up to **144 Hz**), **Hi-Res Lossless** streaming, **Bit-Perfect USB DAC** output, and an **Apple Music–inspired** interface.
+If you love **Apple Music's clean interface, fluid animations, dynamic album-art styling, and lossless sound** — and want to experience that level of polish **for free on Android** — **OCHORD v1.0** was built specifically for you.
 
-Heavy, unused features from upstream BitChord have been trimmed so the app stays lighter, faster, and smoother in everyday scrolling, navigation, and player transitions.
+Heavy, rarely used features from upstream BitChord have been trimmed out and core UI surfaces redesigned so OCHORD stays light, fast, and responsive at up to **144 Hz**.
+
+> 🌐 **Explore live mockups, interactive demos, all 21 icons, and direct downloads:** [**aajib-mohammad.github.io/OCHORD**](https://aajib-mohammad.github.io/OCHORD/)
 
 ---
 
@@ -41,32 +44,28 @@ Heavy, unused features from upstream BitChord have been trimmed so the app stays
   <tr>
     <td width="50%" valign="top">
 
-### Audio & Lossless Playback
-- **Hi-Res Lossless streaming & downloads** — configurable separately for Wi-Fi, mobile data, and downloads.
-- **Direct Source Stream** — plays directly from your highest-ranked addon before falling back to YouTube Music, with direct DASH/HLS manifest startup (no unnecessary YouTube detour).
-- **Seamless Quality Upgrade** — mutually exclusive mode that keeps music playing while a higher-quality stream is prepared and verified in the background, then crossfades smoothly (normal output) or switches atomically (Exclusive DAC).
-- **Bit-Perfect USB DAC output** — exclusive output preserving native sample rate and bit depth with no resampling, mixing, EQ, or software volume ramp; optional *"Wait for next track on Exclusive DAC"* mode.
-- **Persistent addon match cache & health tracking** — faster repeat/prefetched lookups, parallel early-win addon resolution, and circuit-breaker cooldowns for stalled sources.
-- **Dolby Atmos & spatial playback** — automatic E-AC-3 decoder support where available, plus YouTube Premium audio mode.
-- **Gapless playback & adjustable crossfade** (0–12 s), playback speed control, sleep timer, and built-in equalizer.
-- **Offline downloads & local music** — keep downloaded tracks inside their original playlists offline without duplicate folders, plus a toggle inside Local Music to turn local scanning off when not needed.
+### Hi-Res Audio & Playback
+- **Hi-Res Lossless streaming & downloads** — configured separately for Wi-Fi, mobile data, and downloads.
+- **Direct Source Stream** — streams straight from your highest-ranked addon before falling back to YouTube Music (cloud icon).
+- **Seamless Quality Upgrade** — mutually exclusive mode that starts fast and upgrades silently in the background via the spare player (sparkles icon), keeping Exclusive DAC output strictly bit-perfect.
+- **Bit-Perfect USB DAC output** — exclusive output preserving native sample rate and bit depth with no resampling, mixing, EQ, or software volume ramp.
+- **Dolby Atmos & spatial playback** — automatic E-AC-3 decoder detection where hardware supports it.
+- **Smart offline downloads** — tracks stay inside their original playlists offline without duplicate folders, plus an auto-hiding top-right **Download Queue** sheet and `Direct Source Download` toggle.
+- **Local Music & Storage** — combined **Storage & Local Music** settings with an in-section toggle to disable local scanning.
+- **Gapless playback, crossfade, equalizer, sleep timer & scrobbling** — Last.fm, ListenBrainz, and Discord Rich Presence support.
 
     </td>
     <td width="50%" valign="top">
 
-### Interface, Home & Library
-- **Apple Music–style Now Playing screen** — balanced artwork spacing, centered high-contrast playback controls, vertical overflow menu, clean bottom action row, and dynamic plain-gradient artwork themes (including Dominant Wash).
-- **3×3 Speed Dial (3 sliding pages)** —
-  - *Page 1:* 8 songs + full-size adaptive **Feeling Lucky** dice button at slot 9 with live decelerating roulette animation and per-tile haptic ticks.
-  - *Page 2:* 9 songs (mixes cleanly separated).
-  - *Page 3:* 9 random mixes (*Mixes Dial*).
-- **Redesigned Library** — up to 6 pinned playlists in a 3×2 grid at the top, 2× grid playlist layout below, compact icons, and quick entries for **Playlists**, **Artists**, **Albums**, **Downloads**, **Local Music**, and **Spotify**.
-- **Liquid Glass UI & Progressive Blur** — frosted glass performance mode, smooth translucent bars, customizable **Navigation Bar** and **Mini Player** size, circular/rounded mini player artwork, and optional **Spinning Artwork**.
-- **Universal Playlist Import** — import playlists from **URLs** (`music.apple.com`, `open.spotify.com/playlist`, YouTube / YouTube Music) or **files** (`.csv`, `.txt`, `.m3u` / `.m3u8`) with live matching progress and summary.
-- **19 App Icons** — custom OCHORD white/red default icon plus 15 bundled themes and 4 Apple Music–inspired icon styles.
-- **Time-synced lyrics** — full lyrics view accessed from the bottom player button, with multiple sources and clean default-language display.
-- **Customizable Navigation & Home** — choose which bottom tabs appear (`Home`, `Explore`, `Radio`, `Search`) and reorder/hide Home shelves.
-- **Accounts & Scrobbling** — Google sign-in (via Settings), Spotify playlist import, Discord Rich Presence, and Last.fm / ListenBrainz scrobbling.
+### Apple Music–Style UI & Experience
+- **Redesigned Now Playing screen** — balanced spacing, solid-white centered transport controls, circular tonal `★` / `⋮` backdrops, clickable borderless quality badge with Apple-style technical info popup & opacity slider, rounded-top morphing transitions, and 20 smooth natural adaptive gradient themes.
+- **Liquid Glass & Frosted Glass UI** — real refractive **Liquid Glass** with elastic stretch/glide tab animation (**Liquid Glass Bar Animation** toggle), **Animated Navigation Bar** scroll-collapse toggle, zero grey press ripple or resting pill, and high-depth frosted glass fallback across menus, popups, and bars.
+- **Dynamic Color Accent** — tints active switches, Navigation Bar selection, sliders, badges, and progress rings from the playing track's artwork, reverting cleanly to Apple Blue (`#007AFF`) when turned off.
+- **System | Light | Dark | AMOLED** — true `#000000` black AMOLED mode and **adaptive Light/Dark cold-launch splash screen**, right on the main Settings page alongside **Keep screen on** (`Off | Now Playing | Always`).
+- **3×3 Speed Dial (3 pages)** — 8 songs + adaptive haptic **Feeling Lucky** dice roulette on page 1, 9 songs on page 2, and 9 random mixes (*Mixes Dial*) on page 3.
+- **Library v2 & Playlists** — unlimited pins, consistent custom/suggested covers across Library & **Downloaded** mirror, **Recently Added** (Playlists + Albums), dual-direction track swipes (`Play next` / `Add to queue`), **Edit Playlist** modal, **Add Songs** sheet with **From Your Replay**, and **Add to Library (`+`)** sync for public/community playlists.
+- **Universal Playlist Import** — import from public `music.apple.com`, `open.spotify.com/playlist`, or YouTube Music URLs, or `.csv` / `.txt` / `.m3u` / `.m3u8` files with live matching & YouTube Music sync.
+- **21 App Icons** — default white/red icon, 4 Liquid Glass icons, 8 solid-gradient colors (Black, Red, Yellow, Blue, Orange, Green, Pink, Purple), 4 neon glow icons, and the 4 official Apple Music–style icons at the end.
 
     </td>
   </tr>
@@ -76,91 +75,63 @@ Heavy, unused features from upstream BitChord have been trimmed so the app stays
 
 ## Changes from BitChord
 
-### Added
-- **Full OCHORD identity & package rename** (`com.music.ochord`, version `1.00`) with custom red/white default icon and 4 additional Apple Music–inspired icons.
-- **Hi-Res Lossless** support across Wi-Fi, mobile data, and Download quality settings, plus proper UI handling for `HI_RES_LOSSLESS` in Sources and addon alerts.
-- **Faster Direct Lossless pipeline**: persistent addon match cache, parallel early-win resolution, HTTP/2 connection reuse, stale-while-revalidate manifests, permanent redirect caching, shorter direct lookup timeout with background upgrade fallback, earlier prefetch/header warming, and direct DASH/HLS manifest playback.
-- **Seamless Quality Upgrade** reusing the spare player with adaptive prebuffering, strict verification, equal-power crossfade on normal output, and strict **Bit-Perfect atomic handoff** (zero mixing/fading/speaker leak) on Exclusive USB DAC output.
-- **Mutual exclusion** between *Direct Source Stream* and *Seamless Quality Upgrade* so only the active strategy runs.
-- **3×3 Speed Dial** across 3 pages with **Mixes Dial** on page 3 and an adaptive, haptic **Feeling Lucky** dice roulette tile fixed in slot 9 of page 1.
-- **Universal Playlist Import** from public Apple Music, Spotify, and YouTube Music playlist URLs or `.csv` / `.txt` / `.m3u` / `.m3u8` files.
-- **New `Performance & Layout` settings category** grouping **High Performance Mode** (+ refresh rate), **Player Animation Speed** (5 levels), and **Navigation Bar & Mini Player** size sliders.
-- **Mini player customization**: height/width sliders, artwork style picker (including Circle), and **Spinning Artwork**.
-- **Navigation bar tab visibility** toggles in Content Preferences (`Home`, `Explore`, `Radio`, `Search`), fixing crashes when tabs are hidden.
-- **Additional clean flat-gradient Player Themes** alongside classic themes, using artwork-derived vibrant colors without grainy over-processing.
-- **Pre-configured OCHORD defaults** (see below) and **Your Listening Experience** placed at the top of Library History.
-- **Local Music toggle** moved directly inside the Local Music section, and **Google Drive Backup** OAuth integration support.
+### Major Redesigns & Additions
+- **Full OCHORD identity & package rename** (`com.music.ochord`, **v1.0**) with the silver OCHORD logo across share cards, Replay cards, hidden cards, and the Settings footer (with version, GitHub link, update status pill, GPL v3.0 license, and credits dialogs).
+- **Theme (`System | Light | Dark | AMOLED`) & Keep screen on (`Off | Now Playing | Always`)** placed directly on main Settings beneath Account & integrations.
+- **Adaptive Light/Dark splash screen** matching Apple Music (white splash in Light mode, pure black in Dark/AMOLED mode) using dedicated Android 12+ splash assets.
+- **Dynamic Color Accent** wired across `IosSwitch`, `FloatingBottomBar`, `GlassNavBar`, `PlaylistPickerSheet`, Settings sliders/checkmarks/badges, and the Download Queue ring.
+- **Liquid Glass & Navigation polish**: restored elastic stretch lens tied to **Liquid Glass Bar Animation**, added **Animated Navigation Bar** scroll-folding toggle, removed the grey touch ripple and resting tab pill permanently, and unified header alignment (`52 dp` row) across Home, Explore, Radio, and Library.
+- **Public/Community Playlist `Add to Library` fix**: non-library public playlists show a circular **`+`** button beside `Play` plus **Add to Library** in both detail `⋮` and long-press menus; saving syncs permanently to the signed-in YouTube Music account and immediately flips **`+` → `↓` Download** (and **Remove from Library** reverts it back).
+- **Library v2 & Downloads**: Download Queue button moved to top-right and hidden when idle; lower section renamed to **Recently Added** (with Albums); unlimited pins & unified suggested covers across Library and **Downloaded**; dual-direction swipe actions on playlist songs; `Download` / `Remove download` inside the Main Player `⋮` menu strictly for Library tracks; cleaned long-press playlist menus (`Shuffle`, `Download all`, `Open playlist`, and `Reorder songs` removed).
+- **Dedicated Settings reorganization**: new **Player** category above Appearance (housing artwork, theme, status bar, Canvas, quality badge opacity, lyrics blur/sources, and mutually exclusive Audio Output / Cast buttons), **Language & Location** (`App Language` + `Country` wired into Innertube `gl`), **Miscellaneous** (`High Performance Mode` up to `144 Hz`, universal **App Animation Speed**, Mini Player shape/size `20–60 dp` default `30 dp`, Spinning Artwork, bar width/height, glass opacity/rim brightness, **Debug Logging** replacing `Copy Log`, and **21 App Icons**), and **4 Lyrics Translation settings** at the bottom of Appearance.
+- **Hi-Res Lossless & fast Direct Lossless pipeline**: persistent addon match cache, parallel early-win resolution, HTTP/2 reuse, direct DASH/HLS startup, Seamless Quality Upgrade with strict Exclusive DAC bit-perfect safety, and fixed public addon playback.
+- **3×3 Speed Dial**, **Universal Playlist Import**, and **20 smooth flat-gradient Player Themes** without grainy over-processing.
 
-### Redesigned & Refined
-- **Now Playing layout** aligned closer to Apple Music: balanced artwork-to-title and title-to-slider spacing, centered solid-white transport controls, vertical three-dot menu, aligned bottom icon row, and no device-output caption underneath.
-- **Library layout** updated with 3×2 pinned playlists, 2× bottom playlist grid, `Playlists` / `Artists` / `Albums` rows, smaller icons, no duplicate offline playlist folders, and removed *New Playlist* / *Import from Spotify* promo cards.
-- **Navigation bar styling**: crisp black inactive icons/labels, blue active highlight, and smooth blur hover instead of the sliding round pill.
-- **Home header**: clean `Home` text title replacing the upstream logo icon.
-- **Settings cleanup**: thin dividers and fixed row alignment across `Audio Quality` (*Sources → Seamless Quality Upgrade → Direct Source Stream → On Wi-Fi / On mobile data → Dolby Atmos*) and `Wait for next track on Exclusive DAC`; removed duplicate Home visibility toggles from Content Preferences; moved App Icon and High Performance Mode cleanly.
-- **Locked streamlined defaults** (Miscellaneous section removed) so everyday tweaks stay out of the way: swipe-to-play-next, avoid session repeats, stop music on swipe away, hide volume bar / handle / status bar / song status, keep screen on, smart audio alignment ON; Listen Together button, queue history, Best Part button, and stats for nerds OFF.
-- **Audio-only focus & performance tuning**: smoother scrolling, faster configurable player open/close animation, sustained high refresh rate (up to 144 Hz), and fixed an issue where the main player could occasionally get stuck until app restart.
-- **Removed radio-started toast** when launching Feeling Lucky, and **fixed public addons** with `checkValidLossless` so they work properly on phone speakers and Bluetooth outputs.
-
-### Removed
-- **Automix** (and its ONNX beat-matching models / JNI libraries)
+### Removed from Upstream BitChord
+- **Automix** (and ONNX beat-matching models / JNI libraries)
 - **Karaoke / vocal separation** (and ONNX vocal model / JNI library)
 - **Video playback** (audio-only playback throughout)
 - **Swipe cover art to change song** on the main player
-- **Main player lyrics preview line** (full lyrics remain accessible via the bottom lyrics button)
-- **Lyrics translation**, **Artist loop video**, **Artist signature**, **Reduce animation** toggle, **Auto-play on Bluetooth**, **Fade out before pausing**, **Skip silence**, **Automix performance**
-- **Connect to PC**, **Network section**, **Language selector** (English default), **Wear OS**, **Replay**, and the **first-open Name & Login wizard** (sign in via Settings instead)
-- **Force Dolby Atmos** toggle (decoder probing remains automatic)
-- **Subscriptions** row in Library (replaced by **Artists** under Spotify)
+- **Main player lyrics preview line** (full time-synced lyrics stay one tap away via the bottom lyrics button)
+- **Artist loop video**, **Artist signatures**, **Reduce animation**, **Auto-play on Bluetooth**, **Fade out before pausing**, **Skip silence**, **Automix performance**
+- **Connect to PC**, **Network section**, **Wear OS**, **Force Dolby Atmos** toggle, and **first-open Name & Login wizard** (sign in from Settings)
+- **Legacy `Copy Log` menu action** (replaced by the **Debug Logging** toggle in Settings → Miscellaneous)
 - **Upstream author branding, personal links, and donation QR**
-
----
-
-## Default Settings
-
-Fresh installs ship with the following defaults (personal history and search history are never bundled; existing installs keep saved preferences unless app data is cleared):
-
-| Area | Defaults |
-|---|---|
-| **Audio Quality** | Wi-Fi: `Hi-Res Lossless` · Mobile Data: `Hi-Res Lossless` · Download: `Hi-Res Lossless` · Wi-Fi-only downloads: `Off` |
-| **Output & Addons** | `Direct Source Stream`: `On` · `Seamless Quality Upgrade`: `Off` · `Bit-Perfect Mode`: `USB (Android)` · `Prefer USB DAC`: `On` · `Output PCM`: `32-bit float` · `Convert for limited DAC`: `On` · `Wait for next track on Exclusive DAC`: `On` · `Dolby Atmos`: `On` · `YouTube Premium Audio`: `On` |
-| **Appearance & Glass** | Theme: `Light` · Player Theme: `Dominant Wash` · `Full-bleed artwork`: `Off` · `Liquid Glass`: `On` · `Glass Performance (frosted)`: `On` · `Progressive Blur`: `On` · `Animated Canvas`: `On` (incl. cellular) |
-| **Navigation & Player** | `Player Animation Speed`: Level `4` · `Mini Player`: height `60 dp`, width `100%`, `Circle` art, `Spinning Artwork`: `On` · `Nav Bar`: height `+5 dp`, width `100%` · `Shuffle`: `On` |
-| **Home & Speed Dial** | `Speed Dial`: `On` · `Mixes Dial`: `On` · `Feeling Lucky`: `On` · `Category Chips`: `Shown` · Custom 9-section Home order |
 
 ---
 
 ## Download
 
-Grab the latest release APKs from [**Releases**](https://github.com/aajib-mohammad/OCHORD/releases):
+Download **OCHORD v1.0** from [**Releases**](https://github.com/aajib-mohammad/OCHORD/releases/latest) or via the [**Website**](https://aajib-mohammad.github.io/OCHORD/):
 
 | APK File | Best For |
 |---|---|
-| `app-prod-arm64-v8a-release.apk` | Most modern Android phones & tablets (recommended) |
+| `app-prod-arm64-v8a-release.apk` | Most modern Android phones & tablets *(recommended)* |
 | `app-prod-armeabi-v7a-release.apk` | Older 32-bit ARM Android devices |
-| `app-prod-x86_64-release.apk` | Emulators and x86_64 tablets |
-| `app-prod-universal-release.apk` | Works on all architectures (larger download) |
+| `app-prod-x86_64-release.apk` | Emulators & x86_64 tablets |
+| `app-prod-universal-release.apk` | All Android architectures *(larger download)* |
 
 ---
 
 ## Notes
 
-- **Addon Verification:** This build does not bundle an `ADDON_AUTH_SERVER`. Public addons that do not require BitChord authentication work out of the box; addons gated behind BitChord auth will require configuring your own verification endpoint.
-- **Google Drive Backup:** To use Google Drive Backup with your own build or fork, register `com.music.ochord` and your signing certificate SHA-1 in your Google Cloud Console OAuth 2.0 Android client.
-- **Android Phone & Tablet only:** Non-phone/tablet targets (such as Wear OS and Connect to PC) are not maintained in this fork.
+- **Android Phone & Tablet only** (Android 8.0+).
+- **Public Addons:** Addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require configuring `ADDON_AUTH_SERVER` at build time.
+- **Website:** Hosted directly on GitHub Pages from `website/public` at [https://aajib-mohammad.github.io/OCHORD/](https://aajib-mohammad.github.io/OCHORD/).
 
 ---
 
 ## Credits
 
-- Upstream project: [**BitChord**](https://github.com/kushagrasinghx/BitChord) and all upstream contributors.
-- Lyrics & player inspirations credited by upstream: [am-lyrics](https://github.com/binimum/am-lyrics), [lrc.red](https://lrc.red), [BiniLyrics](https://github.com/binimum), [BetterLyrics](https://github.com/better-lyrics/better-lyrics), [LyricsPlus](https://github.com/ibratabian17/YouLyPlus), [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Unison](https://unison.boidu.dev), [Megalobiz](https://www.megalobiz.com), [KuGou](https://www.kugou.com), [LRCLIB](https://lrclib.net), [Genius](https://genius.com), and [Mornye](https://github.com/mornyeapp/Mornye) (USB DAC reference).
+- **Forked from & built on:** [**BitChord**](https://github.com/kushagrasinghx/BitChord) by Kushagra Singh and all upstream BitChord contributors — preserved here with full attribution under **GNU GPL v3.0**.
+- **Design & feature inspirations:** Apple Music, [Dial](https://github.com/shteeeb/Dial), and upstream credits including [am-lyrics](https://github.com/binimum/am-lyrics), [lrc.red](https://lrc.red), [BiniLyrics](https://github.com/binimum), [BetterLyrics](https://github.com/better-lyrics/better-lyrics), [LyricsPlus](https://github.com/ibratabian17/YouLyPlus), [SimpMusic](https://github.com/maxrave-dev/SimpMusic), [Unison](https://unison.boidu.dev), [LRCLIB](https://lrclib.net), [Genius](https://genius.com), and [Mornye](https://github.com/mornyeapp/Mornye).
 
 ---
 
 ## Disclaimer
 
-OCHORD is an independent, third-party audio player and client. It does not host, upload, or distribute copyrighted music files. Users are responsible for ensuring their usage complies with applicable local laws and third-party terms of service.
+OCHORD is an independent, third-party audio player and client. It does not host, upload, or distribute copyrighted music files. Users are responsible for complying with applicable local laws and third-party terms of service.
 
 ## License
 
-Licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE). All source modifications remain open under the same license.
+Licensed under the **GNU General Public License v3.0 (GPLv3)** — see [LICENSE](LICENSE). All modifications remain open source under the same license.

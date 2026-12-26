@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +45,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -1032,11 +1035,23 @@ internal fun AlertScaffold(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val menuOpacity by AppSettings.menuOpacity.collectAsStateWithLifecycle()
+    val motionLevel by AppMotion.level.collectAsStateWithLifecycle()
     val shape = RoundedCornerShape(ALERT_CORNER)
+    val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    val enterScale = remember { androidx.compose.animation.core.Animatable(0.92f) }
+    val enterAlpha = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) {
+        enterScale.animateTo(1f, AppMotion.popupSpring(motionLevel))
+    }
+    LaunchedEffect(Unit) {
+        enterAlpha.animateTo(1f, AppMotion.enterTween(motionLevel))
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { alpha = enterAlpha.value }
             .background(SCRIM_COLOR)
             .clickable(
                 indication = null,
@@ -1048,14 +1063,21 @@ internal fun AlertScaffold(
         Column(
             modifier = Modifier
                 .width(ALERT_WIDTH)
-                .clip(shape)
+                .graphicsLayer {
+                    scaleX = enterScale.value
+                    scaleY = enterScale.value
+                }
                 .then(
                     if (reduceDynamicBlur || !frosted) {
-                        Modifier.background(MaterialTheme.colorScheme.surface)
+                        Modifier
+                            .clip(shape)
+                            .background(if (isLight) Color.White else MaterialTheme.colorScheme.surface)
                     } else {
-                        Modifier.optimizedHazeEffect(
-                            state = hazeState,
-                            style = HazeMaterials.regular(MaterialTheme.colorScheme.surface),
+                        Modifier.deepFrostedGlass(
+                            shape = shape,
+                            isLight = isLight,
+                            opacity = menuOpacity,
+                            hazeState = hazeState,
                         )
                     },
                 )

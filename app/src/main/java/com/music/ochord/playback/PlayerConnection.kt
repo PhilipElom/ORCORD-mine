@@ -149,6 +149,13 @@ fun MediaController.toggleAutoplay() {
     )
 }
 
+fun MediaController.setAutoplayOff() {
+    sendCustomCommand(
+        SessionCommand(com.music.ochord.playback.ACTION_SET_AUTOPLAY_OFF, Bundle.EMPTY),
+        Bundle.EMPTY,
+    )
+}
+
 /**
  * Routes Shuffle through the playback service so changing its state and
  * reordering the service-owned queue happen as one operation.

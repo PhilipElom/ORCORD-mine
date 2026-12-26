@@ -124,15 +124,14 @@ fun <T : Any> HeldContextMenu(
                 if (reduceMotion) {
                     tween(durationMillis = 140, easing = LinearEasing)
                 } else {
-                    // Under-damped on purpose: the small overshoot is the "pop"
-                    // of the item coming off the page.
-                    spring(dampingRatio = 0.72f, stiffness = 420f)
+                    AppMotion.contextSpring()
                 },
             )
         } else {
             progress.animateTo(
                 0f,
-                tween(durationMillis = if (reduceMotion) 110 else 230, easing = FastOutSlowInEasing),
+                if (reduceMotion) tween(durationMillis = 110, easing = FastOutSlowInEasing)
+                else AppMotion.exitTween(),
             )
             last = null
         }
@@ -146,12 +145,16 @@ fun <T : Any> HeldContextMenu(
 
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val plain by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
-    // Plain white or black at half strength, so the blur shows through as
-    // frost rather than the surface greys reading as a flat slab over it. With
-    // no blur behind there is nothing for that to frost, so the plate firms up
-    // to stay legible over the bare scrim.
-    val plate = (if (dark) Color.Black else Color.White).copy(alpha = if (reduceDynamicBlur) 0.85f else 0.5f)
-    val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.06f)
+    val surfaceMode = currentChromeSurfaceMode()
+    // Keep the lifted card plate and popup menu legible across Solid, Frosted,
+    // and Liquid glass modes so underlying artwork never bleeds through labels.
+    val plateAlpha = when (surfaceMode) {
+        ChromeSurfaceMode.SOLID -> 1f
+        ChromeSurfaceMode.FROSTED -> if (dark) 0.84f else 0.86f
+        ChromeSurfaceMode.LIQUID_GLASS -> if (dark) 0.78f else 0.80f
+    }
+    val plate = (if (dark) Color(0xFF1C1C1E) else Color(0xFFF6F6F7)).copy(alpha = plateAlpha)
+    val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     // The scrim does less work when the blur is there to push the page back,
     // and more when it is the only thing doing it.
     val scrimColor = when {
@@ -240,9 +243,13 @@ fun <T : Any> HeldContextMenu(
                 Modifier
                     // Taps between rows land on the menu, not the scrim under it.
                     .pointerInput(Unit) {}
-                    // The same frosted plate the held item sits on, so the
-                    // item and its menu read as one thing lifted off the page.
-                    .iosMenuPanel(fillOverride = plate, rimOverride = hairline)
+                    // Same shared rounded surface helper and opacity rules as
+                    // every 3-dot menu across Solid / Frosted / Liquid glass.
+                    .iosMenuPanel(
+                        translucent = true,
+                        hazeState = hazeState,
+                        rimOverride = hairline,
+                    )
                     .padding(vertical = 8.dp),
             ) {
                 // Added onto the plate, on a dark one only: see [IosMenuPopover].

@@ -357,9 +357,13 @@ fun rememberFloatingTabBarScrollConnection(
     inlineBehavior: FloatingTabBarInlineBehavior = FloatingTabBarInlineBehavior.OnScrollDown
 ): FloatingTabBarScrollConnection = with(LocalDensity.current) {
     val scrollThresholdPx = scrollThreshold.toPx()
-    remember(scrollThresholdPx, inlineBehavior, initialIsInline) {
+    val connection = remember(scrollThresholdPx, inlineBehavior, initialIsInline) {
         FloatingTabBarScrollConnection(initialIsInline, scrollThresholdPx, inlineBehavior)
     }
+    androidx.compose.runtime.LaunchedEffect(inlineBehavior) {
+        if (inlineBehavior == FloatingTabBarInlineBehavior.Never) connection.expand()
+    }
+    connection
 }
 
 /**
@@ -521,7 +525,7 @@ private fun SharedTransitionScope.InlineTab(
                     onInlineTabClick()
                     inlineTab.onClick()
                 },
-                indication = inlineTab.indication?.invoke(),
+                indication = null,
                 interactionSource = remember { MutableInteractionSource() }
             )
             .padding(sizes.tabInlineContentPadding)
@@ -577,7 +581,7 @@ private fun SharedTransitionScope.InlineStandaloneTab(
             .then(tabBarContentModifier())
             .clickable(
                 onClick = standaloneTab.onClick,
-                indication = standaloneTab.indication?.invoke(),
+                indication = null,
                 interactionSource = remember { MutableInteractionSource() }
             )
     )
@@ -765,12 +769,13 @@ private fun SharedTransitionScope.ExpandedTabs(
     val selectedTabIndex = tabs.indexOfFirst { it.key == selectedTabKey }
     val currentSelectedTabIndex by rememberUpdatedState(selectedTabIndex)
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val selectionSpec: AnimationSpec<Float> = GlassSpring
+    val liquidGlassAnimation by AppSettings.liquidGlassAnimation.collectAsStateWithLifecycle()
+    val selectionSpec: AnimationSpec<Float> = if (liquidGlassAnimation) GlassSpring else snap()
     val haptics = rememberHaptics()
 
     val coroutineScope = rememberCoroutineScope()
     val pill = remember { GlassPillMotion(coroutineScope, selectedTabIndex.coerceAtLeast(0)) }
-    pill.reduceMotion = false
+    pill.reduceMotion = !liquidGlassAnimation
     // The lens samples the recorded page, and "reduce dynamic blur" stops that
     // recording. There the flat pill carries the whole motion on its own.
     val glassPill = isGlassSupported() && !reduceDynamicBlur
@@ -821,7 +826,7 @@ private fun SharedTransitionScope.ExpandedTabs(
         val x = position * tabStepPx + tabWidthPx / 2f
         Offset(if (isRtl) rowSize.width - x else x, rowHeightPx / 2f)
     }
-    val showPill = selectedTabIndex >= 0 && tabWidthPx > 0f
+    val showPill = selectedTabIndex >= 0 && tabWidthPx > 0f && liquidGlassAnimation
 
     LaunchedEffect(selectedTabIndex) {
         if (selectedTabIndex >= 0) {
@@ -863,7 +868,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     .padding(contentPadding)
                     .animateContentSize()
             ) {
-                if (showPill && (!glassPill || pill.isFlat)) {
+                if (showPill && (!glassPill || pill.isFlat) && colors.indicatorColor.alpha > 0f) {
                     FlatSelectionPill(
                         color = colors.indicatorColor,
                         modifier = Modifier
@@ -935,7 +940,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                     tabs.forEach { tab ->
                         val isSelected = tab.key == selectedTabKey
                         val iconScale by animateFloatAsState(
-                            targetValue = if (isSelected) 1.08f else 1f,
+                            targetValue = if (liquidGlassAnimation && isSelected) 1.08f else 1f,
                             animationSpec = selectionSpec,
                             label = "glassTabScale"
                         )
@@ -981,7 +986,7 @@ private fun SharedTransitionScope.ExpandedTabs(
                                 .clip(shapes.tabShape)
                                 .clickable(
                                     onClick = tab.onClick,
-                                    indication = tab.indication?.invoke(),
+                                    indication = null,
                                     interactionSource = remember { MutableInteractionSource() }
                                 )
                                 .padding(sizes.tabExpandedContentPadding)
@@ -991,7 +996,7 @@ private fun SharedTransitionScope.ExpandedTabs(
             }
         }
 
-        if (glassPill && showPill && !pill.isFlat) {
+        if (liquidGlassAnimation && glassPill && showPill && !pill.isFlat) {
             GlassSelectionPill(
                 motion = pill,
                 fillColor = colors.indicatorColor,
@@ -1041,7 +1046,7 @@ private fun SharedTransitionScope.ExpandedStandaloneTab(
             .then(tabBarContentModifier())
             .clickable(
                 onClick = standaloneTab.onClick,
-                indication = standaloneTab.indication?.invoke(),
+                indication = null,
                 interactionSource = remember { MutableInteractionSource() }
             )
     )

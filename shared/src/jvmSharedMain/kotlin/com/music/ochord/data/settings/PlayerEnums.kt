@@ -37,7 +37,7 @@ enum class MiniPlayerArtStyle(val label: String) {
     SOFT_PILL("Capsule"),
 }
 
-/** What the phone's main player stands on, below the artwork. */
+/** What the phone's main player stands on, below the artwork (20 distinct themes). */
 enum class PlayerTheme {
     /** Original seam-anchored artwork mesh, smooth bilinear blending. */
     DEFAULT,
@@ -62,6 +62,42 @@ enum class PlayerTheme {
 
     /** Angled diagonal two-tone blend from primary dominant to secondary colour. */
     DUAL_ANGLE,
+
+    /** Smooth left-to-right horizontal blend across cover colours. */
+    HORIZONTAL_SWEEP,
+
+    /** Opposite diagonal blend from bottom-left secondary to top-right dominant. */
+    OPPOSITE_DIAGONAL,
+
+    /** Soft radial halo centered behind the artwork fading outward. */
+    RADIAL_SPOTLIGHT,
+
+    /** Dual opposing corner glows over a balanced mid-tone cover base. */
+    DUAL_CORNER_GLOW,
+
+    /** Bright cover bloom anchored at the top edge easing downward. */
+    TOP_BLOOM,
+
+    /** Lifted colour bloom rising softly from the bottom edge. */
+    BOTTOM_BLOOM,
+
+    /** Silky three-colour transition across top, dominant, and bottom tones. */
+    SOFT_TRI_TONE,
+
+    /** Balanced mid-screen horizon shift between upper and lower cover tones. */
+    HORIZON_SPLIT,
+
+    /** Brighter, richer adaptive gradient with balanced saturation. */
+    VIBRANT_VIVID,
+
+    /** Softly warmed golden-shifted sunset wash derived from the cover. */
+    WARM_SUNSET,
+
+    /** Calm, subtly cooled deep fade from mid cover tones. */
+    COOL_DEEP_FADE,
+
+    /** Clean luminous center surrounded by a soft cinematic vignette. */
+    CINEMA_VIGNETTE,
 }
 
 /** The surface that was last open inside the expanded player. */

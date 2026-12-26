@@ -102,6 +102,14 @@ object Downloads {
     private val _active = MutableStateFlow<Map<String, DownloadState>>(emptyMap())
     val active: StateFlow<Map<String, DownloadState>> = _active.asStateFlow()
 
+    private val _allPaused = MutableStateFlow(false)
+    val allPaused: StateFlow<Boolean> = _allPaused.asStateFlow()
+
+    private val _pausedIds = MutableStateFlow<Set<String>>(emptySet())
+    val pausedIds: StateFlow<Set<String>> = _pausedIds.asStateFlow()
+
+    private val pausedSongs = LinkedHashMap<String, Song>()
+
     /**
      * Ids asked for as part of a release's own download tap, by the browseId
      * that was tapped.
@@ -133,6 +141,9 @@ object Downloads {
     val saved: StateFlow<Map<String, String>> = _saved.asStateFlow()
 
     private val _savedMetadata = MutableStateFlow<Map<String, SavedSongMetadata>>(emptyMap())
+
+    /** Returns the saved audio format/quality label for a downloaded track, if recorded. */
+    fun formatFor(videoId: String): String? = _savedMetadata.value[videoId]?.downloadFormat
 
     private val _collections = MutableStateFlow<Map<String, SavedCollection>>(emptyMap())
 
@@ -401,6 +412,10 @@ object Downloads {
     fun cancel(videoId: String) {
         val job = synchronized(lock) {
             pending.remove(videoId)
+            pausedSongs.remove(videoId)
+            pendingJobs.remove(videoId)
+            persistPendingLocked()
+            _pausedIds.update { it - videoId }
             if (videoId !in running) return@synchronized null
             running.remove(videoId)
         }
@@ -410,6 +425,120 @@ object Downloads {
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
         DownloadSession.forget(videoId)
+    }
+
+    /** Pauses all queued and active downloads until [resumeAll] or [resumeOne] is tapped. */
+    fun pauseAll() {
+        val jobsToCancel = mutableListOf<Job>()
+        val idsToPause = LinkedHashSet<String>()
+        synchronized(lock) {
+            _allPaused.value = true
+            val runningEntries = running.entries.toList()
+            running.clear()
+            for ((id, job) in runningEntries) {
+                if (job != null) jobsToCancel += job
+                val song = pending[id]
+                    ?: pausedSongs[id]
+                    ?: pendingJobs[id]?.toSong()
+                    ?: DownloadSession.state.value.items.firstOrNull { it.videoId == id }?.song
+                if (song != null) {
+                    pausedSongs[id] = song
+                    if (id !in pending) pending[id] = song
+                }
+                idsToPause += id
+            }
+            for ((id, song) in pending) {
+                pausedSongs[id] = song
+                idsToPause += id
+            }
+            _pausedIds.update { it + idsToPause }
+        }
+        jobsToCancel.forEach { it.cancel() }
+        idsToPause.forEach { DownloadSession.paused(it) }
+    }
+
+    /** Resumes every paused download and restarts the drain service if needed. */
+    fun resumeAll(context: Context) {
+        val app = context.applicationContext
+        val resumedIds = mutableListOf<String>()
+        synchronized(lock) {
+            _allPaused.value = false
+            _pausedIds.value = emptySet()
+            for ((id, song) in pausedSongs) {
+                if (id !in pending && id !in running) {
+                    pending[id] = song
+                }
+                resumedIds += id
+            }
+            pausedSongs.clear()
+            resumedIds.addAll(pending.keys)
+        }
+        val unique = resumedIds.distinct()
+        if (unique.isEmpty()) return
+        _active.update { it + unique.associateWith { DownloadState.Queued } }
+        unique.forEach { id ->
+            val song = synchronized(lock) { pending[id] }
+                ?: DownloadSession.state.value.items.firstOrNull { it.videoId == id }?.song
+            if (song != null) DownloadSession.queued(song)
+        }
+        scheduleRecovery(app)
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }
+    }
+
+    /** Pauses one queued or active download without dropping it from the queue. */
+    fun pauseOne(videoId: String) {
+        var jobToCancel: Job? = null
+        var paused = false
+        synchronized(lock) {
+            val song = pending[videoId]
+                ?: pausedSongs[videoId]
+                ?: pendingJobs[videoId]?.toSong()
+                ?: DownloadSession.state.value.items.firstOrNull { it.videoId == videoId }?.song
+            if (song != null) {
+                pausedSongs[videoId] = song
+                if (videoId !in pending) pending[videoId] = song
+                paused = true
+            }
+            if (videoId in running) {
+                jobToCancel = running.remove(videoId)
+                paused = true
+            }
+            if (paused) _pausedIds.update { it + videoId }
+        }
+        jobToCancel?.cancel()
+        if (paused) DownloadSession.paused(videoId)
+    }
+
+    /** Resumes one paused download. If all downloads were paused, the others stay paused. */
+    fun resumeOne(context: Context, videoId: String) {
+        val app = context.applicationContext
+        var songToResume: Song? = null
+        synchronized(lock) {
+            if (_allPaused.value) {
+                val otherPaused = (pending.keys + pausedSongs.keys).filterNot { it == videoId }
+                _pausedIds.value = otherPaused.toSet()
+                _allPaused.value = false
+            } else {
+                _pausedIds.update { it - videoId }
+            }
+            songToResume = pausedSongs.remove(videoId)
+                ?: pending[videoId]
+                ?: pendingJobs[videoId]?.toSong()
+                ?: DownloadSession.state.value.items.firstOrNull { it.videoId == videoId }?.song
+            val song = songToResume ?: return@synchronized
+            if (videoId !in pending && videoId !in running) {
+                pending[videoId] = song
+            }
+        }
+        val song = songToResume ?: return
+        _active.update { it + (videoId to DownloadState.Queued) }
+        DownloadSession.queued(song)
+        scheduleRecovery(app)
+        runCatching {
+            ContextCompat.startForegroundService(app, Intent(app, DownloadService::class.java))
+        }
     }
 
     /**
@@ -626,6 +755,7 @@ object Downloads {
                 // rather than the second replacing the first — but the new order
                 // leads, since it is the one just seen on screen.
                 videoIds = (ids + (existing?.videoIds ?: emptyList())).distinct(),
+                downloadedAtMs = System.currentTimeMillis(),
             )
             current + (target.id to record)
         }
@@ -690,6 +820,48 @@ object Downloads {
     }
 
     /**
+     * Removes [videoId] from downloaded collection [collectionId] (matching
+     * either raw or `VL`-prefixed IDs). If no other downloaded playlist,
+     * Favourite Songs collection, or saved album still references [videoId] or
+     * its underlying file, deletes the orphaned offline file from disk.
+     */
+    suspend fun removeTrackFromCollectionAndPrune(
+        context: Context,
+        collectionId: String,
+        videoId: String,
+    ): Boolean {
+        val cleanTarget = collectionId.removePrefix(PLAYLIST_PREFIX).removePrefix("VL")
+        var matchedKey: String? = null
+        var updatedCollections: Map<String, SavedCollection> = _collections.value
+        recordCollections { current ->
+            val key = current.keys.firstOrNull {
+                it.removePrefix(PLAYLIST_PREFIX).removePrefix("VL") == cleanTarget
+            } ?: return@recordCollections current
+            val existing = current[key] ?: return@recordCollections current
+            if (videoId !in existing.videoIds) return@recordCollections current
+            matchedKey = key
+            val remaining = existing.videoIds.filterNot { it == videoId }
+            val next = if (remaining.isEmpty()) current - key else current + (key to existing.copy(videoIds = remaining))
+            updatedCollections = next
+            next
+        }
+        val stillReferenced = updatedCollections.values.any { col -> videoId in col.videoIds }
+        if (stillReferenced) return false
+        val savedMap = _saved.value
+        val fileUri = savedMap[videoId]
+        val otherRefSameFile = fileUri != null && updatedCollections.values.any { col ->
+            col.videoIds.any { id -> id != videoId && savedMap[id] == fileUri }
+        }
+        if (otherRefSameFile) return false
+        // Only delete if it actually belonged to a collection record (or was saved solely for one).
+        return if (matchedKey != null && videoId in savedMap) {
+            delete(context, videoId)
+        } else {
+            false
+        }
+    }
+
+    /**
      * How one downloaded playlist is addressed as a page of its own.
      *
      * Under `local:` deliberately: that prefix is how the rest of the app asks
@@ -740,6 +912,49 @@ object Downloads {
         return _collections.value.values
             .filter { record -> record.videoIds.any { it in onDisk } }
             .sortedBy { it.title.lowercase(Locale.ROOT) }
+    }
+
+    /**
+     * Releases with at least one track on disk, sorted newest-downloaded first
+     * for the Downloaded page's "Recently Downloaded" section. Falls back to
+     * track `dateAddedSeconds` when a record predates [SavedCollection.downloadedAtMs].
+     */
+    fun savedReleasesByRecency(onDisk: Map<String, String> = _saved.value): List<SavedCollection> {
+        if (_collections.value.isEmpty()) return emptyList()
+        val meta = _savedMetadata.value
+        return _collections.value.values
+            .filter { record -> record.videoIds.any { it in onDisk } }
+            .sortedByDescending { record ->
+                if (record.downloadedAtMs > 0L) {
+                    record.downloadedAtMs
+                } else {
+                    record.videoIds
+                        .mapNotNull { id -> meta[id]?.dateAddedSeconds }
+                        .maxOrNull()
+                        ?.times(1000L)
+                        ?: 0L
+                }
+            }
+    }
+
+    /**
+     * Normalized lowercase artist tokens from tracks currently on disk, used by
+     * `Downloaded -> Artists` to keep only subscribed artists with offline tracks.
+     */
+    fun downloadedArtistTokens(onDisk: Map<String, String> = _saved.value): Set<String> {
+        val meta = _savedMetadata.value
+        val out = HashSet<String>()
+        onDisk.keys.forEach { videoId ->
+            val artistRaw = meta[videoId]?.artist ?: return@forEach
+            val whole = artistRaw.trim().lowercase(Locale.ROOT)
+            if (whole.isNotEmpty()) out.add(whole)
+            artistRaw
+                .split(Regex("[,&]|\\bfeat\\.?\\b|\\bft\\.?\\b|\\band\\b|\\bx\\b", RegexOption.IGNORE_CASE))
+                .map { it.trim().lowercase(Locale.ROOT) }
+                .filter { it.isNotEmpty() }
+                .forEach { out.add(it) }
+        }
+        return out
     }
 
     /**
@@ -1084,7 +1299,9 @@ object Downloads {
      * [cancel] for it would quietly do nothing.
      */
     internal fun takeNext(): Song? = synchronized(lock) {
-        val entry = pending.entries.firstOrNull() ?: return null
+        if (_allPaused.value) return null
+        val paused = _pausedIds.value
+        val entry = pending.entries.firstOrNull { it.key !in paused } ?: return null
         pending.remove(entry.key)
         running[entry.key] = null
         entry.value
@@ -1106,7 +1323,12 @@ object Downloads {
     }
 
     /** Whether anything is still queued or in flight — see [DownloadService]'s workers. */
-    internal fun busy(): Boolean = synchronized(lock) { pending.isNotEmpty() || running.isNotEmpty() }
+    internal fun busy(): Boolean = synchronized(lock) {
+        if (running.isNotEmpty()) return true
+        if (_allPaused.value) return false
+        val paused = _pausedIds.value
+        pending.keys.any { it !in paused }
+    }
 
     /**
      * The service is gone, so nothing is running any more.
@@ -1192,7 +1414,9 @@ object Downloads {
             DownloadSession.retitle(id, plan.track)
             transfer(context, song, plan)
         } catch (e: CancellationException) {
-            clear(id)
+            if (!_allPaused.value && id !in _pausedIds.value) {
+                clear(id)
+            }
             throw e
         } catch (e: Exception) {
             Log.w(TAG, "download failed for $id: ${e.message}", e)
@@ -1232,6 +1456,7 @@ object Downloads {
         // would let a change made mid-download splice two renditions into
         // one file.
         val quality = AppSettings.downloadQuality.value
+        val preferDirectSources = AppSettings.directSourceDownload.value
 
         // Asked before the lookup rather than after it, unlike the check on the
         // route's own filename below. A file already sitting in Music under a
@@ -1264,7 +1489,7 @@ object Downloads {
             return@withContext Prepared(song.videoId, track, route = route, alreadyAt = null)
         }
         val route = try {
-            routeFor(context, track, quality)
+            routeFor(context, track, quality, preferDirectSources)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -1499,14 +1724,19 @@ object Downloads {
      *   than to the middle of this one. [Downloader.fetch] resolves again after
      *   a mid-download refusal and has to ask for the same rung it started on.
      */
-    private suspend fun routeFor(context: Context, track: Song, quality: DownloadQuality): Route {
+    private suspend fun routeFor(
+        context: Context,
+        track: Song,
+        quality: DownloadQuality,
+        preferDirectSources: Boolean = AppSettings.directSourceDownload.value,
+    ): Route {
         val row = SourceRegistry.parseTrackKey(track.videoId)
         row?.let { (configId, trackId) ->
             fromRow(track, configId, trackId, quality)?.let { kept ->
                 sourceRoute(context, track, kept)?.let { return it }
             }
         }
-        fromSources(track, quality)?.let { kept ->
+        fromSources(track, quality, preferDirectSources)?.let { kept ->
             sourceRoute(context, track, kept)?.let { return it }
         }
         if (row != null) {
@@ -1642,7 +1872,11 @@ object Downloads {
      *   spend searching cannot be a window in which the setting changes and the
      *   two halves of one decision disagree.
      */
-    private suspend fun fromSources(track: Song, quality: DownloadQuality): Kept? {
+    private suspend fun fromSources(
+        track: Song,
+        quality: DownloadQuality,
+        preferDirectSources: Boolean = AppSettings.directSourceDownload.value,
+    ): Kept? {
         val target = TrackMatcher.targetOf(track)
         val probes = java.util.concurrent.ConcurrentHashMap<String, Downloader.Probe>()
         // The resolver keeps to [SOURCE_LOOKUP_MS] on its own. This outer bound
@@ -1661,6 +1895,7 @@ object Downloads {
                             ?.stream
                     },
                     budgetMs = SOURCE_LOOKUP_MS,
+                    preferDirectSources = preferDirectSources,
                 )
             } catch (e: CancellationException) {
                 throw e
@@ -2017,6 +2252,8 @@ data class SavedCollection(
     val playlist: Boolean = false,
     /** In the order the page listed them, which is the order to play them in. */
     val videoIds: List<String> = emptyList(),
+    /** Epoch millis when this collection was last downloaded (0 for legacy records). */
+    val downloadedAtMs: Long = 0L,
 )
 
 /** A [SavedCollection] with its surviving tracks attached, ready to draw. */

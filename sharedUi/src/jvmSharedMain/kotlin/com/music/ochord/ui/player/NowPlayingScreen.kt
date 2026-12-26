@@ -116,8 +116,12 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.scale
@@ -295,6 +299,25 @@ private val VERSION_PILL_ART_INSET = 12.dp
  */
 private const val HERO_FADE_FRACTION = 0.42f
 /** Kept transparent so the cover remains edge-to-edge, while aiding icon contrast. */
+private val PLAYER_SHEET_DRAG_CORNER = 38.dp
+private const val PLAYER_SHEET_CORNER_RAMP = 0.08f
+
+private data class SheetRoundClipShape(val radiusPx: Float) : Shape {
+    override fun createOutline(
+        size: Size,
+        layoutDirection: LayoutDirection,
+        density: Density,
+    ): Outline = Outline.Rounded(
+        RoundRect(
+            left = 0f,
+            top = 0f,
+            right = size.width,
+            bottom = size.height,
+            cornerRadius = CornerRadius(radiusPx, radiusPx),
+        ),
+    )
+}
+
 /** A modest floor while a subview replaces the hero with its blurred artwork backdrop. */
 private const val SUBVIEW_STATUS_SCRIM_MIN_ALPHA = 0.40f
 
@@ -509,7 +532,14 @@ private var lastHeroSettled = false
  * the artwork arrives at the mini player: it is fully faded with this share of
  * the way still to go.
  */
-private const val DOCK_FADE_LEAD = 0.15f
+private const val DOCK_FADE_LEAD = 0.22f
+private const val CONTROLS_FADE_LEAD = 0.50f
+private const val PLAYER_SHEET_DRAG_SCALE = 0.92f
+
+private fun dockSmoothStep(x: Float): Float {
+    val v = x.coerceIn(0f, 1f)
+    return v * v * (3f - 2f * v)
+}
 
 /** The least the faded player is drawn at while docking — see the player's fade. */
 private const val DOCK_FADE_FLOOR = 1f / 255f
@@ -1678,6 +1708,7 @@ fun NowPlayingScreen(
             onToggleLyrics = toggleLyrics,
             onToggleQueue = toggleQueue,
             onOpenOutput = openAudioOutput,
+            onOpenCast = { showCast = true },
             onListenTogether = onListenTogether,
             onOpenListenTogetherMembers = openListenTogetherMembers,
         )
@@ -1820,9 +1851,11 @@ fun NowPlayingScreen(
     // the trip, as for the collapse into the lyrics or the queue; a paused
     // clip keeps its last frame, so nothing blinks.
     val dockMoving by remember { derivedStateOf { docking() } }
-    // The rest of the player gets out of the way a little ahead of the artwork,
-    // so the cover lands on the bar rather than on a ghost of the player.
-    val dockFade: () -> Float = { ((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)).coerceIn(0f, 1f) }
+    // The sheet surface clears out ahead of the docking artwork, while full-screen
+    // controls fade out even earlier (first half of collapse) and reveal near the
+    // end of expand so nothing collides over the mini-player zone.
+    val dockFade: () -> Float = { dockSmoothStep((dockT() - DOCK_FADE_LEAD) / (1f - DOCK_FADE_LEAD)) }
+    val controlsDockAlpha: () -> Float = { dockSmoothStep((dockT() - CONTROLS_FADE_LEAD) / (1f - CONTROLS_FADE_LEAD)) }
     val clipTransitionAlpha: () -> Float = { (1f - 2f * p()).coerceIn(0f, 1f) * dockFade() }
 
     // The clip's own frame, standing in for it while the sleeve moves — so
@@ -1955,7 +1988,29 @@ fun NowPlayingScreen(
         // way home the cover went on being drawn from a stale recording,
         // bigger and higher than the bar's. One step of 255 is nothing to
         // look at and keeps the subtree drawing.
-        .graphicsLayer { alpha = if (docking()) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f }
+        //
+        // Rounded corners also run strictly in this single GPU graphicsLayer:
+        // flat (unclipped) when expanded to fit the display edge-to-edge, then
+        // ramping smoothly to 38dp as the sheet slides down into the mini
+        // player. Uniform RoundRect hits Android's hardware setRoundRect fast
+        // path (the sheet's bottom edge stays at/below the screen edge).
+        .graphicsLayer {
+            val t = dockT()
+            alpha = if (t < 1f) dockFade().coerceAtLeast(DOCK_FADE_FLOOR) else 1f
+            val sheetScale = if (t >= 0.999f) 1f else PLAYER_SHEET_DRAG_SCALE + (1f - PLAYER_SHEET_DRAG_SCALE) * t
+            scaleX = sheetScale
+            scaleY = sheetScale
+            transformOrigin = TransformOrigin(0.5f, 0f)
+            if (t >= 0.999f) {
+                clip = false
+                shape = RectangleShape
+            } else {
+                val ramp = ((1f - t) / PLAYER_SHEET_CORNER_RAMP).coerceIn(0f, 1f)
+                val radiusPx = PLAYER_SHEET_DRAG_CORNER.toPx() * ramp
+                clip = radiusPx > 0.5f
+                shape = if (clip) SheetRoundClipShape(radiusPx) else RectangleShape
+            }
+        }
 
     // The ⋯ menu's frost for the drawers and popups over the player — see
     // [FrostedPlayerFrame], which records the player for it and draws them
@@ -2320,6 +2375,18 @@ fun NowPlayingScreen(
                     playerTheme == PlayerTheme.DARK_ADAPTIVE -> StyledBackdropMode.DARK_ADAPTIVE
                     playerTheme == PlayerTheme.LIGHT_ADAPTIVE -> StyledBackdropMode.LIGHT_ADAPTIVE
                     playerTheme == PlayerTheme.DUAL_ANGLE -> StyledBackdropMode.DUAL_ANGLE
+                    playerTheme == PlayerTheme.HORIZONTAL_SWEEP -> StyledBackdropMode.HORIZONTAL_SWEEP
+                    playerTheme == PlayerTheme.OPPOSITE_DIAGONAL -> StyledBackdropMode.OPPOSITE_DIAGONAL
+                    playerTheme == PlayerTheme.RADIAL_SPOTLIGHT -> StyledBackdropMode.RADIAL_SPOTLIGHT
+                    playerTheme == PlayerTheme.DUAL_CORNER_GLOW -> StyledBackdropMode.DUAL_CORNER_GLOW
+                    playerTheme == PlayerTheme.TOP_BLOOM -> StyledBackdropMode.TOP_BLOOM
+                    playerTheme == PlayerTheme.BOTTOM_BLOOM -> StyledBackdropMode.BOTTOM_BLOOM
+                    playerTheme == PlayerTheme.SOFT_TRI_TONE -> StyledBackdropMode.SOFT_TRI_TONE
+                    playerTheme == PlayerTheme.HORIZON_SPLIT -> StyledBackdropMode.HORIZON_SPLIT
+                    playerTheme == PlayerTheme.VIBRANT_VIVID -> StyledBackdropMode.VIBRANT_VIVID
+                    playerTheme == PlayerTheme.WARM_SUNSET -> StyledBackdropMode.WARM_SUNSET
+                    playerTheme == PlayerTheme.COOL_DEEP_FADE -> StyledBackdropMode.COOL_DEEP_FADE
+                    playerTheme == PlayerTheme.CINEMA_VIGNETTE -> StyledBackdropMode.CINEMA_VIGNETTE
                     else -> null
                 }
                 val fullArtworkBackdropAlpha by animateFloatAsState(
@@ -3486,6 +3553,10 @@ fun NowPlayingScreen(
                                         constraints.constrainHeight(placeable.height),
                                     ) { placeable.placeRelative(start, 0) }
                                 }
+                                .graphicsLayer {
+                                    alpha = controlsDockAlpha()
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                }
                                 .height(HEADER_HEIGHT)
                                 // Where the dismiss band ends — see its top on the
                                 // artwork above. Taken from the row rather than added up
@@ -3525,32 +3596,35 @@ fun NowPlayingScreen(
                                 SlidingSongInfo(
                                     song = song,
                                     transition = infoTransition,
-                                    modifier = Modifier.additiveChrome(LocalPlayerChrome.current),
                                 ) { infoSong ->
                                     val song = infoSong
                                     // Stagger each block's artist only if its own title crawls.
                                     var titleOverflowing by remember { mutableStateOf(false) }
                                     val scrolling = scrolls()
-                                    val artistColor = chromeWhite(0.55f)
+                                    val chrome = LocalPlayerChrome.current
+                                    val titleColor = Color.White.copy(alpha = if (chrome) CHROME_PRIMARY_ALPHA else 1f)
+                                    val artistColor = if (chrome) brightRowInk() else Color.White.copy(alpha = 0.55f)
                                     Column {
                                         MarqueeText(
                                             text = song.title,
                                             style = MaterialTheme.typography.titleLarge.copy(
                                                 fontSize = 20.sp,
                                             ),
-                                            color = Color.White,
+                                            color = titleColor,
                                             enabled = scrolling,
                                             // Before the title, in the artist line's
                                             // colour.
                                             leading = if (song.isExplicit == true) {
-                                                { ExplicitBadge(color = artistColor) }
+                                                { ExplicitBadge(color = chromeWhite(0.55f)) }
                                             } else {
                                                 null
                                             },
                                             onOverflowChange = { titleOverflowing = it },
                                             // Only the tracks YouTube hands us a browse id for
                                             // lead anywhere; the rest stay plain text.
-                                            modifier = Modifier.opensPage(song.albumId, onOpenAlbum),
+                                            modifier = Modifier
+                                                .additiveChrome(chrome)
+                                                .opensPage(song.albumId, onOpenAlbum),
                                         )
                                         ArtistCreditsMarquee(
                                             text = song.artist,
@@ -3568,6 +3642,7 @@ fun NowPlayingScreen(
                                             // waits a beat before it joins in.
                                             startDelayMillis = if (titleOverflowing) MARQUEE_ARTIST_STAGGER_MS else 0L,
                                             onOpenArtist = onOpenArtist,
+                                            modifier = Modifier.vibrantChrome(chrome),
                                         )
                                     }
                                 }
@@ -3590,10 +3665,10 @@ fun NowPlayingScreen(
                                         onClick = onToggleLike,
                                         active = liked,
                                         haptic = if (liked) Haptic.ToggleOff else Haptic.ToggleOn,
-                                        showDisc = false,
-                                        iconSize = 25.dp,
+                                        showDisc = true,
+                                        iconSize = 19.dp,
                                     )
-                                    Spacer(Modifier.width(8.dp))
+                                    Spacer(Modifier.width(10.dp))
                                 }
                                 // While the lyrics are up the menu glyph becomes the share
                                 // entry: the same pick mode a long-press on a line opens,
@@ -3635,8 +3710,8 @@ fun NowPlayingScreen(
                                         Haptic.Tap
                                     },
                                     modifier = Modifier.menuAnchor(),
-                                    showDisc = false,
-                                    iconSize = 25.dp,
+                                    showDisc = true,
+                                    iconSize = 19.dp,
                                 )
                             }
                         }
@@ -3795,7 +3870,12 @@ fun NowPlayingScreen(
                     ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.onSizeChanged { size ->
+                        modifier = Modifier
+                            .graphicsLayer {
+                                alpha = controlsDockAlpha()
+                                compositingStrategy = CompositingStrategy.ModulateAlpha
+                            }
+                            .onSizeChanged { size ->
                             if (spotifyCanvasPresentation) {
                                 val measuredHeight = with(density) { size.height.toDp() }
                                 if (measuredHeight != spotifyCanvasDeckHeight) {

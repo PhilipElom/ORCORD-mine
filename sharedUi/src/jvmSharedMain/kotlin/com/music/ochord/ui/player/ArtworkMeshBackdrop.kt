@@ -456,6 +456,18 @@ enum class StyledBackdropMode {
     DARK_ADAPTIVE,
     LIGHT_ADAPTIVE,
     DUAL_ANGLE,
+    HORIZONTAL_SWEEP,
+    OPPOSITE_DIAGONAL,
+    RADIAL_SPOTLIGHT,
+    DUAL_CORNER_GLOW,
+    TOP_BLOOM,
+    BOTTOM_BLOOM,
+    SOFT_TRI_TONE,
+    HORIZON_SPLIT,
+    VIBRANT_VIVID,
+    WARM_SUNSET,
+    COOL_DEEP_FADE,
+    CINEMA_VIGNETTE,
 }
 
 private data class ThemeStops(
@@ -554,6 +566,151 @@ internal fun PlayerStyledBackdrop(
                     alpha = overallAlpha,
                 )
             }
+            StyledBackdropMode.HORIZONTAL_SWEEP -> {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        0f to dominant.appleTone(satScale = 1.02f, satCap = 0.80f, minL = 0.34f, maxL = 0.54f),
+                        0.52f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.29f, maxL = 0.49f),
+                        1f to secondary.appleTone(satScale = 1.02f, satCap = 0.80f, minL = 0.27f, maxL = 0.47f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.OPPOSITE_DIAGONAL -> {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        0f to secondary.appleTone(satScale = 1.04f, satCap = 0.82f, minL = 0.34f, maxL = 0.55f),
+                        0.52f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.29f, maxL = 0.48f),
+                        1f to dominant.appleTone(satScale = 1.02f, satCap = 0.82f, minL = 0.24f, maxL = 0.44f),
+                        start = androidx.compose.ui.geometry.Offset(0f, h),
+                        end = androidx.compose.ui.geometry.Offset(w, 0f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.RADIAL_SPOTLIGHT -> {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to light.appleTone(satScale = 1.0f, satCap = 0.78f, minL = 0.42f, maxL = 0.58f),
+                        0.55f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.27f, maxL = 0.44f),
+                        1f to bottom.appleTone(satScale = 0.90f, satCap = 0.70f, minL = 0.14f, maxL = 0.26f),
+                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.34f),
+                        radius = maxOf(w, h) * 0.82f,
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.DUAL_CORNER_GLOW -> {
+                drawRect(
+                    color = mid.appleTone(satScale = 0.94f, satCap = 0.72f, minL = 0.24f, maxL = 0.40f),
+                    alpha = overallAlpha,
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to dominant.appleTone(satScale = 1.05f, satCap = 0.82f, minL = 0.40f, maxL = 0.58f).copy(alpha = 0.78f),
+                        1f to Color.Transparent,
+                        center = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.12f),
+                        radius = maxOf(w, h) * 0.78f,
+                    ),
+                    alpha = overallAlpha,
+                )
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to secondary.appleTone(satScale = 1.04f, satCap = 0.80f, minL = 0.34f, maxL = 0.52f).copy(alpha = 0.76f),
+                        1f to Color.Transparent,
+                        center = androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.88f),
+                        radius = maxOf(w, h) * 0.82f,
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.TOP_BLOOM -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to light.appleTone(satScale = 1.0f, satCap = 0.80f, minL = 0.46f, maxL = 0.62f),
+                        0.45f to top.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.30f, maxL = 0.48f),
+                        1f to bottom.appleTone(satScale = 0.90f, satCap = 0.68f, minL = 0.17f, maxL = 0.30f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.BOTTOM_BLOOM -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to top.appleTone(satScale = 0.90f, satCap = 0.68f, minL = 0.18f, maxL = 0.32f),
+                        0.55f to mid.appleTone(satScale = 0.96f, satCap = 0.76f, minL = 0.28f, maxL = 0.46f),
+                        1f to bottom.appleTone(satScale = 1.04f, satCap = 0.82f, minL = 0.40f, maxL = 0.58f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.SOFT_TRI_TONE -> {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        0f to top.appleTone(satScale = 0.96f, satCap = 0.74f, minL = 0.36f, maxL = 0.54f),
+                        0.50f to dominant.appleTone(satScale = 1.0f, satCap = 0.78f, minL = 0.30f, maxL = 0.48f),
+                        1f to secondary.appleTone(satScale = 0.96f, satCap = 0.74f, minL = 0.24f, maxL = 0.42f),
+                        start = androidx.compose.ui.geometry.Offset(w * 0.2f, 0f),
+                        end = androidx.compose.ui.geometry.Offset(w * 0.8f, h),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.HORIZON_SPLIT -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to top.appleTone(satScale = 1.0f, satCap = 0.80f, minL = 0.38f, maxL = 0.55f),
+                        0.46f to top.appleTone(satScale = 0.98f, satCap = 0.78f, minL = 0.32f, maxL = 0.49f),
+                        0.58f to bottom.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.24f, maxL = 0.40f),
+                        1f to bottom.appleTone(satScale = 0.92f, satCap = 0.70f, minL = 0.16f, maxL = 0.30f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.VIBRANT_VIVID -> {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        0f to dominant.appleTone(satScale = 1.18f, satCap = 0.88f, minL = 0.40f, maxL = 0.58f),
+                        0.48f to top.appleTone(satScale = 1.14f, satCap = 0.86f, minL = 0.35f, maxL = 0.54f),
+                        1f to secondary.appleTone(satScale = 1.16f, satCap = 0.86f, minL = 0.28f, maxL = 0.48f),
+                        start = androidx.compose.ui.geometry.Offset(0f, 0f),
+                        end = androidx.compose.ui.geometry.Offset(w * 0.65f, h),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.WARM_SUNSET -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to light.shiftHue(hueDelta = -12f).appleTone(satScale = 1.06f, satCap = 0.80f, minL = 0.42f, maxL = 0.58f),
+                        0.52f to dominant.shiftHue(hueDelta = -6f).appleTone(satScale = 1.02f, satCap = 0.78f, minL = 0.31f, maxL = 0.47f),
+                        1f to bottom.appleTone(satScale = 0.92f, satCap = 0.70f, minL = 0.18f, maxL = 0.32f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.COOL_DEEP_FADE -> {
+                drawRect(
+                    brush = Brush.verticalGradient(
+                        0f to mid.shiftHue(hueDelta = 12f).appleTone(satScale = 0.88f, satCap = 0.64f, minL = 0.28f, maxL = 0.42f),
+                        0.55f to dominant.shiftHue(hueDelta = 10f).appleTone(satScale = 0.82f, satCap = 0.58f, minL = 0.18f, maxL = 0.30f),
+                        1f to bottom.appleTone(satScale = 0.68f, satCap = 0.46f, minL = 0.10f, maxL = 0.18f),
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
+            StyledBackdropMode.CINEMA_VIGNETTE -> {
+                drawRect(
+                    brush = Brush.radialGradient(
+                        0f to mid.appleTone(satScale = 0.98f, satCap = 0.74f, minL = 0.36f, maxL = 0.50f),
+                        0.58f to dominant.appleTone(satScale = 0.94f, satCap = 0.70f, minL = 0.22f, maxL = 0.36f),
+                        1f to Color.Black.copy(alpha = 0.90f),
+                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.42f),
+                        radius = maxOf(w, h) * 0.92f,
+                    ),
+                    alpha = overallAlpha,
+                )
+            }
         }
     }
 }
@@ -627,6 +784,14 @@ private fun Color.appleTone(satScale: Float, satCap: Float, minL: Float, maxL: F
         hsl[1] = (hsl[1] * satScale).coerceAtMost(satCap)
     }
     hsl[2] = hsl[2].coerceIn(minL, maxL)
+    return Color(ColorUtils.HSLToColor(hsl))
+}
+
+private fun Color.shiftHue(hueDelta: Float): Color {
+    val hsl = hslArray()
+    if (hsl[1] >= 0.06f) {
+        hsl[0] = (hsl[0] + hueDelta + 360f) % 360f
+    }
     return Color(ColorUtils.HSLToColor(hsl))
 }
 

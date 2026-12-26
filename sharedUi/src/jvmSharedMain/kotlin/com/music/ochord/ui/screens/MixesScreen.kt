@@ -1,6 +1,7 @@
 package com.music.ochord.ui.screens
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -44,7 +46,7 @@ import com.music.ochord.data.model.ShelfItem
 import com.music.ochord.data.model.UiState
 import com.music.ochord.data.model.artworkAt
 import com.music.ochord.sharedui.resources.Res
-import com.music.ochord.sharedui.resources.ic_logo
+import com.music.ochord.sharedui.resources.ochord_silver_logo
 import com.music.ochord.sharedui.resources.mixes_none
 import com.music.ochord.sharedui.resources.mixes_yours
 import com.music.ochord.sharedui.resources.retry
@@ -100,23 +102,33 @@ fun MixesScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
+            contentPadding = if (title != null) {
+                PaddingValues(
+                    top = (contentPadding.calculateTopPadding() - 52.dp).coerceAtLeast(0.dp),
+                    bottom = contentPadding.calculateBottomPadding(),
+                )
+            } else {
+                contentPadding
+            },
         ) {
             if (title != null) {
                 item(key = "title") {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.displayLarge,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        // Explore's exact spacing, so the heading stays put when
-                        // switching between the tabs that carry one.
-                        modifier = Modifier.padding(
-                            start = PAGE_GUTTER,
-                            end = PAGE_GUTTER,
-                            top = 8.dp,
-                            bottom = 14.dp,
-                        ),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .padding(start = PAGE_GUTTER, end = 64.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Text(
+                            text = title,
+                            style = MaterialTheme.typography.displayLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
                 }
             }
             // Every mix here is made from an account's listening; signed out
@@ -258,10 +270,10 @@ private fun StationTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    painter = painterResource(Res.drawable.ic_logo),
+                Image(
+                    painter = painterResource(Res.drawable.ochord_silver_logo),
                     contentDescription = null,
-                    tint = Color.White,
+                    contentScale = ContentScale.Fit,
                     modifier = Modifier
                         .fillMaxWidth(TILE_LOGO_FRACTION)
                         .aspectRatio(LOGO_ASPECT),
@@ -493,8 +505,8 @@ private const val TILE_VEIL_ALPHA = 0.18f
 /** The mark's width against the tile's. */
 private const val TILE_LOGO_FRACTION = 0.42f
 
-/** ic_logo's viewport, 730 x 484 — see HomeTitle. */
-private const val LOGO_ASPECT = 730f / 484f
+/** Square aspect for ochord_silver_logo.png (256x256). */
+private const val LOGO_ASPECT = 1f
 
 /** One fixed width on every screen; about one and a half Home cards. */
 private val FEATURE_CARD_WIDTH = 240.dp

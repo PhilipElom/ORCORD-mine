@@ -44,6 +44,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
@@ -86,18 +87,10 @@ import kotlin.math.sqrt
  * The transport buttons' touch target. Material's default 48dp is what a bar
  * this slim is really made of, so it sets the height on its own.
  */
-private val GLYPH_SLOT = 40.dp
+private val GLYPH_SLOT = 42.dp
 
-/**
- * The play and skip glyphs themselves.
- *
- * Deliberately grown inside [GLYPH_SLOT] rather than by growing the slot: the
- * slot is level with the 40dp artwork opposite it, and it is the taller of the
- * two that sets the row's height — so a bigger slot would make the whole bar
- * taller, which is not what a bigger glyph is being asked for. At 32 there is
- * still 4dp of clearance to the slot's edge on every side.
- */
-private val GLYPH_SIZE = 32.dp
+/** Larger, bolder play/pause glyph inside [GLYPH_SLOT] matching Apple Music's mini-player. */
+private val GLYPH_SIZE = 35.dp
 
 /** The spinner that stands in for the play glyph, kept in proportion to it. */
 private val SPINNER_SIZE = 22.dp
@@ -357,11 +350,18 @@ fun MiniPlayer(
     autoMixArtwork: (@Composable (String?, Modifier) -> Unit)? = null,
 ) {
     val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
+    val isLight = MaterialTheme.colorScheme.background.luminance() >= 0.5f
+    val rimColor = Color.White.copy(alpha = (if (isLight) 0.65f else 0.45f) * rimBrightness)
     val widthFraction by AppSettings.miniPlayerWidthFraction.collectAsStateWithLifecycle()
     val miniHeightDp by AppSettings.miniPlayerHeightDp.collectAsStateWithLifecycle()
+    val artSizeDp by AppSettings.miniPlayerArtSizeDp.collectAsStateWithLifecycle()
+    val artSize = artSizeDp.dp
+    val effectiveBarHeightDp = maxOf(miniHeightDp, artSizeDp + 8)
     val artStyle by AppSettings.miniPlayerArtStyle.collectAsStateWithLifecycle()
     val spinningArt by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
-    val artShape = miniPlayerArtShape(artStyle)
+    val artShape = miniPlayerArtShape(artStyle, artSize)
     val haptics = rememberHaptics()
     val nextMotion = rememberPlayerSkipMotion(active = animationsActive, reduceMotion = false)
     val playPauseMotion = rememberPlayerPlayPauseMotion(
@@ -374,10 +374,27 @@ fun MiniPlayer(
     // a pill instead of a rounded rectangle. Same idiom as [FloatingBottomBar]
     // directly below it, so the two shapes are the same family.
     val shape = RoundedCornerShape(percent = 50)
+    // Stay hidden while the expanded player owns the screen, then smoothly
+    // cross-fade in as the shrinking cover art docks into the 40dp slot.
+    // Synchronized top/bottom split transition: as the Main Player opens, the
+    // Mini-Player glides smoothly upward and fades out simultaneously with the
+    // Navigation Bar gliding downward; reversing cleanly on collapse.
+    // Geometry stays stationary (GPU graphicsLayer only) so dock coordinates never drift.
+    val slideUpPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
+    val miniReveal: () -> Float = {
+        val open = dock?.openFraction() ?: 0f
+        val x = ((0.55f - open) / 0.55f).coerceIn(0f, 1f)
+        x * x * (3f - 2f * x)
+    }
     Box(
         modifier = modifier
             .padding(horizontal = BAR_GUTTER)
             .fillMaxWidth(widthFraction)
+            .graphicsLayer {
+                val r = miniReveal()
+                alpha = r
+                translationY = -(1f - r) * slideUpPx
+            }
             // Ahead of the surface, so a pull lifts the whole of it, frost and all.
             .miniPlayerGestures(
                 pull = pull,
@@ -395,15 +412,23 @@ fun MiniPlayer(
             .clip(shape)
             .then(
                 if (reduceDynamicBlur) {
-                    Modifier.background(MaterialTheme.colorScheme.surface)
+                    Modifier.background(if (isLight) Color.White else MaterialTheme.colorScheme.surface)
                 } else {
-                    Modifier.optimizedHazeEffect(
-                        state = hazeState,
-                        style = HazeMaterials.thin(MaterialTheme.colorScheme.surface),
+                    Modifier.deepFrostedGlass(
+                        shape = shape,
+                        isLight = isLight,
+                        opacity = barOpacity,
+                        hazeState = hazeState,
                     )
                 },
             )
-            .border(0.5.dp, Color.White.copy(alpha = 0.10f), shape)
+            .then(
+                if (rimBrightness > 0.01f) {
+                    Modifier.border(0.75.dp, rimColor, shape)
+                } else {
+                    Modifier
+                },
+            )
             // Deliberately silent: the whole bar is the target, so it catches
             // stray taps meant for the page behind it, and the sheet rising is
             // its own confirmation. The glyphs on it still buzz.
@@ -412,17 +437,17 @@ fun MiniPlayer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = miniHeightDp.dp)
+                .heightIn(min = effectiveBarHeightDp.dp)
                 .padding(
                     horizontal = ROW_PADDING_HORIZONTAL,
-                    vertical = ((miniHeightDp - 40) / 2f).coerceAtLeast(4f).dp,
+                    vertical = ((effectiveBarHeightDp - artSizeDp) / 2f).coerceAtLeast(4f).dp,
                 ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .playerDockArt(dock, miniPlayerArtCorner(artStyle))
+                    .size(artSize)
+                    .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
                     .clip(artShape)
                     .thumbnailBorder(artShape)
                     .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -439,14 +464,20 @@ fun MiniPlayer(
                 // out at its end, as on the glass bar's mini player.
                 ExplicitSongTitle(
                     song = song,
-                    style = MaterialTheme.typography.titleMedium,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = androidx.compose.ui.unit.TextUnit(17f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    ),
                     color = MaterialTheme.colorScheme.onBackground,
                     badgeColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     fadeOverflow = true,
                 )
                 FadingLine(
                     text = song.artist,
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium.copy(
+                        fontSize = androidx.compose.ui.unit.TextUnit(12f, androidx.compose.ui.unit.TextUnitType.Sp),
+                        lineHeight = androidx.compose.ui.unit.TextUnit(15f, androidx.compose.ui.unit.TextUnitType.Sp),
+                    ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -501,18 +532,18 @@ fun MiniPlayer(
     }
 }
 
-internal fun miniPlayerArtCorner(style: MiniPlayerArtStyle): Dp = when (style) {
-    MiniPlayerArtStyle.ROUNDED -> ART_CORNER
-    MiniPlayerArtStyle.CIRCLE -> 20.dp
-    MiniPlayerArtStyle.SQUIRCLE -> 13.dp
+internal fun miniPlayerArtCorner(style: MiniPlayerArtStyle, artSize: Dp = 40.dp): Dp = when (style) {
+    MiniPlayerArtStyle.ROUNDED -> artSize * 0.20f
+    MiniPlayerArtStyle.CIRCLE -> artSize / 2f
+    MiniPlayerArtStyle.SQUIRCLE -> artSize * 0.325f
     MiniPlayerArtStyle.SHARP -> 2.dp
-    MiniPlayerArtStyle.SOFT_PILL -> 16.dp
+    MiniPlayerArtStyle.SOFT_PILL -> artSize * 0.36f
 }
 
-internal fun miniPlayerArtShape(style: MiniPlayerArtStyle) = when (style) {
-    MiniPlayerArtStyle.ROUNDED -> RoundedCornerShape(ART_CORNER)
+internal fun miniPlayerArtShape(style: MiniPlayerArtStyle, artSize: Dp = 40.dp) = when (style) {
+    MiniPlayerArtStyle.ROUNDED -> RoundedCornerShape(artSize * 0.20f)
     MiniPlayerArtStyle.CIRCLE -> CircleShape
-    MiniPlayerArtStyle.SQUIRCLE -> RoundedCornerShape(13.dp)
+    MiniPlayerArtStyle.SQUIRCLE -> RoundedCornerShape(artSize * 0.325f)
     MiniPlayerArtStyle.SHARP -> RoundedCornerShape(2.dp)
     MiniPlayerArtStyle.SOFT_PILL -> RoundedCornerShape(percent = 36)
 }
@@ -570,4 +601,4 @@ internal fun MiniPlayerNextGlyph(tint: Color, motion: PlayerSkipMotion) {
     )
 }
 
-private val NEXT_GLYPH_SIZE = 25.dp
+private val NEXT_GLYPH_SIZE = 28.dp

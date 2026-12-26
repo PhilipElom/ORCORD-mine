@@ -92,9 +92,7 @@ object PlaylistLinkParser {
     private fun parseAppleMusic(url: String): ParsedPlaylist {
         val html = fetchHtml(url)
         val ogTitle = extractMeta(html, "og:title")
-            ?.replace(Regex("""\s*[—–-]\s*Apple Music.*$""", RegexOption.IGNORE_CASE), "")
-            ?.replace(Regex("""^Listen to\s+""", RegexOption.IGNORE_CASE), "")
-            ?.trim()
+            ?.let(::cleanImportedPlaylistTitle)
             ?.takeIf { it.isNotBlank() }
         val ogImage = extractMeta(html, "og:image")?.takeIf { it.isNotBlank() }
 
@@ -139,7 +137,8 @@ object PlaylistLinkParser {
             error("No tracks found on this Apple Music page. Make sure the playlist is public.")
         }
 
-        val title = (serializedTitle ?: ldTitle ?: ogTitle ?: "Apple Music Playlist").decodeHtml()
+        val rawTitle = (serializedTitle ?: ldTitle ?: ogTitle ?: "Apple Music Playlist").decodeHtml()
+        val title = cleanImportedPlaylistTitle(rawTitle).ifBlank { "Apple Music Playlist" }
         val art = serializedArt ?: ldArt ?: ogImage
         return ParsedPlaylist(
             title = title,
@@ -148,6 +147,22 @@ object PlaylistLinkParser {
             sourceName = "Apple Music",
         )
     }
+
+    /**
+     * Strips trailing source/owner suffixes from imported playlist titles so
+     * `"Soul Healing by Mohammad Aajib on Apple Music"` becomes `"Soul Healing"`
+     * and `"Ankit by Mohammad Aajib on Apple Music"` becomes `"Ankit"`.
+     */
+    internal fun cleanImportedPlaylistTitle(raw: String): String =
+        raw.trim()
+            .replace(Regex("""^Listen to\s+""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+by\s+.+?\s+on\s+Apple\s+Music.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s+on\s+Apple\s+Music.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*[—–\-|]\s*Apple\s+Music.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*-\s*playlist\s+by\s+.+?\s*\|\s*Spotify.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*\|\s*Spotify.*$""", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("""\s*[—–\-|]\s*YouTube(?:\s+Music)?.*$""", RegexOption.IGNORE_CASE), "")
+            .trim()
 
     private fun extractAppleServerData(
         root: JsonElement,

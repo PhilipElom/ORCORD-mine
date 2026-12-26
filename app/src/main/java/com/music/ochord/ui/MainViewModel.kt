@@ -1,9 +1,11 @@
 package com.music.ochord.ui
 
 import android.app.Application
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.music.ochord.R
+import com.music.ochord.data.PlaylistCovers
 import com.music.ochord.auth.AuthStore
 import com.music.ochord.auth.SignedIn
 import com.music.ochord.auth.GoogleAccountSession
@@ -282,6 +284,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Every track in the Local Music folder, read when the Library source is picked. */
     private val _librarySongs = MutableStateFlow<UiState<List<Song>>>(UiState.Loading)
+    val localLibrarySongs: StateFlow<UiState<List<Song>>> = _librarySongs.asStateFlow()
 
     /**
      * The Library source's answer for the current query: the Local Music
@@ -757,24 +760,67 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         LikeState.set(videoId, status)
         com.music.ochord.connect.LanConnect.announceLike(videoId, status)
         viewModelScope.launch {
-            YtMusicRepository.rate(videoId, status).fold(
+            val resolvedId = if (
+                status == LikeStatus.LIKE &&
+                !com.music.ochord.data.spotify.isSyncableYoutubeId(videoId)
+            ) {
+                val song = findSongByVideoId(videoId)
+                val yt = song?.let { resolveToYoutubeSong(it) }
+                if (yt == null) {
+                    LikeState.set(videoId, previous)
+                    com.music.ochord.connect.LanConnect.announceLike(videoId, previous)
+                    return@launch
+                }
+                yt.videoId
+            } else {
+                videoId
+            }
+            if (resolvedId != videoId) {
+                LikeState.set(resolvedId, status)
+                com.music.ochord.connect.LanConnect.announceLike(resolvedId, status)
+            }
+            YtMusicRepository.rate(resolvedId, status).fold(
                 onSuccess = {
                     // Liked Music is now out of date either way.
                     libraryStale = true
-                    if (status != LikeStatus.LIKE) dropFromLikedLists(videoId)
+                    if (status != LikeStatus.LIKE) dropFromLikedLists(resolvedId)
                     // Clearing the heart means forgetting the song, not
                     // demoting it — see [forgetFromLibrary].
                     val unliked = previous == LikeStatus.LIKE &&
                         status == LikeStatus.INDIFFERENT
-                    if (unliked) forgetFromLibrary(videoId)
+                    if (unliked) forgetFromLibrary(resolvedId)
                 },
                 onFailure = {
                     LikeState.set(videoId, previous)
                     com.music.ochord.connect.LanConnect.announceLike(videoId, previous)
+                    if (resolvedId != videoId) {
+                        LikeState.set(resolvedId, LikeStatus.INDIFFERENT)
+                    }
                 },
             )
         }
     }
+
+    private fun findSongByVideoId(videoId: String): Song? {
+        _detailStack.value.forEach { page ->
+            (page.songs as? UiState.Success)?.data?.firstOrNull { it.videoId == videoId }?.let { return it }
+            page.suggestedSongs.firstOrNull { it.videoId == videoId }?.let { return it }
+        }
+        com.music.ochord.data.spotify.LocalPlaylistStore.playlists.value.forEach { pl ->
+            pl.songs.firstOrNull { it.videoId == videoId }?.let { return it }
+        }
+        (_library.value as? UiState.Success)?.data?.likedSongs?.firstOrNull { it.videoId == videoId }?.let { return it }
+        return null
+    }
+
+    private suspend fun resolveToYoutubeSong(song: Song): Song? =
+        when (
+            val res = com.music.ochord.data.importplaylist.PlaylistImportManager
+                .resolveYoutubeSongForAction(song, allowAuthFallback = authStore.isSignedIn)
+        ) {
+            is com.music.ochord.data.importplaylist.YoutubeResolveResult.Found -> res.song
+            else -> null
+        }
 
     /**
      * Takes an un-liked track out of the library as well, and reports whether
@@ -830,6 +876,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 page.copy(songs = UiState.Success(songs.filterNot { it.videoId == videoId }))
             }
         }
+        viewModelScope.launch {
+            Downloads.removeTrackFromCollectionAndPrune(
+                getApplication(),
+                YtMusicRepository.LIKED_MUSIC,
+                videoId,
+            )
+        }
     }
 
     /** The heart: liked becomes neutral, anything else becomes liked. */
@@ -867,15 +920,82 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun toggleLibrary(browseId: String) {
         if (!requireSignIn()) return
-        val current = _detailStack.value.firstOrNull { it.browseId == browseId }?.library ?: return
-        val target = !current.saved
-        setSavedOnPage(browseId, target)
+        val page = _detailStack.value.firstOrNull { it.browseId == browseId }
+        val current = page?.library
+        val playlistId = current?.playlistId ?: browseId.removePrefix("VL")
+        val target = !(current?.saved ?: false)
+        setSavedOnPage(browseId, target, playlistId)
         viewModelScope.launch {
-            if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
-                // The Library tab's Albums/Playlists shelf is now out of date.
+            val result = YtMusicRepository.setSaved(playlistId, target)
+            if (result.isSuccess) {
                 libraryStale = true
+                fetchLibrary(listenerKey())
             } else {
-                setSavedOnPage(browseId, current.saved)
+                setSavedOnPage(browseId, current?.saved ?: false, playlistId)
+            }
+        }
+    }
+
+    /**
+     * Saves a public/community playlist permanently to the signed-in YouTube
+     * Music account (and updates any open detail page optimistically).
+     */
+    fun savePlaylistToLibrary(
+        browseId: String,
+        playlistId: String? = null,
+        onComplete: (Result<Unit>) -> Unit = {},
+    ) {
+        if (!requireSignIn()) {
+            onComplete(Result.failure(IllegalStateException("Sign in to YouTube Music to save playlists")))
+            return
+        }
+        val targetId = (playlistId ?: browseId).removePrefix("VL").trim()
+        if (targetId.isBlank()) {
+            onComplete(Result.failure(IllegalArgumentException("Invalid playlist id")))
+            return
+        }
+        setSavedOnPage(browseId, true, targetId)
+        viewModelScope.launch {
+            val result = YtMusicRepository.setSaved(targetId, true)
+            if (result.isSuccess) {
+                libraryStale = true
+                fetchLibrary(listenerKey())
+                onComplete(Result.success(Unit))
+            } else {
+                setSavedOnPage(browseId, false, targetId)
+                onComplete(Result.failure(result.exceptionOrNull() ?: Exception("Couldn't save playlist")))
+            }
+        }
+    }
+
+    /**
+     * Removes a saved (non-owned) public/community playlist from the user's
+     * YouTube Music Library so it reverts to showing the `+` Add button.
+     */
+    fun removePlaylistFromLibrary(
+        browseId: String,
+        playlistId: String? = null,
+        onComplete: (Result<Unit>) -> Unit = {},
+    ) {
+        if (!requireSignIn()) {
+            onComplete(Result.failure(IllegalStateException("Sign in to YouTube Music first")))
+            return
+        }
+        val targetId = (playlistId ?: browseId).removePrefix("VL").trim()
+        if (targetId.isBlank()) {
+            onComplete(Result.failure(IllegalArgumentException("Invalid playlist id")))
+            return
+        }
+        setSavedOnPage(browseId, false, targetId)
+        viewModelScope.launch {
+            val result = YtMusicRepository.setSaved(targetId, false)
+            if (result.isSuccess) {
+                libraryStale = true
+                fetchLibrary(listenerKey())
+                onComplete(Result.success(Unit))
+            } else {
+                setSavedOnPage(browseId, true, targetId)
+                onComplete(Result.failure(result.exceptionOrNull() ?: Exception("Couldn't remove playlist")))
             }
         }
     }
@@ -919,13 +1039,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * Restates whether a page is saved. By id rather than by index: the user may
      * have pushed or popped pages while the write was in flight.
      */
-    private fun setSavedOnPage(browseId: String, saved: Boolean) {
+    private fun setSavedOnPage(browseId: String, saved: Boolean, fallbackPlaylistId: String? = null) {
         _detailStack.value = _detailStack.value.map { page ->
-            val library = page.library
-            if (page.browseId != browseId || library == null) {
+            if (page.browseId != browseId) {
                 page
             } else {
-                page.copy(library = library.copy(saved = saved))
+                val library = page.library
+                if (library != null) {
+                    page.copy(library = library.copy(saved = saved))
+                } else if (fallbackPlaylistId != null) {
+                    page.copy(library = LibraryState(playlistId = fallbackPlaylistId, saved = saved))
+                } else {
+                    page
+                }
             }
         }
     }
@@ -1091,13 +1217,62 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var failedCount = 0
             val uniqueSongs = songs.distinctBy { it.videoId }
             playlists.forEach { playlist ->
+                if (com.music.ochord.ui.components.isFavouriteSongsId(playlist.playlistId)) {
+                    val newlyLiked = mutableListOf<Song>()
+                    for (song in uniqueSongs) {
+                        val target = resolveToYoutubeSong(song)
+                        if (target == null) {
+                            failedCount++
+                            continue
+                        }
+                        if (likeStatusOf(target.videoId) == LikeStatus.LIKE) {
+                            alreadyThereCount++
+                            continue
+                        }
+                        YtMusicRepository.rate(target.videoId, LikeStatus.LIKE).fold(
+                            onSuccess = {
+                                libraryStale = true
+                                LikeState.set(target.videoId, LikeStatus.LIKE)
+                                com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
+                                newlyLiked.add(target)
+                                appendToOpenPlaylist(playlist.browseId, target, null)
+                                addedCount++
+                            },
+                            onFailure = { failedCount++ },
+                        )
+                    }
+                    if (newlyLiked.isNotEmpty()) {
+                        val lib = (_library.value as? UiState.Success)?.data
+                        if (lib != null) {
+                            _library.value = UiState.Success(
+                                lib.copy(likedSongs = (newlyLiked + lib.likedSongs).distinctBy { it.videoId }),
+                            )
+                        }
+                    }
+                    return@forEach
+                }
                 val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
                     ?.songs as? UiState.Success)?.data
                 val known = openSongs ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-                val knownIds = known?.mapTo(HashSet()) { it.videoId }
-                val missing = uniqueSongs.filterNot { it.videoId in knownIds.orEmpty() }
-                alreadyThereCount += uniqueSongs.size - missing.size
-                missing.chunked(50).forEach { chunk ->
+                val knownIds = known?.mapTo(HashSet()) { it.videoId } ?: HashSet()
+                val resolvedMissing = mutableListOf<Song>()
+                for (song in uniqueSongs) {
+                    if (song.videoId in knownIds) {
+                        alreadyThereCount++
+                        continue
+                    }
+                    val target = resolveToYoutubeSong(song)
+                    if (target == null) {
+                        failedCount++
+                        continue
+                    }
+                    if (target.videoId in knownIds || resolvedMissing.any { it.videoId == target.videoId }) {
+                        alreadyThereCount++
+                        continue
+                    }
+                    resolvedMissing.add(target)
+                }
+                resolvedMissing.chunked(50).forEach { chunk ->
                     YtMusicRepository.addToPlaylist(playlist.playlistId, chunk.map { it.videoId }).fold(
                         onSuccess = { returned ->
                             libraryStale = true
@@ -1105,6 +1280,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             chunk.forEach { song ->
                                 appendToOpenPlaylist(playlist.browseId, song, returned[song.videoId])
                             }
+                            maybeAutoDownloadIfPinned(playlist.browseId, playlist.title, chunk)
                         },
                         onFailure = { failedCount += chunk.size },
                     )
@@ -1117,18 +1293,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private enum class AddOutcome { ADDED, ALREADY_THERE, FAILED }
 
     private suspend fun addOne(playlist: UserPlaylist, song: Song): AddOutcome {
+        val target = resolveToYoutubeSong(song) ?: return AddOutcome.FAILED
+        if (com.music.ochord.ui.components.isFavouriteSongsId(playlist.playlistId)) {
+            if (likeStatusOf(target.videoId) == LikeStatus.LIKE) return AddOutcome.ALREADY_THERE
+            return YtMusicRepository.rate(target.videoId, LikeStatus.LIKE).fold(
+                onSuccess = {
+                    libraryStale = true
+                    LikeState.set(target.videoId, LikeStatus.LIKE)
+                    com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
+                    appendToOpenPlaylist(playlist.browseId, target, null)
+                    val lib = (_library.value as? UiState.Success)?.data
+                    if (lib != null) {
+                        _library.value = UiState.Success(
+                            lib.copy(likedSongs = (listOf(target) + lib.likedSongs).distinctBy { it.videoId }),
+                        )
+                    }
+                    AddOutcome.ADDED
+                },
+                onFailure = { AddOutcome.FAILED },
+            )
+        }
         val openSongs = (_detailStack.value.firstOrNull { it.browseId == playlist.browseId }
             ?.songs as? UiState.Success)?.data
         val known = openSongs
             ?: YtMusicRepository.allSongs(playlist.browseId).getOrNull()
-        if (known?.any { it.videoId == song.videoId } == true) return AddOutcome.ALREADY_THERE
-        return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(song.videoId)).fold(
+        if (known?.any { it.videoId == target.videoId } == true) return AddOutcome.ALREADY_THERE
+        return YtMusicRepository.addToPlaylist(playlist.playlistId, listOf(target.videoId)).fold(
             onSuccess = { added ->
                 libraryStale = true
                 // The playlist's page may be open behind the picker — it is
                 // reachable from a row's own menu on it — so the track goes
                 // into it for the same reason [addSuggestedSong] does.
-                appendToOpenPlaylist(playlist.browseId, song, added[song.videoId])
+                appendToOpenPlaylist(playlist.browseId, target, added[target.videoId])
+                maybeAutoDownloadIfPinned(playlist.browseId, playlist.title, listOf(target))
                 AddOutcome.ADDED
             },
             onFailure = { AddOutcome.FAILED },
@@ -1140,7 +1337,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * track's menu — one request, so it can't half-succeed into an empty
      * playlist the user has to add to again.
      */
-    fun createPlaylist(title: String, privacy: PlaylistPrivacy, song: Song? = null) {
+    fun createPlaylist(
+        title: String,
+        privacy: PlaylistPrivacy,
+        song: Song? = null,
+        coverUri: Uri? = null,
+    ) {
         if (!requireSignIn()) return
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
         viewModelScope.launch {
@@ -1150,11 +1352,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 videoIds = listOfNotNull(song?.videoId),
             ).fold(
                 onSuccess = { playlistId ->
+                    val savedCover = coverUri?.let {
+                        PlaylistCovers.save(getApplication(), playlistId, it)
+                    }
                     publishCreatedPlaylist(
                         playlistId = playlistId,
                         title = name,
                         subtitle = if (song != null) "1 song" else "",
-                        thumbnailUrl = song?.thumbnailUrl,
+                        thumbnailUrl = savedCover ?: song?.thumbnailUrl,
                     )
                 },
                 onFailure = {},
@@ -1252,58 +1457,246 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun registerSyncedPlaylist(
+        remotePlaylistId: String,
+        title: String,
+        songCount: Int,
+        thumbnailUrl: String?,
+    ) {
+        val subtitle = getApplication<Application>().resources.getQuantityString(
+            R.plurals.song_count_plural, songCount, songCount,
+        )
+        publishCreatedPlaylist(
+            playlistId = remotePlaylistId.removePrefix("VL"),
+            title = title,
+            subtitle = subtitle,
+            thumbnailUrl = thumbnailUrl,
+        )
+    }
+
+    fun syncLocalPlaylistToYouTube(
+        browseId: String,
+        onComplete: (com.music.ochord.data.importplaylist.PlaylistSyncResult) -> Unit = {},
+    ) {
+        if (!requireSignIn()) return
+        viewModelScope.launch {
+            val result = com.music.ochord.data.importplaylist.PlaylistImportManager.syncLocalPlaylistToYouTube(
+                idOrBrowseId = browseId,
+                allowAuthFallback = true,
+                onRemoteSynced = { remoteId, title, count, thumb ->
+                    registerSyncedPlaylist(remoteId, title, count, thumb)
+                },
+            )
+            // Push newly resolved YouTube videoIds into the open playlist page immediately.
+            com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { refreshed ->
+                _detailStack.value = _detailStack.value.map { page ->
+                    if (page.browseId == refreshed.browseId) {
+                        page.copy(songs = UiState.Success(refreshed.songs.withArtwork(page.thumbnailUrl)))
+                    } else {
+                        page
+                    }
+                }
+            }
+            if (result.remotePlaylistId != null) {
+                libraryStale = true
+            }
+            onComplete(result)
+        }
+    }
+
+    fun renameRemotePlaylistById(remotePlaylistId: String, title: String) {
+        if (!authStore.isSignedIn) return
+        val cleanId = remotePlaylistId.removePrefix("VL").trim()
+        val name = title.trim()
+        if (cleanId.isBlank() || name.isBlank()) return
+        viewModelScope.launch {
+            YtMusicRepository.renamePlaylist(cleanId, name).onSuccess {
+                _playlists.value = _playlists.value.map {
+                    if (it.playlistId == cleanId) it.copy(title = name) else it
+                }
+                editPlaylistShelf { items ->
+                    items.map { if (it.browseId == "VL$cleanId") it.copy(title = name) else it }
+                }
+                libraryStale = true
+            }
+        }
+    }
+
+    private fun normalizePlaylistKey(id: String): String =
+        id.removePrefix("local:playlist:").removePrefix("VL").trim()
+
+    private fun isNotFoundOrDeletedError(error: Throwable?): Boolean {
+        val msg = error?.message?.trim().orEmpty()
+        if (msg.isBlank()) return false
+        return msg.contains("404") ||
+            msg.contains("not found", true) ||
+            msg.contains("does not exist", true) ||
+            msg.contains("deleted", true) ||
+            msg.contains("unavailable", true) ||
+            msg.contains("invalid", true)
+    }
+
+    /**
+     * Removes local traces of ONLY the exact playlist id(s) passed in:
+     * never expands a local record into its linked remote playlist, and never
+     * matches by playlist title or import URL.
+     */
+    fun cleanupDeletedPlaylistLocally(vararg rawIds: String) {
+        val keys = rawIds
+            .map(::normalizePlaylistKey)
+            .filter { it.isNotBlank() }
+            .toSet()
+        if (keys.isEmpty()) return
+
+        _playlists.value = _playlists.value.filterNot { normalizePlaylistKey(it.playlistId) in keys }
+        editPlaylistShelf { items ->
+            items.filterNot { it.browseId != null && normalizePlaylistKey(it.browseId!!) in keys }
+        }
+        _detailStack.value = _detailStack.value.filterNot { normalizePlaylistKey(it.browseId) in keys }
+        navigator.onDetailStackShrunk(_detailStack.value.size)
+        _playlistOwned.value = _playlistOwned.value.filterKeys { normalizePlaylistKey(it) !in keys }
+        _playlistOrphaned.value = _playlistOrphaned.value.filterNotTo(mutableSetOf()) {
+            normalizePlaylistKey(it) in keys
+        }
+
+        val app = getApplication<Application>()
+        keys.forEach { key ->
+            com.music.ochord.data.settings.AppSettings.removePinnedPlaylist(key)
+            com.music.ochord.data.PlaylistCovers.delete(app, key, "VL$key", "local:playlist:$key")
+            com.music.ochord.data.spotify.LocalPlaylistStore.deletePlaylist(key)
+        }
+        val matchingDownloads = Downloads.collections.value.keys.filter {
+            normalizePlaylistKey(it) in keys
+        }
+        if (matchingDownloads.isNotEmpty()) {
+            viewModelScope.launch {
+                matchingDownloads.forEach { colId -> Downloads.deleteCollection(app, colId) }
+            }
+        }
+        libraryStale = true
+    }
+
+    /**
+     * Deletes ONLY the exact selected playlist:
+     * - Selecting an unsynced `local:playlist:...` copy removes only that local
+     *   record (never deletes any separate remote YouTube Music playlist).
+     * - Selecting a synced remote `VL...` playlist deletes that remote playlist
+     *   and unlinks its local metadata record.
+     */
+    fun deleteImportedPlaylist(
+        playlist: com.music.ochord.data.spotify.LocalPlaylist,
+        selectedBrowseId: String = playlist.browseId,
+        onComplete: (String?) -> Unit = {},
+    ) {
+        if (selectedBrowseId.startsWith("local:playlist:")) {
+            cleanupDeletedPlaylistLocally(playlist.browseId, playlist.id)
+            onComplete(null)
+            return
+        }
+        val remoteId = normalizePlaylistKey(selectedBrowseId)
+            .takeIf { it.isNotBlank() }
+            ?: playlist.remotePlaylistId?.removePrefix("VL")?.trim()?.takeIf { it.isNotBlank() }
+        if (remoteId != null) {
+            com.music.ochord.data.spotify.LocalPlaylistStore.unlinkRemotePlaylist(remoteId)
+            cleanupDeletedPlaylistLocally(remoteId, "VL$remoteId")
+            deleteRemotePlaylistById(remoteId, onComplete)
+        } else {
+            cleanupDeletedPlaylistLocally(playlist.browseId, playlist.id)
+            onComplete(null)
+        }
+    }
+
+    fun deleteGhostPlaylist(
+        browseId: String,
+        onComplete: (String?) -> Unit = {},
+    ) {
+        if (com.music.ochord.ui.components.isFavouriteSongsId(browseId)) return
+        val cleanId = normalizePlaylistKey(browseId)
+        cleanupDeletedPlaylistLocally(browseId, cleanId, "VL$cleanId")
+        if (!browseId.startsWith("local:") && cleanId.isNotBlank()) {
+            com.music.ochord.data.spotify.LocalPlaylistStore.unlinkRemotePlaylist(cleanId)
+            if (authStore.isSignedIn) {
+                viewModelScope.launch {
+                    val res = YtMusicRepository.deletePlaylist(cleanId)
+                    val err = res.exceptionOrNull()
+                    if (err != null && !isNotFoundOrDeletedError(err)) {
+                        onComplete(err.message)
+                    } else {
+                        onComplete(null)
+                    }
+                }
+                return
+            }
+        }
+        onComplete(null)
+    }
+
+    fun deleteRemotePlaylistById(
+        remotePlaylistId: String,
+        onComplete: (String?) -> Unit = {},
+    ) {
+        val cleanId = normalizePlaylistKey(remotePlaylistId)
+        if (cleanId.isBlank()) return
+        cleanupDeletedPlaylistLocally(cleanId, "VL$cleanId")
+        if (!authStore.isSignedIn) {
+            onComplete(null)
+            return
+        }
+        viewModelScope.launch {
+            YtMusicRepository.deletePlaylist(cleanId).fold(
+                onSuccess = {
+                    cleanupDeletedPlaylistLocally(cleanId, "VL$cleanId")
+                    onComplete(null)
+                },
+                onFailure = { err ->
+                    if (isNotFoundOrDeletedError(err)) {
+                        onComplete(null)
+                    } else {
+                        onComplete(err.message)
+                    }
+                },
+            )
+        }
+    }
+
     fun createPlaylistWithVideoIds(
         title: String,
         privacy: PlaylistPrivacy,
         videoIds: List<String>,
         songs: List<Song> = emptyList(),
-        /** [savedLocally] is true when the playlist went to this device, not YouTube Music. */
+        /** [savedLocally] is true when the playlist stayed on this device (offline/failed/signed out). */
         onResult: ((browseId: String?, title: String, savedLocally: Boolean) -> Unit)? = null,
     ) {
         val name = title.trim().ifBlank { text(R.string.new_playlist) }
-        viewModelScope.launch {
-            if (authStore.isSignedIn) {
-                val batches = playlistImportBatches(videoIds)
-                YtMusicRepository.createPlaylist(
-                    title = name,
-                    privacy = privacy,
-                    videoIds = batches.firstOrNull().orEmpty(),
-                ).fold(
-                    onSuccess = { playlistId ->
-                        batches.drop(1).forEach { chunk ->
-                            YtMusicRepository.addToPlaylist(playlistId, chunk)
-                        }
-                        setPlaylistOwned("VL$playlistId", true)
-                        libraryStale = true
-                        val created = UserPlaylist(
-                            playlistId = playlistId,
-                            title = name,
-                            subtitle = "${batches.sumOf { it.size }} songs",
-                            thumbnailUrl = null,
-                        )
-                        _playlists.value = listOf(created) +
-                            _playlists.value.filterNot { it.playlistId == created.playlistId }
-                        editPlaylistShelf { items ->
-                            listOf(
-                                ShelfItem(
-                                    title = created.title,
-                                    subtitle = created.subtitle,
-                                    thumbnailUrl = created.thumbnailUrl,
-                                    videoId = null,
-                                    browseId = created.browseId,
-                                ),
-                            ) + items.filterNot { it.browseId == created.browseId }
-                        }
-                        onResult?.invoke(created.browseId, created.title, false)
-                    },
-                    onFailure = {
-                        val local = com.music.ochord.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
-                        onResult?.invoke(local.browseId, local.title, true)
-                    },
+        val persistedSongs = songs.ifEmpty {
+            videoIds.distinct().map {
+                Song(
+                    videoId = it,
+                    title = it,
+                    artist = "",
+                    thumbnailUrl = null,
+                    fromAutoplay = false,
                 )
-            } else {
-                val local = com.music.ochord.data.spotify.LocalPlaylistStore.savePlaylist(name, songs)
+            }
+        }
+        viewModelScope.launch {
+            // Always persist locally first so matched songs are never lost.
+            val local = com.music.ochord.data.spotify.LocalPlaylistStore.savePlaylist(name, persistedSongs)
+            if (!authStore.isSignedIn) {
                 onResult?.invoke(local.browseId, local.title, true)
+                return@launch
+            }
+            val result = com.music.ochord.data.importplaylist.PlaylistImportManager.syncLocalPlaylistToYouTube(
+                idOrBrowseId = local.browseId,
+                privacy = privacy,
+                onRemoteSynced = { remoteId, pTitle, count, thumb ->
+                    registerSyncedPlaylist(remoteId, pTitle, count, thumb)
+                },
+            )
+            if (result.remotePlaylistId != null && result.status == com.music.ochord.data.spotify.PlaylistSyncStatus.SYNCED) {
+                onResult?.invoke("VL${result.remotePlaylistId}", local.title, false)
+            } else {
+                onResult?.invoke(local.browseId, local.title, result.remotePlaylistId == null)
             }
         }
     }
@@ -1335,6 +1728,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             )
                         }
                     }
+                    viewModelScope.launch {
+                        Downloads.removeTrackFromCollectionAndPrune(
+                            getApplication(),
+                            browseId,
+                            song.videoId,
+                        )
+                    }
                 },
                 onFailure = {},
             )
@@ -1358,16 +1758,298 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * than after a re-fetch. A response that named no id still adds the row;
      * it just can't offer to take it back out yet.
      */
+    /**
+     * Live single-song or bulk add into open playlist [browseId], skipping
+     * duplicates gracefully and updating [_detailStack] immediately so the
+     * song list, summary line, and bottom "+ Add Songs" row stay in sync.
+     *
+     * Addon-backed track keys (`src:...`) cannot be inserted directly into
+     * YouTube Music playlists, so on remote playlists we resolve a matching
+     * YouTube `videoId` via search first; local playlists keep them directly.
+     */
+    fun addSongsToOpenPlaylist(
+        browseId: String,
+        songs: List<Song>,
+        onResult: (added: Int, skipped: Int, failed: Int) -> Unit,
+    ) {
+        if (songs.isEmpty()) {
+            onResult(0, 0, 0)
+            return
+        }
+        val currentIds = (_detailStack.value.firstOrNull { it.browseId == browseId }?.songs as? UiState.Success)
+            ?.data?.mapTo(HashSet()) { it.videoId } ?: HashSet()
+
+        val unique = songs.distinctBy { it.videoId }
+        val fresh = unique.filterNot { it.videoId in currentIds }
+        val skipped = unique.size - fresh.size
+        if (fresh.isEmpty()) {
+            onResult(0, skipped, 0)
+            return
+        }
+
+        // "Favourite Songs" (VLLM / LM) is a virtual auto-playlist backed by
+        // YouTube Music's rating endpoint (`rate(..., LIKE)`), NOT edit_playlist.
+        if (com.music.ochord.ui.components.isFavouriteSongsId(browseId)) {
+            if (!requireSignIn()) {
+                onResult(0, skipped, fresh.size)
+                return
+            }
+            viewModelScope.launch {
+                var addedCount = 0
+                var skippedCount = skipped
+                var failed = 0
+                val newlyLiked = mutableListOf<Song>()
+                for (song in fresh) {
+                    val target = resolveToYoutubeSong(song)
+                    if (target == null) {
+                        failed++
+                        continue
+                    }
+                    if (target.videoId in currentIds || newlyLiked.any { it.videoId == target.videoId }) {
+                        skippedCount++
+                        continue
+                    }
+                    if (likeStatusOf(target.videoId) == LikeStatus.LIKE) {
+                        newlyLiked.add(target)
+                        appendToOpenPlaylist(browseId, target, null)
+                        addedCount++
+                        continue
+                    }
+                    YtMusicRepository.rate(target.videoId, LikeStatus.LIKE).fold(
+                        onSuccess = {
+                            libraryStale = true
+                            LikeState.set(target.videoId, LikeStatus.LIKE)
+                            com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
+                            newlyLiked.add(target)
+                            appendToOpenPlaylist(browseId, target, null)
+                            addedCount++
+                        },
+                        onFailure = { failed++ },
+                    )
+                }
+                if (newlyLiked.isNotEmpty()) {
+                    val addedIds = newlyLiked.mapTo(HashSet()) { it.videoId }
+                    val lib = (_library.value as? UiState.Success)?.data
+                    if (lib != null) {
+                        val mergedLiked = (newlyLiked + lib.likedSongs).distinctBy { it.videoId }
+                        _library.value = UiState.Success(lib.copy(likedSongs = mergedLiked))
+                    }
+                    _detailStack.value = _detailStack.value.map { page ->
+                        if (!com.music.ochord.ui.components.isFavouriteSongsId(page.browseId)) page
+                        else page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId in addedIds })
+                    }
+                }
+                onResult(addedCount, skippedCount, failed)
+            }
+            return
+        }
+
+        val localTarget = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+        if (localTarget != null && browseId.startsWith("local:playlist:")) {
+            fresh.forEach { song ->
+                com.music.ochord.data.spotify.LocalPlaylistStore.addSong(localTarget.browseId, song)
+                appendToOpenPlaylist(browseId, song, null)
+            }
+            maybeAutoDownloadIfPinned(localTarget.browseId, localTarget.title, fresh)
+            _detailStack.value = _detailStack.value.map { page ->
+                if (page.browseId != browseId) page
+                else page.copy(
+                    suggestedSongs = page.suggestedSongs.filterNot { s -> fresh.any { it.videoId == s.videoId } },
+                )
+            }
+            val remoteId = localTarget.remotePlaylistId?.removePrefix("VL")?.takeIf { it.isNotBlank() }
+            if (remoteId != null && authStore.isSignedIn) {
+                viewModelScope.launch {
+                    val resolvedSongs = mutableListOf<Song>()
+                    var resolveFailed = 0
+                    val currentLocal = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(localTarget.id)
+                    val updatedList = currentLocal?.songs?.toMutableList() ?: mutableListOf()
+                    var changedLocal = false
+                    for (song in fresh) {
+                        val yt = resolveToYoutubeSong(song)
+                        if (yt == null) {
+                            resolveFailed++
+                            continue
+                        }
+                        resolvedSongs.add(yt)
+                        if (yt.videoId != song.videoId) {
+                            val idx = updatedList.indexOfFirst { it.videoId == song.videoId }
+                            if (idx >= 0) {
+                                updatedList[idx] = song.copy(
+                                    videoId = yt.videoId,
+                                    thumbnailUrl = yt.thumbnailUrl ?: song.thumbnailUrl,
+                                    durationText = song.durationText ?: yt.durationText,
+                                    artistId = yt.artistId ?: song.artistId,
+                                    albumId = yt.albumId ?: song.albumId,
+                                    albumName = yt.albumName ?: song.albumName,
+                                    isVideo = false,
+                                )
+                                changedLocal = true
+                            }
+                        }
+                    }
+                    if (changedLocal) {
+                        com.music.ochord.data.spotify.LocalPlaylistStore.replaceSongs(localTarget.id, updatedList)
+                    }
+                    val syncable = resolvedSongs.map { it.videoId }.distinct()
+                    if (syncable.isEmpty()) {
+                        com.music.ochord.data.spotify.LocalPlaylistStore.markSyncedVideoIds(
+                            localTarget.id,
+                            emptyList(),
+                            com.music.ochord.data.spotify.PlaylistSyncStatus.PARTIAL,
+                            "Added track(s) couldn't be matched on YouTube Music",
+                        )
+                        return@launch
+                    }
+                    var failed = resolveFailed
+                    val accepted = mutableListOf<String>()
+                    syncable.chunked(50).forEach { chunk ->
+                        YtMusicRepository.addToPlaylist(remoteId, chunk).fold(
+                            onSuccess = {
+                                libraryStale = true
+                                accepted.addAll(chunk)
+                            },
+                            onFailure = { failed += chunk.size },
+                        )
+                    }
+                    val updated = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(localTarget.id)
+                    val nonYt = updated?.nonYoutubeCount ?: 0
+                    val status = when {
+                        failed == 0 && nonYt == 0 && (updated?.unsyncedPlayableVideoIds.isNullOrEmpty()) ->
+                            com.music.ochord.data.spotify.PlaylistSyncStatus.SYNCED
+                        else -> com.music.ochord.data.spotify.PlaylistSyncStatus.PARTIAL
+                    }
+                    com.music.ochord.data.spotify.LocalPlaylistStore.markSyncedVideoIds(
+                        localTarget.id,
+                        accepted,
+                        status,
+                        if (failed > 0) "$failed new track(s) couldn't sync to YouTube Music" else null,
+                    )
+                }
+            }
+            onResult(fresh.size, skipped, 0)
+            return
+        }
+
+        if (!requireSignIn()) {
+            onResult(0, skipped, fresh.size)
+            return
+        }
+        val playlistId = browseId.removePrefix("VL")
+        viewModelScope.launch {
+            var failed = 0
+            val resolvedPairs = mutableListOf<Pair<Song, String>>()
+            for (song in fresh) {
+                val target = resolveToYoutubeSong(song)
+                if (target == null) {
+                    failed++
+                } else if (target.videoId !in currentIds && resolvedPairs.none { it.second == target.videoId }) {
+                    resolvedPairs.add(target to target.videoId)
+                }
+            }
+            var addedCount = 0
+            resolvedPairs.chunked(50).forEach { chunk ->
+                YtMusicRepository.addToPlaylist(playlistId, chunk.map { it.second }).fold(
+                    onSuccess = { addedMap ->
+                        libraryStale = true
+                        chunk.forEach { (song, vid) ->
+                            appendToOpenPlaylist(browseId, song, addedMap[vid])
+                        }
+                        addedCount += chunk.size
+                    },
+                    onFailure = { failed += chunk.size },
+                )
+            }
+            if (addedCount > 0) {
+                val addedVids = resolvedPairs.mapTo(HashSet()) { it.second }
+                _detailStack.value = _detailStack.value.map { page ->
+                    if (page.browseId != browseId) page
+                    else page.copy(
+                        suggestedSongs = page.suggestedSongs.filterNot { it.videoId in addedVids },
+                    )
+                }
+            }
+            onResult(addedCount, skipped, failed)
+        }
+    }
+
     fun addSuggestedSong(browseId: String, song: Song) {
-        // The app's own playlist: kept on the device, so no account and no
-        // request — just the same two halves as below.
-        if (com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId) != null) {
-            com.music.ochord.data.spotify.LocalPlaylistStore.addSong(browseId, song)
+        if (com.music.ochord.ui.components.isFavouriteSongsId(browseId)) {
+            addSongsToOpenPlaylist(browseId, listOf(song)) { _, _, _ -> }
+            return
+        }
+        // The app's own imported playlist: kept on device immediately, and
+        // synced to YouTube Music when linked and signed in.
+        val localTarget = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+        if (localTarget != null && browseId.startsWith("local:playlist:")) {
+            com.music.ochord.data.spotify.LocalPlaylistStore.addSong(localTarget.browseId, song)
             _detailStack.value = _detailStack.value.map { page ->
                 if (page.browseId != browseId) page
                 else page.copy(suggestedSongs = page.suggestedSongs.filterNot { it.videoId == song.videoId })
             }
             appendToOpenPlaylist(browseId, song, null)
+            maybeAutoDownloadIfPinned(localTarget.browseId, localTarget.title, listOf(song))
+            val remoteId = localTarget.remotePlaylistId?.removePrefix("VL")?.takeIf { it.isNotBlank() }
+            if (remoteId != null && authStore.isSignedIn) {
+                viewModelScope.launch {
+                    val target = resolveToYoutubeSong(song)
+                    if (target == null) {
+                        com.music.ochord.data.spotify.LocalPlaylistStore.markSyncedVideoIds(
+                            localTarget.id,
+                            emptyList(),
+                            com.music.ochord.data.spotify.PlaylistSyncStatus.PARTIAL,
+                            "Added track couldn't be matched on YouTube Music",
+                        )
+                        return@launch
+                    }
+                    if (target.videoId != song.videoId) {
+                        com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(localTarget.id)?.let { current ->
+                            val updatedSongs = current.songs.map {
+                                if (it.videoId == song.videoId) {
+                                    song.copy(
+                                        videoId = target.videoId,
+                                        thumbnailUrl = target.thumbnailUrl ?: song.thumbnailUrl,
+                                        durationText = song.durationText ?: target.durationText,
+                                        artistId = target.artistId ?: song.artistId,
+                                        albumId = target.albumId ?: song.albumId,
+                                        albumName = target.albumName ?: song.albumName,
+                                        isVideo = false,
+                                    )
+                                } else it
+                            }
+                            com.music.ochord.data.spotify.LocalPlaylistStore.replaceSongs(localTarget.id, updatedSongs)
+                        }
+                    }
+                    YtMusicRepository.addToPlaylist(remoteId, listOf(target.videoId)).fold(
+                        onSuccess = {
+                            libraryStale = true
+                            val afterAdd = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(localTarget.id)
+                            val remainingUnsynced = afterAdd?.unsyncedPlayableVideoIds
+                                .orEmpty()
+                                .filterNot { it == target.videoId }
+                            val newStatus = if (afterAdd?.nonYoutubeCount == 0 && remainingUnsynced.isEmpty()) {
+                                com.music.ochord.data.spotify.PlaylistSyncStatus.SYNCED
+                            } else {
+                                com.music.ochord.data.spotify.PlaylistSyncStatus.PARTIAL
+                            }
+                            com.music.ochord.data.spotify.LocalPlaylistStore.markSyncedVideoIds(
+                                localTarget.id,
+                                listOf(target.videoId),
+                                newStatus,
+                                null,
+                            )
+                        },
+                        onFailure = {
+                            com.music.ochord.data.spotify.LocalPlaylistStore.markSyncedVideoIds(
+                                localTarget.id,
+                                emptyList(),
+                                com.music.ochord.data.spotify.PlaylistSyncStatus.PARTIAL,
+                                "Couldn't sync newly added track to YouTube Music",
+                            )
+                        },
+                    )
+                }
+            }
             return
         }
         if (!requireSignIn()) return
@@ -1387,6 +2069,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
                     }
                     appendToOpenPlaylist(browseId, song, added[song.videoId])
+                    maybeAutoDownloadIfPinned(
+                        browseId,
+                        _detailStack.value.firstOrNull { it.browseId == browseId }?.title.orEmpty(),
+                        listOf(song),
+                    )
                 },
                 onFailure = {},
             )
@@ -1406,6 +2093,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * a network failure. A page still loading is left alone too: the fetch in
      * flight is newer than this and will land with the addition already in it.
      */
+    private fun maybeAutoDownloadIfPinned(browseId: String, title: String, songs: List<Song>) {
+        if (songs.isEmpty()) return
+        if (!AppSettings.autoDownloadPinnedPlaylists.value) return
+        if (!AppSettings.downloadsAllowedNow) return
+        if (!AppSettings.isPlaylistPinned(browseId)) return
+        val app = getApplication<Application>()
+        val targetTitle = title.ifBlank {
+            _detailStack.value.firstOrNull { it.browseId == browseId }?.title.orEmpty()
+        }
+        val target = com.music.ochord.download.DownloadTarget(
+            id = browseId,
+            title = targetTitle.ifBlank { "Playlist" },
+            subtitle = "",
+            thumbnailUrl = _detailStack.value.firstOrNull { it.browseId == browseId }?.thumbnailUrl,
+            playlist = true,
+        )
+        val saved = com.music.ochord.download.Downloads.saved.value
+        val toFetch = songs.filter { it.videoId.isNotBlank() && it.localUri == null && it.videoId !in saved }
+        if (toFetch.isEmpty()) return
+        com.music.ochord.download.Downloads.rememberCollection(target, songs)
+        toFetch.forEach { com.music.ochord.download.Downloads.enqueue(app, it, target.title) }
+        com.music.ochord.download.Downloads.markRequested(browseId, toFetch.map { it.videoId })
+    }
+
     private fun appendToOpenPlaylist(browseId: String, song: Song, setVideoId: String?) {
         val added = song.copy(setVideoId = setVideoId)
         _detailStack.value = _detailStack.value.map { page ->
@@ -1447,6 +2158,154 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onFailure = {},
             )
+        }
+    }
+
+    /**
+     * Persists all edits confirmed inside the Apple Music-style Edit Playlist
+     * modal: cover art, title, description, privacy, track removals, and order.
+     * Supports YouTube-owned playlists, local/linked imported playlists, and
+     * offline playlists without losing local edits.
+     */
+    fun savePlaylistEdits(
+        target: com.music.ochord.ui.components.EditPlaylistTarget,
+        changes: com.music.ochord.ui.components.EditPlaylistChanges,
+        onComplete: (String?) -> Unit = {},
+    ) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            val browseId = target.browseId
+            val cleanId = normalizePlaylistKey(browseId)
+            val newTitle = changes.title.trim().ifBlank { target.title }
+
+            // 1. Custom cover art (or selected preset URL copied locally).
+            var newCoverUrl: String? = null
+            if (changes.pickedCoverUri != null) {
+                newCoverUrl = com.music.ochord.data.PlaylistCovers.save(app, browseId, changes.pickedCoverUri)
+                // Mirror cover under linked local/remote IDs when present.
+                com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { local ->
+                    if (local.browseId != browseId) {
+                        com.music.ochord.data.PlaylistCovers.save(app, local.browseId, changes.pickedCoverUri)
+                    }
+                    local.remoteBrowseId?.let { rb ->
+                        if (rb != browseId) {
+                            com.music.ochord.data.PlaylistCovers.save(app, rb, changes.pickedCoverUri)
+                        }
+                    }
+                }
+            } else if (!changes.presetCoverUrl.isNullOrBlank()) {
+                val preset = changes.presetCoverUrl
+                newCoverUrl = com.music.ochord.data.PlaylistCovers.saveUrl(app, browseId, preset) ?: preset
+                com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { local ->
+                    if (local.browseId != browseId) {
+                        com.music.ochord.data.PlaylistCovers.saveUrl(app, local.browseId, preset)
+                    }
+                    local.remoteBrowseId?.let { rb ->
+                        if (rb != browseId) {
+                            com.music.ochord.data.PlaylistCovers.saveUrl(app, rb, preset)
+                        }
+                    }
+                }
+            }
+
+            val errors = mutableListOf<String>()
+            val offline = OfflinePlaylists.get(browseId)?.takeUnless { it.isLiked }
+            val local = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+
+            // 2. Offline playlist edits (purely local).
+            if (offline != null) {
+                if (newTitle != offline.title) OfflinePlaylists.rename(offline.browseId, newTitle)
+                changes.removedSongs.forEach { OfflinePlaylists.remove(offline.browseId, it) }
+                if (newCoverUrl != null) {
+                    _detailStack.value = _detailStack.value.map {
+                        if (it.browseId == browseId) it.copy(thumbnailUrl = newCoverUrl) else it
+                    }
+                }
+                retitleDetail(browseId, newTitle)
+                onComplete(null)
+                return@launch
+            }
+
+            // 3. Local / imported playlist store edits.
+            if (local != null) {
+                com.music.ochord.data.spotify.LocalPlaylistStore.updateMetadata(
+                    id = local.id,
+                    title = newTitle,
+                    description = changes.description,
+                    privacy = changes.privacy,
+                )
+                com.music.ochord.data.spotify.LocalPlaylistStore.replaceSongs(local.id, changes.reorderedSongs)
+            }
+
+            // 4. Remote YouTube Music sync (when owned/linked and signed in).
+            val remoteId = local?.remotePlaylistId?.removePrefix("VL")?.takeIf { it.isNotBlank() }
+                ?: cleanId.takeIf { !browseId.startsWith("local:") && it.isNotBlank() }
+            if (remoteId != null && authStore.isSignedIn) {
+                val titleChanged = newTitle != target.title
+                val descChanged = target.supportsPrivacyAndDescription && changes.description != target.description
+                val privacyChanged = target.supportsPrivacyAndDescription && changes.privacy != target.privacy
+                if (titleChanged || descChanged || privacyChanged) {
+                    YtMusicRepository.editPlaylistMetadata(
+                        playlistId = remoteId,
+                        title = if (titleChanged) newTitle else null,
+                        description = if (descChanged) changes.description else null,
+                        privacy = if (privacyChanged) changes.privacy else null,
+                    ).onFailure { errors += it.message ?: "Couldn't update details" }
+                }
+
+                // Track removals (require setVideoId from YouTube Music).
+                val removableEntries = changes.removedSongs.mapNotNull { s ->
+                    s.setVideoId?.let { it to s.videoId }
+                }
+                if (removableEntries.isNotEmpty()) {
+                    YtMusicRepository.removeFromPlaylist(remoteId, removableEntries)
+                        .onFailure { errors += it.message ?: "Couldn't remove track(s)" }
+                }
+
+                // Track reordering (compute moves over remaining items that have setVideoIds).
+                if (changes.orderChanged) {
+                    val removedKeys = changes.removedSongs.mapNotNull { it.setVideoId }.toSet()
+                    val originalKept = target.songs.mapNotNull { it.setVideoId }.filterNot { it in removedKeys }
+                    val targetOrder = changes.reorderedSongs.mapNotNull { it.setVideoId }.filterNot { it in removedKeys }
+                    if (originalKept.size == targetOrder.size && originalKept.size > 1 && originalKept != targetOrder) {
+                        YtMusicRepository.reorderPlaylist(remoteId, originalKept, targetOrder)
+                            .onFailure { errors += it.message ?: "Couldn't save track order" }
+                    }
+                }
+            }
+
+            // 5. Reflect edits immediately across Library shelf, picker list, and open page.
+            _playlists.value = _playlists.value.map { pl ->
+                if (normalizePlaylistKey(pl.playlistId) == cleanId) {
+                    pl.copy(title = newTitle, thumbnailUrl = newCoverUrl ?: pl.thumbnailUrl)
+                } else pl
+            }
+            editPlaylistShelf { items ->
+                items.map { item ->
+                    if (item.browseId != null && normalizePlaylistKey(item.browseId!!) == cleanId) {
+                        item.copy(title = newTitle, thumbnailUrl = newCoverUrl ?: item.thumbnailUrl)
+                    } else item
+                }
+            }
+            _detailStack.value = _detailStack.value.map { page ->
+                if (normalizePlaylistKey(page.browseId) != cleanId) page
+                else page.copy(
+                    title = newTitle,
+                    description = if (target.supportsPrivacyAndDescription) {
+                        changes.description.ifBlank { null }
+                    } else page.description,
+                    thumbnailUrl = newCoverUrl ?: page.thumbnailUrl,
+                    songs = if (target.supportsTrackManagement) {
+                        if (changes.reorderedSongs.isEmpty()) {
+                            UiState.Error(text(R.string.no_tracks_here))
+                        } else {
+                            UiState.Success(changes.reorderedSongs.withArtwork(newCoverUrl ?: page.thumbnailUrl))
+                        }
+                    } else page.songs,
+                )
+            }
+            libraryStale = true
+            onComplete(errors.firstOrNull())
         }
     }
 
@@ -1496,28 +2355,34 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun deletePlaylist(playlist: UserPlaylist) {
-        if (!requireSignIn()) return
+    fun deletePlaylist(playlist: UserPlaylist, onComplete: (String?) -> Unit = {}) {
+        if (com.music.ochord.ui.components.isFavouriteSongsId(playlist.browseId)) return
+        val wasOrphaned = normalizePlaylistKey(playlist.browseId) in _playlistOrphaned.value.map(::normalizePlaylistKey) ||
+            _detailStack.value.any {
+                normalizePlaylistKey(it.browseId) == normalizePlaylistKey(playlist.browseId) &&
+                    it.songs is UiState.Error
+            }
+        if (!requireSignIn()) {
+            if (wasOrphaned || com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(playlist.browseId) != null) {
+                cleanupDeletedPlaylistLocally(playlist.browseId, playlist.playlistId)
+                onComplete(null)
+            }
+            return
+        }
         viewModelScope.launch {
             YtMusicRepository.deletePlaylist(playlist.playlistId).fold(
                 onSuccess = {
-                    _playlists.value = _playlists.value
-                        .filterNot { it.playlistId == playlist.playlistId }
-                    // The card in the library tab, which is the surface the
-                    // deletion was almost certainly ordered from — and which the
-                    // re-fetch that used to stand in for this left in place; see
-                    // [editPlaylistShelf].
-                    editPlaylistShelf { items ->
-                        items.filterNot { it.browseId == playlist.browseId }
-                    }
-                    // Its page may be the one open; a deleted playlist has
-                    // nothing left to show.
-                    _detailStack.value = _detailStack.value
-                        .filterNot { it.browseId == playlist.browseId }
-                    navigator.onDetailStackShrunk(_detailStack.value.size)
-                    libraryStale = true
+                    cleanupDeletedPlaylistLocally(playlist.browseId, playlist.playlistId)
+                    onComplete(null)
                 },
-                onFailure = {},
+                onFailure = { err ->
+                    if (isNotFoundOrDeletedError(err) || wasOrphaned) {
+                        cleanupDeletedPlaylistLocally(playlist.browseId, playlist.playlistId)
+                        onComplete(null)
+                    } else {
+                        onComplete(err.message)
+                    }
+                },
             )
         }
     }
@@ -1559,30 +2424,35 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val playlistOwned: StateFlow<Map<String, Boolean>> = _playlistOwned.asStateFlow()
 
     /**
-     * Finds out who made the playlist at [browseId], if it isn't already known.
-     *
-     * Only the playlist's own page states this, so a surface that has no page —
-     * a card in the library, a search result — has to ask for one. Which is why
-     * this is on demand rather than swept up front: the alternative is a request
-     * per playlist every time the library loads, for a question most of them
-     * will never be asked.
-     *
-     * Silent about anything that isn't a playlist in this account's library.
-     * Nothing else can be renamed or deleted whatever the answer, so asking
-     * would be a request spent to rule out what was never on offer.
+     * Playlists that are empty/deleted/missing a header remotely (e.g. a ghost
+     * card left behind after deletion or a 404). These always keep "Delete
+     * playlist" available so the user is never stuck with an undeletable card.
      */
+    private val _playlistOrphaned = MutableStateFlow<Set<String>>(emptySet())
+    val playlistOrphaned: StateFlow<Set<String>> = _playlistOrphaned.asStateFlow()
+
     fun resolvePlaylistOwnership(browseId: String?) {
         if (!_signedIn.value || browseId == null) return
-        if (browseId in _playlistOwned.value || browseId in ownershipInFlight) return
-        if (_playlists.value.none { it.browseId == browseId }) return
+        if (com.music.ochord.ui.components.isFavouriteSongsId(browseId)) return
+        if (browseId.startsWith("local:")) return
+        if (browseId in _playlistOwned.value || browseId in _playlistOrphaned.value || browseId in ownershipInFlight) return
         ownershipInFlight += browseId
         viewModelScope.launch {
-            YtMusicRepository.playlistOwned(browseId).onSuccess { owned ->
-                if (owned != null) setPlaylistOwned(browseId, owned)
-            }
-            // Released either way. A failed lookup that stayed marked would
-            // never be retried, leaving Rename off the user's own playlist for
-            // the rest of the session over one dropped request.
+            YtMusicRepository.playlistOwned(browseId).fold(
+                onSuccess = { owned ->
+                    if (owned != null) {
+                        setPlaylistOwned(browseId, owned)
+                        if (owned) _playlistOrphaned.value = _playlistOrphaned.value - browseId
+                    } else {
+                        _playlistOrphaned.value = _playlistOrphaned.value + browseId
+                    }
+                },
+                onFailure = { err ->
+                    if (isNotFoundOrDeletedError(err)) {
+                        _playlistOrphaned.value = _playlistOrphaned.value + browseId
+                    }
+                },
+            )
             ownershipInFlight -= browseId
         }
     }
@@ -3076,7 +3946,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             var monthlyListenerCount: String? = null
             /** Whether this artist is subscribed to — see [DetailPage.subscription]. */
             var subscription: SubscriptionState? = null
-            val localPlaylist = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+            val localPlaylist = if (browseId.startsWith("local:playlist:")) {
+                com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+            } else {
+                null
+            }
             val remote = remoteLibrary(browseId)
             // A release downloaded whole and opened by its YouTube id — the
             // Playlists shelf, a search hit — used to wait on the network for
@@ -3093,9 +3967,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     if (it.browseId == browseId && it.songs is UiState.Loading) it.copy(songs = UiState.Success(onDevice)) else it
                 }
             }
-            if (localPlaylist != null) {
+            if (localPlaylist != null && browseId.startsWith("local:playlist:")) {
                 name = localPlaylist.title
-                credit = getApplication<Application>().getString(R.string.local_playlist_subtitle, localPlaylist.songs.size)
+                // Leave credit blank so DetailScreen displays the signed-in owner's name
+                // (matching user-created playlists pixel-for-pixel instead of "On this device").
+                credit = ""
                 artwork = localPlaylist.songs.firstOrNull { !it.thumbnailUrl.isNullOrBlank() }?.thumbnailUrl
             }
             // Named by the store rather than by whatever opened it, which
@@ -3160,15 +4036,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                             description = page.description
                             if (page.songs.isEmpty()) {
+                                if (resolved == BrowseType.PLAYLIST &&
+                                    !com.music.ochord.ui.components.isFavouriteSongsId(browseId)
+                                ) {
+                                    _playlistOrphaned.value = _playlistOrphaned.value + browseId
+                                }
                                 UiState.Error(text(R.string.no_tracks_here))
                             } else {
+                                _playlistOrphaned.value = _playlistOrphaned.value - browseId
                                 more = page.continuation
                                 suggested = page.suggested.withArtwork(thumbnailUrl ?: artwork)
                                 library = page.library
                                 UiState.Success(page.songs.withArtwork(thumbnailUrl ?: artwork))
                             }
                         },
-                        onFailure = { UiState.Error(it.friendly()) },
+                        onFailure = { err ->
+                            if (resolved == BrowseType.PLAYLIST &&
+                                !com.music.ochord.ui.components.isFavouriteSongsId(browseId) &&
+                                isNotFoundOrDeletedError(err)
+                            ) {
+                                _playlistOrphaned.value = _playlistOrphaned.value + browseId
+                            }
+                            UiState.Error(err.friendly())
+                        },
                     )
                 }
             }
@@ -3216,6 +4106,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private val _refreshingSuggested = MutableStateFlow<Set<String>>(emptySet())
+    val refreshingSuggested: StateFlow<Set<String>> = _refreshingSuggested.asStateFlow()
+
     /**
      * Fills in [DetailPage.suggestedSongs] for the open page at [browseId]
      * from YouTube Music's radio for its own tracks — see
@@ -3233,6 +4126,41 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             if (picks.isEmpty()) return@launch
             _detailStack.value = _detailStack.value.map {
                 if (it.browseId == browseId && it.suggestedSongs.isEmpty()) it.copy(suggestedSongs = picks) else it
+            }
+        }
+    }
+
+    /**
+     * Fetches a fresh batch of [DetailPage.suggestedSongs] for the playlist at
+     * [browseId], preferring tracks not currently shown so tapping Refresh
+     * visibly rotates recommendations.
+     */
+    fun refreshSuggested(browseId: String) {
+        if (browseId in _refreshingSuggested.value) return
+        val page = _detailStack.value.lastOrNull { it.browseId == browseId } ?: return
+        val songs = (page.songs as? UiState.Success)?.data ?: return
+        if (songs.isEmpty()) return
+        val previousIds = page.suggestedSongs.mapTo(HashSet()) { it.videoId }
+        _refreshingSuggested.value += browseId
+        viewModelScope.launch {
+            try {
+                val candidates = com.music.ochord.data.PlaylistSuggestions.pick(songs) { videoId ->
+                    YtMusicRepository.radio(videoId).getOrNull()?.shuffled()
+                }
+                if (candidates.isNotEmpty()) {
+                    val fresh = candidates.filterNot { it.videoId in previousIds }
+                    val updated = if (fresh.size >= 5) {
+                        fresh
+                    } else {
+                        (fresh + candidates.filter { it.videoId in previousIds }.shuffled())
+                            .distinctBy { it.videoId }
+                    }.take(com.music.ochord.data.PlaylistSuggestions.MAX)
+                    _detailStack.value = _detailStack.value.map {
+                        if (it.browseId == browseId) it.copy(suggestedSongs = updated) else it
+                    }
+                }
+            } finally {
+                _refreshingSuggested.value -= browseId
             }
         }
     }
@@ -3374,8 +4302,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 text(if (playlist.isLiked) R.string.offline_liked_empty else R.string.offline_playlist_empty)
             }
         }
-        com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
-            return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
+        if (browseId.startsWith("local:playlist:")) {
+            com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { playlist ->
+                return nonEmpty(playlist.songs) { text(R.string.spotify_import_empty_playlist) }
+            }
         }
         remoteLibrary(browseId)?.let { return remoteSongsState(it) }
         LocalGroups.folderOf(browseId)?.let { folderId ->

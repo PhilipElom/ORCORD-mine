@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="red">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070709">
+  <title>OCHORD — Hi-Res Lossless Android Music Player</title>
+  <meta name="description" content="A lightweight, Apple Music–inspired Android music player with Hi-Res Lossless streaming, Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, 3×3 Speed Dial, and up to 144 Hz smoothness.">
+  <meta property="og:title" content="OCHORD — Hi-Res Lossless Android Music Player">
+  <meta property="og:description" content="Smooth, audio-only Android player with Hi-Res Lossless streaming, Dolby Atmos, Bit-Perfect USB DAC output, Dynamic Color Accent, and 21 custom app icons.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://aajib-mohammad.github.io/OCHORD/">
+  <meta property="og:image" content="https://aajib-mohammad.github.io/OCHORD/mockups/ochord-banner.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://aajib-mohammad.github.io/OCHORD/mockups/ochord-banner.jpg">
+  <link rel="icon" type="image/png" href="assets/ochord-logo.png">
+  <link rel="preload" as="image" href="mockups/now-playing-blinding-lights.png">
+  <link rel="stylesheet" href="style.css">
+  <script src="app.js" defer></script>
+</head>
+<body id="top">
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
+    <symbol id="ico-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="ico-ext" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+    <symbol id="ico-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="ico-android" viewBox="0 0 24 24"><path d="m6.5 4.5 2.2 3.8M17.5 4.5l-2.2 3.8"/><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M2 18a10 10 0 0 1 20 0Zm5-4.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0Zm8 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z"/></symbol>
+    <symbol id="ico-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.12-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.26 5.69.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7"/></symbol>
+    <symbol id="ico-lossless" viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 9 2-4 1 2h2"/></symbol>
+    <symbol id="ico-dolby" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 6h4.2a6 6 0 0 1 0 12H2V6Zm20 0h-4.2a6 6 0 0 0 0 12H22V6Z"/></symbol>
+    <symbol id="ico-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 16.9 9a4.5 4.5 0 0 1 .6 9Z"/></symbol>
+    <symbol id="ico-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 3v4M17 5h4"/></symbol>
+    <symbol id="ico-usb" viewBox="0 0 24 24"><circle cx="12" cy="18" r="2"/><path d="M12 16V4m0 0-3 3m3-3 3 3M7 9v2a2 2 0 0 0 2 2h3m5-3v1a2 2 0 0 1-2 2h-3"/></symbol>
+    <symbol id="ico-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.8 2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.34l-5.7 2.99 1.09-6.34-4.61-4.49 6.37-.93Z"/></symbol>
+    <symbol id="ico-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.8v14.4L19.5 12Z"/></symbol>
+    <symbol id="ico-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></symbol>
+    <symbol id="ico-prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19 5v14l-9-7zm-10 0v14l-8-7z"/></symbol>
+    <symbol id="ico-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 5v14l9-7zm10 0v14l8-7z"/></symbol>
+    <symbol id="ico-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
+    <symbol id="ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+    <symbol id="ico-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></symbol>
+    <symbol id="ico-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ico-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></symbol>
+    <symbol id="ico-home" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 3.2 3 10.5h2.2V20h5.2v-5.5h3.2V20h5.2v-9.5H21Z"/></symbol>
+    <symbol id="ico-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="13" y="4" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="4" y="13" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="13" y="13" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ico-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7m7-7a5 5 0 0 1 0 7M5.5 5.5a9.2 9.2 0 0 0 0 13m13-13a9.2 9.2 0 0 1 0 13"/></symbol>
+    <symbol id="ico-library" viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="2" fill="currentColor" stroke="none"/><path d="M7.5 6.5h9M9 4h6"/></symbol>
+    <symbol id="ico-lyrics" viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><path d="M8 10.5h8M8 14h5"/></symbol>
+    <symbol id="ico-queue" viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7m5-4 4 3-4 3Z"/></symbol>
+    <symbol id="ico-output" viewBox="0 0 24 24"><path d="M6 17a9 9 0 0 1 12 0M9 14a5 5 0 0 1 6 0"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ico-folder" viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/></symbol>
+    <symbol id="ico-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></symbol>
+    <symbol id="ico-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4c-.9-.9-.3-2.6 1-2.6h2.1A3 3 0 0 0 21 12a9 9 0 0 0-9-9Z"/><circle cx="8" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1.2" fill="currentColor" stroke="none"/></symbol>
+  </svg>
+
+  <!-- Dial-inspired interactive rounded-square ambient grid + subtle Apple-style glow -->
+  <div class="atmosphere" aria-hidden="true">
+    <canvas id="matrix"></canvas>
+    <div class="mesh mesh-a"></div>
+    <div class="mesh mesh-b"></div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" aria-label="OCHORD home">
+        <img src="assets/ochord-logo.png" alt="">
+        <span>OCHORD</span>
+      </a>
+      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="main-nav">
+        <span></span><span></span>
+      </button>
+      <nav id="main-nav" aria-label="Main">
+        <a href="#showcase">Mockups</a>
+        <a href="#features">Features</a>
+        <a href="#audio">Audio &amp; Defaults</a>
+        <a href="#icons">App Icons</a>
+        <a href="#faq">FAQ</a>
+        <a href="https://github.com/aajib-mohammad/OCHORD/releases" target="_blank" rel="noopener">Releases <svg><use href="#ico-ext"/></svg></a>
+      </nav>
+      <div class="header-actions">
+        <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch theme (Dark / AMOLED / Light)" title="Theme: Dark">
+          <svg id="theme-icon"><use href="#ico-moon"/></svg>
+        </button>
+        <button class="icon-btn" id="motion-btn" type="button" aria-label="Pause background animation" title="Pause background animation">
+          <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
+        </button>
+        <a class="btn btn-small btn-glass" href="https://github.com/aajib-mohammad/OCHORD/releases/latest" data-download>
+          <svg><use href="#ico-down"/></svg>Download
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero (Dial rhythm + real transparent OCHORD Blinding Lights mockups) -->
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <div class="hero-copy">
+        <div class="hero-pill">
+          <span class="dot"></span>
+          <span>Android Phone &amp; Tablet · Audio-Only</span>
+        </div>
+        <h1 id="hero-title">
+          <img src="assets/ochord-logo.png" alt="">
+          <span>OCHORD</span>
+        </h1>
+        <p class="hero-lead">
+          Your music, <strong>Hi-Res Lossless</strong> and <strong>Dolby Atmos</strong> — wrapped in an Apple Music–inspired Liquid Glass player engineered for up to <strong>144 Hz</strong> smoothness.
+        </p>
+
+        <div class="hero-actions">
+          <a class="btn btn-accent" href="https://github.com/aajib-mohammad/OCHORD/releases/latest" data-download>
+            <svg><use href="#ico-android"/></svg>
+            <span>Download for Android</span>
+            <svg class="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+          <a class="btn btn-outline" href="https://github.com/aajib-mohammad/OCHORD" target="_blank" rel="noopener">
+            <svg><use href="#ico-github"/></svg>
+            <span>GitHub</span>
+          </a>
+        </div>
+
+        <div class="hero-meta">
+          <a href="https://github.com/aajib-mohammad/OCHORD/releases/latest" data-version>v1.0</a>
+          <span class="sep"></span>
+          <span>Android 8.0+</span>
+          <span class="sep"></span>
+          <span>Bit-Perfect USB DAC</span>
+          <span class="sep"></span>
+          <span>GPL-3.0</span>
+        </div>
+
+        <div class="accent-bar" aria-label="Preview Dynamic Color Accent">
+          <span class="accent-label"><svg><use href="#ico-palette"/></svg> Dynamic Accent</span>
+          <div class="swatches" role="group" aria-label="Accent color presets">
+            <button type="button" class="swatch active" data-accent-pick="red" style="--sw:#fa2d48" aria-label="Crimson Red" title="Crimson Red"></button>
+            <button type="button" class="swatch" data-accent-pick="gold" style="--sw:#f5b726" aria-label="After Hours Gold" title="After Hours Gold"></button>
+            <button type="button" class="swatch" data-accent-pick="blue" style="--sw:#007aff" aria-label="Default Blue" title="Default Blue"></button>
+            <button type="button" class="swatch" data-accent-pick="emerald" style="--sw:#10b981" aria-label="Emerald" title="Emerald"></button>
+            <button type="button" class="swatch" data-accent-pick="violet" style="--sw:#a855f7" aria-label="Electric Violet" title="Electric Violet"></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Hero Showcase: real transparent OCHORD mockups + interactive app demos -->
+      <div class="showcase" role="region" aria-label="OCHORD app mockups and interactive previews" aria-roledescription="carousel" tabindex="0">
+        <div class="stage" id="carousel-stage">
+          <div class="stage-slot slot-rear" id="rear-slot" aria-hidden="true"></div>
+          <div class="stage-slot slot-front" id="front-slot">
+            <!-- Slide 0: Real Now Playing PNG mockup -->
+            <div class="slide is-photo" data-slide="0" data-name="Now Playing" data-caption="Warm adaptive gradient · Dolby Atmos badge">
+              <img class="real-phone upright" src="mockups/now-playing-blinding-lights.png" alt="OCHORD Now Playing screen showing Blinding Lights by The Weeknd with Dolby Atmos badge" fetchpriority="high">
+            </div>
+
+            <!-- Slide 1: Real Synced Lyrics PNG mockup -->
+            <div class="slide is-photo" data-slide="1" data-name="Synced Lyrics" data-caption="Offline lyrics saved with downloads" hidden>
+              <img class="real-phone tilted" src="mockups/lyrics-blinding-lights.png" alt="OCHORD Synced Lyrics screen for Blinding Lights showing Lyrics saved with this download" loading="eager">
+            </div>
+
+            <!-- Slide 2: Real Dolby Atmos Dialog PNG mockup -->
+            <div class="slide is-photo" data-slide="2" data-name="Audio Quality Info" data-caption="Tap the badge · E-AC-3 JOC · 768 kbps" hidden>
+              <img class="real-phone tilted" src="mockups/dolby-atmos-popup.png" alt="OCHORD Dolby Atmos info popup displaying E-AC-3 JOC 768 kbps" loading="eager">
+            </div>
+
+            <!-- Slide 3: Interactive 3x3 Speed Dial demo -->
+            <div class="slide is-framed" data-slide="3" data-name="3×3 Speed Dial" data-caption="Tap the die to roll Feeling Lucky" hidden>
+              <div class="css-phone">
+                <div class="css-notch" aria-hidden="true"></div>
+                <div class="m-page">
+                  <div class="m-topbar">
+                    <span class="m-h1">Home</span>
+                    <span class="m-avatar">M</span>
+                  </div>
+                  <div class="m-subhead">Speed Dial</div>
+                  <div class="m-dial-grid" id="demo-dial">
+                    <div class="m-dial-tile t1"><span>Sunn Raha</span></div>
+                    <div class="m-dial-tile t2"><span>Starboy</span></div>
+                    <div class="m-dial-tile t3"><span>Noor</span></div>
+                    <div class="m-dial-tile t4"><span>Faheem</span></div>
+                    <div class="m-dial-tile t5"><span>Raaz</span></div>
+                    <div class="m-dial-tile t6"><span>Ishq Risk</span></div>
+                    <div class="m-dial-tile t7"><span>Pop Hits</span></div>
+                    <div class="m-dial-tile t8"><span>Midnight</span></div>
+                    <button type="button" class="m-dial-tile m-dice-tile" id="demo-dice-btn" title="Tap to roll Feeling Lucky!">
+                      <svg><use href="#ico-dice"/></svg>
+                      <small>Lucky</small>
+                    </button>
+                  </div>
+                  <div class="m-dots"><i class="on"></i><i></i><i></i></div>
+                  <div class="m-dial-hint" id="demo-dice-status">Tap the die to roll</div>
+                  <div class="m-mini">
+                    <div class="m-mini-art spin"></div>
+                    <div class="m-mini-text"><strong>Blinding Lights</strong><span>The Weeknd</span></div>
+                    <svg><use href="#ico-pause"/></svg>
+                    <svg><use href="#ico-next"/></svg>
+                  </div>
+                  <div class="m-nav">
+                    <span class="on"><svg><use href="#ico-home"/></svg>Home</span>
+                    <span><svg><use href="#ico-grid"/></svg>Explore</span>
+                    <span><svg><use href="#ico-radio"/></svg>Radio</span>
+                    <span><svg><use href="#ico-library"/></svg>Library</span>
+                    <span><svg><use href="#ico-search"/></svg>Search</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slide 4: Interactive Public Playlist + Add to Library demo -->
+            <div class="slide is-framed" data-slide="4" data-name="Library &amp; Sync" data-caption="Tap + to save public playlists permanently" hidden>
+              <div class="css-phone">
+                <div class="css-notch" aria-hidden="true"></div>
+                <div class="m-page">
+                  <div class="m-topbar">
+                    <span class="m-circ">‹</span>
+                    <div class="m-top-actions"><span class="m-circ">≡</span><span class="m-circ">⋮</span></div>
+                  </div>
+                  <div class="m-search"><svg><use href="#ico-search"/></svg>Search in Playlist</div>
+                  <div class="m-pl-cover"></div>
+                  <div class="m-pl-title">In Your Eyez</div>
+                  <div class="m-pl-owner">Drew</div>
+                  <div class="m-pl-actions">
+                    <span class="m-pl-circ"><svg><use href="#ico-shuffle"/></svg></span>
+                    <span class="m-pl-play"><svg><use href="#ico-play"/></svg>Play</span>
+                    <button type="button" class="m-pl-circ m-save-btn" id="demo-save-btn" title="Tap to add public playlist to Library">
+                      <svg id="demo-save-ico"><use href="#ico-plus"/></svg>
+                    </button>
+                  </div>
+                  <div class="m-song-list">
+                    <div class="m-song"><i class="s1"></i><div><strong>In Your Eyes</strong><span>The Weeknd</span></div><small>3:58</small></div>
+                    <div class="m-song"><i class="s2"></i><div><strong>Passionfruit</strong><span>Drake</span></div><small>4:59</small></div>
+                    <div class="m-song"><i class="s3"></i><div><strong>Blinding Lights</strong><span>The Weeknd</span></div><small>3:20</small></div>
+                  </div>
+                  <div class="m-toast" id="demo-save-toast" hidden>Added to Library</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Slide 5: Interactive Settings demo -->
+            <div class="slide is-framed" data-slide="5" data-name="Settings" data-caption="AMOLED · Keep screen on · Dynamic Accent" hidden>
+              <div class="css-phone">
+                <div class="css-notch" aria-hidden="true"></div>
+                <div class="m-page">
+                  <div class="m-topbar">
+                    <span class="m-circ">‹</span>
+                    <span class="m-h2">Settings</span>
+                  </div>
+                  <div class="m-card">
+                    <div class="m-row-top">Theme</div>
+                    <div class="m-seg">
+                      <span>System</span><span>Light</span><span class="on">Dark</span><span>AMOLED</span>
+                    </div>
+                    <div class="m-row-top spaced">Keep screen on</div>
+                    <div class="m-seg s3">
+                      <span>Off</span><span class="on">Now Playing</span><span>Always</span>
+                    </div>
+                  </div>
+                  <div class="m-card">
+                    <div class="m-srow">
+                      <svg><use href="#ico-cloud"/></svg>
+                      <div><strong>Direct Source Stream</strong><span>Highest-ranked addon first</span></div>
+                      <i class="m-sw on"></i>
+                    </div>
+                    <div class="m-srow">
+                      <svg><use href="#ico-sparkles"/></svg>
+                      <div><strong>Seamless Upgrade</strong><span>Background lossless swap</span></div>
+                      <i class="m-sw"></i>
+                    </div>
+                    <div class="m-srow">
+                      <svg><use href="#ico-palette"/></svg>
+                      <div><strong>Dynamic Color Accent</strong><span>Follows current song art</span></div>
+                      <i class="m-sw on"></i>
+                    </div>
+                  </div>
+                  <div class="m-card">
+                    <div class="m-srow">
+                      <svg><use href="#ico-lossless"/></svg>
+                      <div><strong>On Wi-Fi &amp; Mobile</strong><span>Hi-Res Lossless</span></div>
+                      <b class="m-val">›</b>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="carousel-controls">
+          <button type="button" class="round-btn prev" aria-label="Previous mockup"><svg><use href="#ico-arrow"/></svg></button>
+          <div class="carousel-label" aria-live="polite" aria-atomic="true">
+            <small id="slide-counter">01 / 06</small>
+            <strong id="slide-title">Now Playing</strong>
+          </div>
+          <button type="button" class="round-btn next" aria-label="Next mockup"><svg><use href="#ico-arrow"/></svg></button>
+        </div>
+        <p class="carousel-caption" id="slide-caption">Warm adaptive gradient · Dolby Atmos badge</p>
+      </div>
+    </section>
+
+    <!-- Core Capability Strip (pure OCHORD, no Plex/Jellyfin/RSS) -->
+    <div class="capabilities" aria-label="Core capabilities">
+      <div class="wrap cap-inner">
+        <span class="eyebrow">Built for</span>
+        <span><svg><use href="#ico-lossless"/></svg>Hi-Res Lossless</span>
+        <span><svg><use href="#ico-dolby"/></svg>Dolby Atmos</span>
+        <span><svg><use href="#ico-usb"/></svg>Bit-Perfect USB DAC</span>
+        <span><svg><use href="#ico-play"/></svg>YouTube Music</span>
+        <span><svg><use href="#ico-folder"/></svg>Local Files</span>
+        <span><svg><use href="#ico-import"/></svg>Playlist Import</span>
+      </div>
+    </div>
+
+    <!-- 01 / Visual Showcase Banner (user's wide banner + 3 clickable real mockups) -->
+    <section id="showcase" class="section wrap">
+      <div class="section-head">
+        <span class="eyebrow">01 / In Action</span>
+        <h2>Designed around the <em>music.</em></h2>
+        <p class="section-sub">Clean full-bleed gradients, offline synced lyrics, and instant Dolby Atmos / Hi-Res Lossless format inspection — built to feel calm and fast on every swipe.</p>
+      </div>
+
+      <figure class="hero-banner">
+        <img src="mockups/ochord-banner.jpg" alt="OCHORD showcase banner displaying Synced Lyrics, Now Playing, and Dolby Atmos info dialog side by side" loading="lazy">
+      </figure>
+
+      <div class="trio-grid">
+        <button type="button" class="trio-card" data-jump-slide="1">
+          <div class="trio-media"><img src="mockups/lyrics-blinding-lights.png" alt="Synced Lyrics mockup" loading="lazy"></div>
+          <div class="trio-copy">
+            <span class="trio-tag">Offline Ready</span>
+            <h3>Synced Lyrics</h3>
+            <p>Word-by-word lyrics saved right alongside downloaded tracks, with optional blur, translation, and romanization toggles.</p>
+          </div>
+        </button>
+
+        <button type="button" class="trio-card" data-jump-slide="0">
+          <div class="trio-media"><img src="mockups/now-playing-blinding-lights.png" alt="Now Playing mockup" loading="lazy"></div>
+          <div class="trio-copy">
+            <span class="trio-tag">20 Themes</span>
+            <h3>Apple Music–style Player</h3>
+            <p>Balanced artwork, crisp white controls, tonal circular Like &amp; overflow buttons, and silky rounded-top slide-to-mini-player motion.</p>
+          </div>
+        </button>
+
+        <button type="button" class="trio-card" data-jump-slide="2">
+          <div class="trio-media"><img src="mockups/dolby-atmos-popup.png" alt="Dolby Atmos quality popup mockup" loading="lazy"></div>
+          <div class="trio-copy">
+            <span class="trio-tag">Live Codec Info</span>
+            <h3>Tap-to-Inspect Badges</h3>
+            <p>Flat, borderless translucent pills for Dolby Atmos, Hi-Res Lossless, and Lossless — tap to inspect bitrate, codec, and sample rate.</p>
+          </div>
+        </button>
+      </div>
+    </section>
+
+    <!-- 02 / Features (trimmed strictly to real OCHORD v1.0 features) -->
+    <section id="features" class="section wrap bordered-top">
+      <div class="section-head">
+        <span class="eyebrow">02 / Features</span>
+        <h2>Apple Music calm. <em>Android power.</em></h2>
+        <p class="section-sub">Heavy upstream extras stripped out so OCHORD stays lightweight, audio-only, and rock-solid at up to 144 Hz.</p>
+      </div>
+
+      <div class="feature-grid">
+        <article class="feat-card">
+          <div class="feat-demo demo-player">
+            <div class="mini-np-card">
+              <div class="mini-np-art"></div>
+              <div class="mini-np-badge"><svg><use href="#ico-dolby"/></svg>Dolby Atmos</div>
+              <div class="mini-np-bars"><i></i><i></i><i></i></div>
+            </div>
+          </div>
+          <h3>20 Smooth Adaptive Themes</h3>
+          <p>Plain, vibrant gradients derived directly from each track's artwork — no harsh grain or AI processing — plus full Live Canvas control blending.</p>
+        </article>
+
+        <article class="feat-card">
+          <div class="feat-demo demo-dac">
+            <div class="dac-stack">
+              <div class="dac-row on"><svg><use href="#ico-cloud"/></svg><span>Direct Source Stream</span><b>ON</b></div>
+              <div class="dac-row"><svg><use href="#ico-sparkles"/></svg><span>Seamless Quality Upgrade</span><b>OFF</b></div>
+              <div class="dac-row"><svg><use href="#ico-usb"/></svg><span>USB Direct · 32-bit float</span><b>BIT-EXACT</b></div>
+            </div>
+          </div>
+          <h3>Lossless &amp; Exclusive USB DAC</h3>
+          <p>Stream and download Hi-Res Lossless on Wi-Fi or mobile data. Atomic handover keeps Exclusive USB DAC output strictly Bit-Perfect.</p>
+        </article>
+
+        <article class="feat-card">
+          <div class="feat-demo demo-dial">
+            <div class="dial-mini">
+              <i></i><i></i><i></i>
+              <i></i><i></i><i></i>
+              <i></i><i></i><i class="dice"><svg><use href="#ico-dice"/></svg></i>
+            </div>
+          </div>
+          <h3>3×3 Speed Dial + Feeling Lucky</h3>
+          <p>Three sliding 3×3 pages: recent algorithmic hits with a haptic roulette die pinned in slot 9, a second page of tracks, and Mixes Dial on page 3.</p>
+        </article>
+
+        <article class="feat-card">
+          <div class="feat-demo demo-lib">
+            <div class="lib-mini">
+              <div class="lib-mini-pins"><span></span><span></span><span></span></div>
+              <div class="lib-mini-row"><b>⇄</b><span>Swipe right · Play next</span></div>
+              <div class="lib-mini-row"><b>⇄</b><span>Swipe left · Add to queue</span></div>
+            </div>
+          </div>
+          <h3>Library v2 &amp; Public Sync</h3>
+          <p>Unlimited pinned playlists, unified Recently Added, top-right Download Queue, Edit Categories checkboxes, and permanent <code>+ Add to Library</code> sync.</p>
+        </article>
+
+        <article class="feat-card">
+          <div class="feat-demo demo-import">
+            <div class="import-pills">
+              <span>music.apple.com</span>
+              <span>open.spotify.com</span>
+              <span>music.youtube.com</span>
+              <span>.csv · .txt · .m3u8</span>
+            </div>
+          </div>
+          <h3>Universal Playlist Import</h3>
+          <p>Import public playlists from URLs or exported files without paid API keys, complete with live track matching and automatic YouTube Music sync.</p>
+        </article>
+
+        <article class="feat-card">
+          <div class="feat-demo demo-glass">
+            <div class="glass-stack">
+              <span class="g-pill">System · Light · Dark · AMOLED</span>
+              <span class="g-pill g-frost">Dynamic Accent · 144 Hz</span>
+              <span class="g-pill g-bar"><i></i><i></i><i></i></span>
+            </div>
+          </div>
+          <h3>Liquid Glass &amp; Dynamic Accent</h3>
+          <p>Switch between Liquid Glass (with optional Animated Nav Bar), frosted glass, or solid surfaces. Zero grey tab pills, custom bar sizing, and Spinning Artwork.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- 03 / Audio & Defaults -->
+    <section id="audio" class="section wrap bordered-top">
+      <div class="section-head">
+        <span class="eyebrow">03 / Audio &amp; Defaults</span>
+        <h2>Tuned out of the <em>box.</em></h2>
+        <p class="section-sub">No setup wizard on first launch — OCHORD opens straight into your music with carefully tuned audio, display, and navigation defaults.</p>
+      </div>
+
+      <div class="bento-grid">
+        <div class="bento-card">
+          <h3>Playback Resolution Modes</h3>
+          <div class="compare-rows">
+            <div class="cmp">
+              <div class="cmp-title"><svg><use href="#ico-cloud"/></svg>Direct Source Stream</div>
+              <p>Plays directly from your highest-ranked addon first with DASH/HLS startup and persistent match caching. Falls back cleanly to YouTube Music if unavailable.</p>
+            </div>
+            <div class="cmp">
+              <div class="cmp-title"><svg><use href="#ico-sparkles"/></svg>Seamless Quality Upgrade</div>
+              <p>Starts fast and verifies a better lossless addon stream in the background — crossfading smoothly on standard outputs or swapping atomically on Exclusive DAC.</p>
+            </div>
+          </div>
+          <p class="bento-note">Mutually exclusive toggles ensure only one resolution strategy runs at a time.</p>
+        </div>
+
+        <div class="bento-card">
+          <h3>Pre-configured v1.0 Defaults</h3>
+          <table class="defaults-table">
+            <tbody>
+              <tr><th>Audio Quality</th><td><code>Hi-Res Lossless</code> (Wi-Fi / Mobile / Download)</td></tr>
+              <tr><th>Output Mode</th><td><code>Direct Source</code> · <code>USB (Android)</code> · <code>32-bit float</code></td></tr>
+              <tr><th>Dolby Atmos</th><td>Automatic decoder probing (<code>E-AC-3 JOC</code>)</td></tr>
+              <tr><th>Theme &amp; Splash</th><td>Adaptive Light / Dark / <code>AMOLED #000000</code></td></tr>
+              <tr><th>Player &amp; Nav</th><td>20 gradients · Circle Spinning Art · Static blue/accent tabs</td></tr>
+              <tr><th>Display</th><td>High Performance up to <code>144 Hz</code> · Keep screen on modes</td></tr>
+              <tr><th>Streamlined</th><td>Audio-only (no Automix, Karaoke, Video, PC Connect, or Wear OS)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04 / App Icons -->
+    <section id="icons" class="section wrap bordered-top">
+      <div class="section-head">
+        <span class="eyebrow">04 / Personalization</span>
+        <h2>21 icons. <em>One identity.</em></h2>
+        <p class="section-sub">Click any icon to preview it inside the live launcher dock — from Liquid Glass and bold color gradients to neon glow and the 4 classic Apple Music–style icons at the end.</p>
+      </div>
+
+      <div class="icon-showcase">
+        <div class="icon-preview-box">
+          <div class="launcher-mock">
+            <div class="launcher-row">
+              <div class="launcher-app ghost"></div>
+              <div class="launcher-app selected-wrap">
+                <img id="selected-icon-img" src="assets/icons/ic_icon_preview_liquid_glass_silver.png" alt="Selected OCHORD icon preview">
+                <span id="selected-icon-name">Liquid Silver</span>
+              </div>
+              <div class="launcher-app ghost"></div>
+            </div>
+            <div class="launcher-dock">
+              <i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <p class="icon-preview-hint" id="selected-icon-group">Liquid Glass Series</p>
+        </div>
+
+        <div class="icon-grid" id="icon-grid" role="listbox" aria-label="OCHORD app icons"></div>
+      </div>
+    </section>
+
+    <!-- 05 / FAQ -->
+    <section id="faq" class="section wrap faq-section bordered-top">
+      <div class="section-head">
+        <span class="eyebrow">05 / FAQ</span>
+        <h2>Questions<em>?</em></h2>
+        <p class="section-sub">Quick answers about downloads, addons, playlist sync, and deploying or building OCHORD.</p>
+      </div>
+      <div class="faq-list">
+        <details>
+          <summary>Is OCHORD free and open source?</summary>
+          <p>Yes. OCHORD is free, ad-free, and licensed under GNU GPL v3.0. Inspect or build the source on <a href="https://github.com/aajib-mohammad/OCHORD" target="_blank" rel="noopener">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>Which APK should I download?</summary>
+          <p>Pick <strong>ARM64</strong> (<code>arm64-v8a</code>) for most modern Android phones and tablets, or <strong>Universal</strong> if unsure. Requires Android 8.0 or later.</p>
+        </details>
+        <details>
+          <summary>What changed from upstream BitChord?</summary>
+          <p>OCHORD is an Android-only, audio-only fork tuned for speed and Apple Music–inspired UX. Automix, Karaoke, Video Playback, Connect to PC, and Wear OS were removed to keep scrolling and animations smooth up to 144 Hz.</p>
+        </details>
+        <details>
+          <summary>Can I import playlists from Apple Music or Spotify?</summary>
+          <p>Yes. Paste any public <code>music.apple.com</code>, <code>open.spotify.com/playlist</code>, or YouTube Music playlist URL — or load a <code>.csv</code>, <code>.txt</code>, or <code>.m3u</code>/<code>.m3u8</code> file — with live matching and automatic YouTube Music sync.</p>
+        </details>
+        <details>
+          <summary>How do public playlists save to my Library?</summary>
+          <p>Non-library public playlists show a circular <strong>+</strong> button beside Play and <em>Add to Library</em> in menus. Tapping it saves permanently to your signed-in YouTube Music account and immediately switches the button to Download.</p>
+        </details>
+        <details>
+          <summary>How do AMOLED, Keep screen on, and Dynamic Accent work?</summary>
+          <p>Choose <strong>System | Light | Dark | AMOLED</strong> (true <code>#000000</code> black) and <strong>Off | Now Playing | Always</strong> right on main Settings. Enable <strong>Dynamic Color Accent</strong> in Appearance to tint switches, active tabs, sliders, and badges from the current song.</p>
+        </details>
+        <details>
+          <summary>Do public music addons work out of the box?</summary>
+          <p>Yes — public addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require setting <code>ADDON_AUTH_SERVER</code> at build time.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Closing CTA (Dial energy, OCHORD accent) -->
+    <section class="cta-band">
+      <div class="wrap cta-inner">
+        <div>
+          <span class="eyebrow">Ready to listen?</span>
+          <h2>Get <em>OCHORD</em></h2>
+        </div>
+        <div class="cta-actions">
+          <a class="btn btn-cta" href="https://github.com/aajib-mohammad/OCHORD/releases/latest" data-download>
+            <svg><use href="#ico-android"/></svg>
+            <span>Download v1.0 for Android</span>
+          </a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <a class="brand" href="#top">
+      <img src="assets/ochord-logo.png" alt="">
+      <span>OCHORD</span>
+    </a>
+    <span class="footer-note">Open-source fork of <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">BitChord</a> · GNU GPL v3.0</span>
+    <div class="footer-links">
+      <a href="https://github.com/aajib-mohammad/OCHORD/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/aajib-mohammad/OCHORD" target="_blank" rel="noopener">Source</a>
+      <a href="https://github.com/aajib-mohammad/OCHORD/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+    </div>
+  </footer>
+
+  <!-- Release Download Dialog -->
+  <dialog id="download-dialog" aria-labelledby="download-title">
+    <form method="dialog"><button class="close-btn" aria-label="Close">×</button></form>
+    <div class="eyebrow">Android 8.0+ · <span data-version>v1.0</span></div>
+    <h2 id="download-title">Download OCHORD</h2>
+    <p class="dialog-sub">Pick the build that matches your Android phone or tablet.</p>
+    <div id="builds-list" class="builds-list"></div>
+    <div class="dialog-foot">
+      <a href="https://github.com/aajib-mohammad/OCHORD/releases/latest" target="_blank" rel="noopener">
+        View release on GitHub <svg><use href="#ico-ext"/></svg>
+      </a>
+      <span id="release-source" class="source-tag"></span>
+    </div>
+  </dialog>
+</body>
+</html>

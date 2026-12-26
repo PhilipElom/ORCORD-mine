@@ -77,6 +77,7 @@ import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.GridCells
 import com.music.ochord.ui.components.SHELF_CARD_WIDTH
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.graphics.drawscope.clipRect
@@ -357,15 +358,14 @@ private fun TopPickCard(
             }
         }
         if (branded) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+            Image(
+                painter = painterResource(Res.drawable.ochord_silver_logo),
                 contentDescription = null,
-                tint = Color.White,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 12.dp, end = 12.dp)
-                    .height(15.dp)
-                    .aspectRatio(730f / 484f),
+                    .padding(top = 10.dp, end = 10.dp)
+                    .size(18.dp),
             )
         }
         CardCaption(text, eyebrowColor, Modifier.align(Alignment.BottomStart))
@@ -1572,13 +1572,16 @@ internal fun FindYourMoodShelf(
     LaunchedEffect(seed) { rowState.scrollToItem(0) }
     Column(Modifier.padding(bottom = 26.dp)) {
         SectionHeader(stringResource(Res.string.find_your_mood), onShowAll = onShowAll, large = true)
-        ShelfRow(
-            contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            state = rowState,
-        ) {
-            items(moods, key = { it.name }) { mood ->
-                MoodTile(mood, onClick, Modifier.width(SHELF_CARD_WIDTH))
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val cardWidth = homeSquareCardWidth(maxWidth)
+            ShelfRow(
+                contentPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                state = rowState,
+            ) {
+                items(moods, key = { it.name }) { mood ->
+                    MoodTile(mood, onClick, Modifier.width(cardWidth))
+                }
             }
         }
     }
@@ -1629,15 +1632,14 @@ private fun MoodTile(mood: TopPickMood, onClick: (TopPickMood, String) -> Unit, 
             // it — for as long as the shelf was in view; the motion is Top
             // Picks' own, one card at a time.
             MoodArt(mood, mood.style(), Modifier.fillMaxSize(), square = true, still = true)
-            Icon(
-                painter = painterResource(Res.drawable.ic_logo),
+            Image(
+                painter = painterResource(Res.drawable.ochord_silver_logo),
                 contentDescription = null,
-                tint = Color.White,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(top = 8.dp, end = 8.dp)
-                    .height(11.dp)
-                    .aspectRatio(730f / 484f),
+                    .padding(top = 7.dp, end = 7.dp)
+                    .size(15.dp),
             )
         }
         Spacer(Modifier.height(10.dp))

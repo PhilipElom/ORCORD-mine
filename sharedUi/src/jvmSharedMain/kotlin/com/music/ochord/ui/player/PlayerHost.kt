@@ -220,9 +220,14 @@ interface PlayerSettingsSource {
     val showBestPart: StateFlow<Boolean>
     /** Whether the output / Listen Together pill sits under the transport. */
     val showListenTogetherButton: StateFlow<Boolean>
+    /** Whether the center audio output icon sits between lyrics and queue. */
+    val showAudioOutputButton: StateFlow<Boolean>
+    /** Whether the center Cast icon sits between lyrics and queue. */
+    val showCastButton: StateFlow<Boolean>
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val versionAlignmentInProgress: StateFlow<Boolean>
+    val qualityBadgeOpacity: StateFlow<Float>
 
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)

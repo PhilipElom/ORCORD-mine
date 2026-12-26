@@ -25,22 +25,15 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 
 /**
- * The spring every open and close runs on: critically damped, so it never
- * bounces, tuned briskly (~0.27s response) for instant, Apple-Music-smooth
- * swipe-down dismissal and opening on high-refresh Android displays.
+ * The spring every open and close runs on: critically damped (zero bounce),
+ * tuned briskly (~230–270ms default) for Apple-Music-snappy swipe-down
+ * dismissal and tap-to-open transitions while honoring the user's speed setting.
  */
-/** Maps user's 0..4 slide speed preference to spring stiffness (no bounce). */
-private fun currentSlideStiffness(): Float = when (AppSettings.playerSlideSpeed.value) {
-    0 -> 220f  // Very Slow
-    1 -> 300f  // Classic BitChord
-    2 -> 390f  // Smooth (default)
-    3 -> 560f  // Snappy
-    4 -> 900f  // Instant
-    else -> 390f
-}
+private fun currentSlideStiffness(): Float =
+    com.music.ochord.ui.components.AppMotion.slideStiffness(AppSettings.playerSlideSpeed.value)
 
 /** Close enough to stop, in pixels — avoids burning frames on the spring's tail. */
-private const val SLIDE_SETTLED_PX = 1f
+private const val SLIDE_SETTLED_PX = 2f
 
 /** How old the sheet's last movement can be and still count as its speed. */
 private const val SHEET_VELOCITY_FRESH_MS = 80f
@@ -407,6 +400,6 @@ class PlayerSheetMotion(
 
     private companion object {
         /** Upper bound preventing a stalled spring animation from locking the player sheet. */
-        const val SLIDE_TIMEOUT_MS = 750L
+        const val SLIDE_TIMEOUT_MS = 600L
     }
 }

@@ -31,7 +31,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import kotlinx.coroutines.delay
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DownloadDone
+import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
@@ -110,11 +110,12 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.foundation.border
 
 /**
- * The left and right inset every page's content sits at — the artist page's
- * edge, which every other page now shares, so a track row, a card or a
- * heading starts at the same place whichever page it is on.
+ * The left and right inset every page's content sits at — tuned to Apple
+ * Music's balanced ~20dp outer breathing room so headings, cards, lists, and
+ * floating chrome align along one clean horizontal rhythm without cramping
+ * narrow phones.
  */
-val PAGE_GUTTER = 16.dp
+val PAGE_GUTTER = 20.dp
 
 /**
  * The inset the floating chrome sits at: the mini player, the tab bar and the
@@ -281,6 +282,10 @@ fun SongRow(
      */
     onMore: (() -> Unit)? = null,
     onSwipeToQueue: (() -> Unit)? = null,
+    /** Dual-direction swipe: start→end plays next when provided. */
+    onSwipeStartToEnd: (() -> Unit)? = null,
+    /** Dual-direction swipe: end→start adds to queue when provided. */
+    onSwipeEndToStart: (() -> Unit)? = null,
     /**
      * What the row paints over the swipe reveal as it slides back.
      *
@@ -329,14 +334,21 @@ fun SongRow(
      * different catalogues sit side by side: the Addons search.
      */
     showSourceQuality: Boolean = false,
+    /** True to show the downloaded file's quality/format badge (e.g., FLAC / 256 kbps) on the subtitle line. */
+    showDownloadFormat: Boolean = false,
     /**
      * A control of the page's own, drawn just ahead of the ⋮ — the Cached
      * songs folder's per-track download button. Null on every other list.
      */
     trailing: (@Composable () -> Unit)? = null,
+    startPadding: Dp = PAGE_GUTTER,
+    forceSquareArt: Boolean = false,
 ) {
+    val hasSwipe = onSwipeToQueue != null || onSwipeStartToEnd != null || onSwipeEndToStart != null
     SwipeToQueueBox(
         onSwipeToQueue = onSwipeToQueue,
+        onSwipeStartToEnd = onSwipeStartToEnd,
+        onSwipeEndToStart = onSwipeEndToStart,
         modifier = modifier,
     ) {
         SongRowContent(
@@ -344,7 +356,7 @@ fun SongRow(
             onClick = onClick,
             onLongPress = onLongPress,
             onMore = onMore ?: onLongPress,
-            modifier = if (onSwipeToQueue != null) Modifier.background(rowBackground) else modifier,
+            modifier = if (hasSwipe) Modifier.background(rowBackground) else modifier,
             trackNumber = trackNumber,
             subtitleColor = subtitleColor,
             downloadedTint = downloadedTint,
@@ -354,7 +366,10 @@ fun SongRow(
             searchPlayingStyle = searchPlayingStyle,
             selected = selected,
             showSourceQuality = showSourceQuality,
+            showDownloadFormat = showDownloadFormat,
             trailing = trailing,
+            startPadding = startPadding,
+            forceSquareArt = forceSquareArt,
         )
     }
 }
@@ -369,9 +384,12 @@ fun SongRow(
 fun SwipeToQueueBox(
     onSwipeToQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
+    onSwipeStartToEnd: (() -> Unit)? = null,
+    onSwipeEndToStart: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
-    if (onSwipeToQueue == null) {
+    val dualMode = onSwipeStartToEnd != null || onSwipeEndToStart != null
+    if (onSwipeToQueue == null && !dualMode) {
         content()
         return
     }
@@ -381,15 +399,24 @@ fun SwipeToQueueBox(
     var boxWidth by remember { mutableFloatStateOf(0f) }
 
     val currentOnSwipeToQueue by rememberUpdatedState(onSwipeToQueue)
+    val currentStartToEnd by rememberUpdatedState(onSwipeStartToEnd)
+    val currentEndToStart by rememberUpdatedState(onSwipeEndToStart)
 
     val swipeState = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            if (value != SwipeToDismissBoxValue.Settled && currentOnSwipeToQueue != null) {
+            if (value != SwipeToDismissBoxValue.Settled) {
                 val offset = try { swipeStateHolder.value?.requireOffset() ?: 0f } catch (e: Exception) { 0f }
                 // Only queue if the physical drag reached half the box width, ignoring short accidental flings.
                 if (abs(offset) >= boxWidth * 0.45f) {
-                    haptics.play(Haptic.Select)
-                    currentOnSwipeToQueue?.invoke()
+                    val action = when {
+                        dualMode && value == SwipeToDismissBoxValue.StartToEnd -> currentStartToEnd ?: currentOnSwipeToQueue
+                        dualMode && value == SwipeToDismissBoxValue.EndToStart -> currentEndToStart ?: currentOnSwipeToQueue
+                        else -> currentOnSwipeToQueue
+                    }
+                    if (action != null) {
+                        haptics.play(Haptic.Select)
+                        action.invoke()
+                    }
                 }
             }
             false // never actually dismiss; snap back
@@ -425,7 +452,14 @@ fun SwipeToQueueBox(
     SwipeToDismissBox(
         state = swipeState,
         modifier = modifier.onSizeChanged { boxWidth = it.width.toFloat() },
-        backgroundContent = { QueueSwipeBackground(swipeState) },
+        enableDismissFromStartToEnd = if (dualMode) (onSwipeStartToEnd != null || onSwipeToQueue != null) else true,
+        enableDismissFromEndToStart = if (dualMode) (onSwipeEndToStart != null || onSwipeToQueue != null) else true,
+        backgroundContent = {
+            QueueSwipeBackground(
+                swipeState = swipeState,
+                dualMode = dualMode,
+            )
+        },
     ) {
         content()
     }
@@ -433,7 +467,10 @@ fun SwipeToQueueBox(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
+private fun QueueSwipeBackground(
+    swipeState: SwipeToDismissBoxState,
+    dualMode: Boolean = false,
+) {
     val playNext by AppUi.host.swipeToPlayNext.collectAsStateWithLifecycle()
     Row(
         modifier = Modifier
@@ -455,8 +492,8 @@ private fun QueueSwipeBackground(swipeState: SwipeToDismissBoxState) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        QueueSwipeLabel(playNext)
-        QueueSwipeLabel(playNext)
+        QueueSwipeLabel(if (dualMode) true else playNext)
+        QueueSwipeLabel(if (dualMode) false else playNext)
     }
 }
 
@@ -495,7 +532,10 @@ private fun SongRowContent(
     searchPlayingStyle: Boolean = false,
     selected: Boolean = false,
     showSourceQuality: Boolean = false,
+    showDownloadFormat: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
+    startPadding: Dp = PAGE_GUTTER,
+    forceSquareArt: Boolean = false,
 ) {
     val titleColor by animateColorAsState(
         targetValue = if (isCurrent && !searchPlayingStyle) activeTint else MaterialTheme.colorScheme.onBackground,
@@ -517,10 +557,10 @@ private fun SongRowContent(
             .longPressMenuClickable(
                 onClick = onClick,
                 onLongClick = onLongPress,
-                liftPadding = PaddingValues(horizontal = PAGE_GUTTER),
+                liftPadding = PaddingValues(start = startPadding, end = PAGE_GUTTER),
             )
             .contextClick(onMore ?: onLongPress)
-            .padding(horizontal = PAGE_GUTTER, vertical = 4.dp),
+            .padding(start = startPadding, end = PAGE_GUTTER, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (trackNumber != null) {
@@ -550,7 +590,7 @@ private fun SongRowContent(
                 }
             }
         } else {
-            Box(Modifier.trackArtSize(52.dp, song.isVideo)) {
+            Box(if (forceSquareArt) Modifier.size(52.dp) else Modifier.trackArtSize(52.dp, song.isVideo)) {
                 AsyncImage(
                     model = com.music.ochord.ui.player.rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -579,7 +619,7 @@ private fun SongRowContent(
             Spacer(Modifier.height(2.dp))
             val subtitle = listOfNotNull(
                 song.artist.takeIf { it.isNotBlank() },
-                song.downloadFormat,
+                song.downloadFormat.takeIf { showDownloadFormat },
             ).joinToString(" · ")
             val quality = if (showSourceQuality) song.sourceQualityBadge() else null
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -798,12 +838,20 @@ fun SearchPlayingBars(modifier: Modifier = Modifier) {
 fun DownloadedBadge(videoId: String, tint: Color, modifier: Modifier = Modifier) {
     if (videoId !in AppUi.host.downloadedIds()) return
     Spacer(Modifier.width(8.dp))
-    Icon(
-        Icons.Rounded.DownloadDone,
-        contentDescription = stringResource(Res.string.downloaded),
-        tint = tint,
-        modifier = modifier.size(16.dp),
-    )
+    Box(
+        modifier = modifier
+            .size(16.dp)
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Rounded.ArrowDownward,
+            contentDescription = stringResource(Res.string.downloaded),
+            tint = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.size(11.dp),
+        )
+    }
 }
 
 /**

@@ -42,6 +42,12 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -60,6 +66,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -70,6 +77,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeDown
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.Cast
 import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
@@ -211,7 +219,7 @@ internal fun PlaybackOriginCaption(
 }
 
 /** How far [PlayerScrubber] draws its times above the slot they are laid out in. */
-internal val SCRUBBER_LABEL_LIFT = 9.dp
+internal val SCRUBBER_LABEL_LIFT = 4.dp
 
 /**
  * The seek bar, with elapsed and remaining either side under it and
@@ -246,6 +254,7 @@ internal fun PlayerScrubber(
             loading = loading,
             mixing = false,
             transitionWindow = null,
+            touchPadding = 12.dp,
             vibrant = ink != null,
             activeColor = ink?.active ?: Color.White.copy(alpha = 0.92f),
             inactiveColor = ink?.inactive ?: Color.White.copy(alpha = 0.26f),
@@ -254,6 +263,7 @@ internal fun PlayerScrubber(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .heightIn(min = 24.dp)
                 // The slider's touch target extends well past the drawn bar,
                 // so pull the labels back up under it.
                 .offset(y = -SCRUBBER_LABEL_LIFT),
@@ -265,8 +275,10 @@ internal fun PlayerScrubber(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .align(Alignment.Center)
                     .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
                     text = formatTime((shown * durationMs).toLong()),
@@ -283,11 +295,13 @@ internal fun PlayerScrubber(
                     color = timeColor,
                 )
             }
-            // Pinned to the box's own centre rather than squeezed into the gap
-            // between the two timestamps: that gap's width changes by a digit's
-            // worth every time a minute rolls over.
+            // Centered above the slider layer (zIndex) with generous hit area so
+            // tapping the quality badge never triggers the seekbar underneath.
             Box(
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .zIndex(2f)
+                    .padding(horizontal = 42.dp),
             ) {
                 centerLabel()
             }
@@ -576,13 +590,16 @@ internal fun TransportRow(
             skipPrevious = true,
         )
         if (isLoading) {
+            val chrome = LocalPlayerChrome.current
             // Same footprint as the play/pause target — a smaller box here
             // would shunt everything below it on every load.
             Box(Modifier.size(playTouch), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(
-                    color = Color.White,
+                    color = Color.White.copy(alpha = if (chrome) CHROME_PRIMARY_ALPHA else 1f),
                     strokeWidth = 3.dp,
-                    modifier = Modifier.size(if (compact) 30.dp else 38.dp),
+                    modifier = Modifier
+                        .size(if (compact) 30.dp else 38.dp)
+                        .additiveChrome(chrome),
                 )
             }
         } else {
@@ -671,11 +688,15 @@ internal fun PlayerActionRow(
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
     onOpenOutput: () -> Unit,
+    onOpenCast: () -> Unit = {},
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
+    val showAudioOutputButton by PlayerSettings.showAudioOutputButton.collectAsStateWithLifecycle()
+    val showCastButton by PlayerSettings.showCastButton.collectAsStateWithLifecycle()
+    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
@@ -700,11 +721,25 @@ internal fun PlayerActionRow(
                     vibrant = true,
                 )
             }
-            OutputPartyPill(
-                onOutput = onOpenOutput,
-                onParty = onListenTogether,
-                onOpenMembers = onOpenListenTogetherMembers,
-            )
+            when {
+                showCastButton -> {
+                    val casting = cast.connectedName != null
+                    BottomGlyph(
+                        icon = if (casting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
+                        contentDescription = stringResource(Res.string.cast),
+                        onClick = onOpenCast,
+                        highlighted = casting,
+                        vibrant = true,
+                    )
+                }
+                showAudioOutputButton || inParty -> {
+                    OutputPartyPill(
+                        onOutput = onOpenOutput,
+                        onParty = onListenTogether,
+                        onOpenMembers = onOpenListenTogetherMembers,
+                    )
+                }
+            }
             val (badgeIcon, badgeStatus) = when {
                 repeatMode == RepeatModes.ONE -> BitChordIcons.QueueRepeatOne to Res.string.repeat_one
                 shuffleEnabled -> BitChordIcons.QueueShuffle to Res.string.shuffle_on
@@ -987,10 +1022,10 @@ private val BrightChromeInk = Color(0xFFAAAAAA)
  */
 private const val SCRUBBER_LABELS_DODGED = true
 
-/** The volume bar's two speakers, drawn as the bottom row's glyphs are. */
+/** The volume bar's two speakers and secondary blended player ink. */
 @Composable
 @ReadOnlyComposable
-private fun brightRowInk(): Color = when {
+internal fun brightRowInk(): Color = when {
     !BOTTOM_ROW_BRIGHT -> VibrantChromeInk
     LocalChromeSoftened.current -> SoftenedChromeInk
     else -> BrightChromeInk
@@ -1059,7 +1094,7 @@ internal fun CircleGlyph(
 ) {
     val haptics = rememberHaptics()
     val discAlpha by animateFloatAsState(
-        targetValue = if (active) 0.34f else CIRCLE_DISC_ALPHA,
+        targetValue = if (active) 0.24f else CIRCLE_DISC_ALPHA,
         label = "glyphDisc",
     )
     val chrome = LocalPlayerChrome.current
@@ -1077,27 +1112,26 @@ internal fun CircleGlyph(
         contentAlignment = Alignment.Center,
     ) {
         if (showDisc) {
-            // The disc carries the blend, dodged as the bottom row's glyphs are, and
-            // the glyph sits on it in plain white. The ink is mixed in at a few times
-            // the plain disc's strength: a dodge laid on this thinly is next to nothing.
+            // Flat, borderless circular translucent backdrop (no stroke or
+            // glossy rim). Under additiveChrome it absorbs the live moving
+            // canvas hue cleanly; with Blend off it stays unblended translucent white.
             Box(
                 Modifier
                     .matchParentSize()
-                    .vibrantChrome(chrome)
-                    .background(discFill(chrome, discAlpha)),
+                    .additiveChrome(chrome)
+                    .background(Color.White.copy(alpha = discAlpha), CircleShape),
             )
-            // Outside the blend: the rim is light catching the edge, not ink.
-            Box(Modifier.matchParentSize().glassRim(CircleShape))
         }
         Crossfade(
             targetState = icon,
             animationSpec = tween(durationMillis = 180),
             label = "playerMenuGlyph",
+            modifier = Modifier.additiveChrome(chrome),
         ) { glyph ->
             Icon(
                 imageVector = glyph,
                 contentDescription = contentDescription,
-                tint = Color.White,
+                tint = Color.White.copy(alpha = if (chrome) CHROME_PRIMARY_ALPHA else 1f),
                 modifier = Modifier.size(iconSize),
             )
         }
@@ -1173,8 +1207,10 @@ private fun TransportGlyph(
 ) {
     val haptics = rememberHaptics()
     val interactionSource = remember { MutableInteractionSource() }
-    // Solid white at full opacity regardless of enabled state (tap handling still uses enabled).
-    val alpha = 1f
+    val chrome = LocalPlayerChrome.current
+    // Full opacity when Blend is disabled; slightly dropped under additiveChrome
+    // so transport glyphs absorb the live canvas hue while remaining crisp on dark frames.
+    val glyphTint = Color.White.copy(alpha = if (chrome) CHROME_PRIMARY_ALPHA else 1f)
     Box(
         modifier = Modifier
             .size(touchSize)
@@ -1183,13 +1219,13 @@ private fun TransportGlyph(
                     motion = skipMotion,
                     interactionSource = interactionSource,
                     enabled = enabled,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = Color.White,
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else if (playPauseMotion != null) Modifier.expandedPlayPausePressCircle(
                     motion = playPauseMotion,
                     interactionSource = interactionSource,
-                    tint = Color.White.copy(alpha = alpha),
+                    tint = Color.White,
                     glyphSize = size,
                     diameter = PLAYER_PRESS_CIRCLE_DIAMETER,
                 ) else Modifier,
@@ -1210,10 +1246,11 @@ private fun TransportGlyph(
             PlayerSkipGlyph(
                 motion = skipMotion,
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = glyphTint,
                 modifier = Modifier
                     .size(size)
-                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier)
+                    .additiveChrome(chrome),
                 previous = skipPrevious,
             )
         } else if (playPauseMotion != null) {
@@ -1223,17 +1260,20 @@ private fun TransportGlyph(
                 playPainter = painterResource(Res.drawable.ic_player_play),
                 pausePainter = painterResource(Res.drawable.ic_player_pause),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
-                modifier = Modifier.size(size),
+                tint = glyphTint,
+                modifier = Modifier
+                    .size(size)
+                    .additiveChrome(chrome),
             )
         } else {
             Icon(
                 painter = painterResource(icon),
                 contentDescription = contentDescription,
-                tint = Color.White.copy(alpha = alpha),
+                tint = glyphTint,
                 modifier = Modifier
                     .size(size)
-                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier),
+                    .then(if (heightScale != 1f) Modifier.graphicsLayer { scaleY = heightScale } else Modifier)
+                    .additiveChrome(chrome),
             )
         }
     }
@@ -2145,73 +2185,223 @@ private fun LosslessOrStats(
     nerdStats: NerdStats.Snapshot?,
     modifier: Modifier = Modifier,
 ) {
-    when {
-        // Still resolving — either the player itself is buffering, or a
-        // module is still racing YouTube for this track in the background
-        // (see [NerdStats.racingLossless]) even though YouTube already won
-        // and is audible. Either way nothing measured yet to confirm with,
-        // so this is a statement of intent, not a result — no shimmer, so
-        // it never reads as "confirmed" before it is.
-        // [stillRacing] on its own, not gated on the lossless preference: a
-        // module outranks YouTube on the strength of the source order alone,
-        // so the lookup runs — and can come back lossless — with that switch
-        // off. Gating this on it left the badge blank through the wait and
-        // then jumped straight to "Hi-Res Lossless".
-        // The [isLoading] half is gated on `nerdStats == null` rather than
-        // `nerdStats?.isLossless != true`: `isLoading` is just
-        // `STATE_BUFFERING`, which a seek trips for a track whose quality
-        // question was already settled — swallowing back into cache still
-        // rebuffers. Gating on `!= true` read that rebuffer as "resolving"
-        // again and flashed "Upgrading Quality" over a track already known
-        // to be, say, Hi-Quality with no lossless copy anywhere. Once
-        // [nerdStats] exists there is something measured to show instead, so
-        // only a genuinely unmeasured track — or a real race via
-        // [stillRacing] — earns this label.
+    var showQualityDialog by remember { mutableStateOf(false) }
+
+    val badgeState = when {
         (stillRacing && nerdStats?.isLossless != true) ||
-            (isLoading && losslessRequested && nerdStats == null) -> LosslessLabel(
-            text = stringResource(Res.string.upgrading_quality),
+            (isLoading && losslessRequested && nerdStats == null) -> QualityDialogInfo(
+            title = stringResource(Res.string.upgrading_quality),
+            subtitle = buildQualityDetailSubtitle(nerdStats, fallback = "Looking for the highest available quality stream"),
             iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Breathes for as long as the search runs: a wait, not a result,
-            // and the one badge state that is still going to change.
+            iconSize = Dp.Unspecified,
+            animated = false,
             pulsing = true,
-            animated = false,
-            modifier = modifier,
         )
-        nerdStats?.isLossless == true -> LosslessLabel(
-            // Same line Tidal, Qobuz and Apple Music draw it at — see
-            // [NerdStats.Snapshot.isHiRes].
-            text = stringResource(if (nerdStats.isHiRes) Res.string.hi_res_lossless else Res.string.lossless),
-            iconPainter = painterResource(Res.drawable.ic_lossless),
-            // Shimmer is reserved for the thing that was asked for and
-            // confirmed. It is what makes the badge read as an achievement
-            // rather than a label, which only one of these two is.
-            animated = true,
-            modifier = modifier,
-        )
-        nerdStats?.isDolbyAtmos == true -> LosslessLabel(
-            text = "Dolby Atmos",
-            animated = true,
+        nerdStats?.isLossless == true -> {
+            val hiRes = nerdStats.isHiRes
+            QualityDialogInfo(
+                title = stringResource(if (hiRes) Res.string.hi_res_lossless else Res.string.lossless),
+                subtitle = buildQualityDetailSubtitle(
+                    nerdStats,
+                    fallback = if (hiRes) "24-bit/96 kHz Lossless" else "16-bit/44.1 kHz Lossless",
+                ),
+                iconPainter = painterResource(Res.drawable.ic_lossless),
+                iconSize = Dp.Unspecified,
+                animated = true,
+                pulsing = false,
+            )
+        }
+        nerdStats?.isDolbyAtmos == true -> QualityDialogInfo(
+            title = "Dolby Atmos",
+            subtitle = buildQualityDetailSubtitle(nerdStats, fallback = "Spatial audio stream"),
             iconPainter = painterResource(Res.drawable.ic_dolby_atmos),
-            modifier = modifier,
+            iconSize = Dp.Unspecified,
+            animated = true,
+            pulsing = false,
         )
-        // Lossy, but the good end of lossy — a module's 320kbps tier, which
-        // for a great many tracks is the best copy that exists anywhere the
-        // app can reach. See [NerdStats.Snapshot.isHiQuality].
-        nerdStats?.isHiQuality == true -> LosslessLabel(
-            text = stringResource(Res.string.high_quality),
-            animated = false,
+        nerdStats?.isHiQuality == true -> QualityDialogInfo(
+            title = stringResource(Res.string.high_quality),
+            subtitle = buildQualityDetailSubtitle(nerdStats, fallback = "High-bitrate lossy stream"),
             iconPainter = rememberVectorPainter(Icons.Rounded.Headphones),
-            // A Material glyph's own size is 24dp; the badge's are drawn small.
-            iconSize = 13.dp,
+            iconSize = 10.5.dp,
+            animated = false,
+            pulsing = false,
+        )
+        else -> null
+    }
+
+    if (badgeState != null) {
+        LosslessLabel(
+            text = badgeState.title,
+            animated = badgeState.animated,
+            iconPainter = badgeState.iconPainter,
+            pulsing = badgeState.pulsing,
+            iconSize = badgeState.iconSize,
+            onClick = { showQualityDialog = true },
             modifier = modifier,
         )
-        // Below that, no badge: "Medium Quality" and "Data Saver" are gone.
-        // The space under the bar is kept for what is worth announcing.
-        else -> {}
+    }
+
+    if (showQualityDialog && badgeState != null) {
+        AudioQualityInfoDialog(
+            info = badgeState,
+            onOpenSettings = {
+                showQualityDialog = false
+                com.music.ochord.ui.components.AppMotion.onOpenAudioQualitySettings?.invoke()
+            },
+            onDismiss = { showQualityDialog = false },
+        )
     }
 }
 
-/** A quality glyph ahead of the status label. */
+private data class QualityDialogInfo(
+    val title: String,
+    val subtitle: String,
+    val iconPainter: Painter,
+    val iconSize: Dp,
+    val animated: Boolean,
+    val pulsing: Boolean,
+)
+
+private fun buildQualityDetailSubtitle(stats: NerdStats.Snapshot?, fallback: String): String {
+    if (stats == null) return fallback
+    val codec = when {
+        stats.container?.equals("ALAC", true) == true || stats.mimeType?.contains("alac", true) == true -> "ALAC"
+        stats.mimeType?.contains("flac", true) == true -> "FLAC"
+        stats.mimeType?.contains("dsd", true) == true -> stats.container?.uppercase(Locale.ROOT) ?: "DSD"
+        stats.mimeType?.contains("eac3", true) == true || stats.mimeType?.contains("ec-3", true) == true -> "E-AC-3 JOC"
+        stats.mimeType?.contains("ac4", true) == true -> "AC-4"
+        stats.mimeType?.contains("opus", true) == true -> "Opus"
+        stats.mimeType?.contains("mp4a", true) == true || stats.mimeType?.contains("aac", true) == true -> "AAC"
+        stats.mimeType?.contains("mpeg", true) == true -> "MP3"
+        stats.mimeType?.contains("raw", true) == true -> "PCM"
+        else -> stats.mimeType?.substringAfter('/')?.uppercase(Locale.ROOT)
+    }
+    val rateStr = stats.sampleRateHz?.let { hz ->
+        if (hz >= 1_000_000) {
+            String.format(Locale.ROOT, "%.4f MHz", hz / 1_000_000.0)
+        } else {
+            val khz = hz / 1000.0
+            if (khz % 1.0 == 0.0) "${khz.toInt()} kHz" else String.format(Locale.ROOT, "%.1f kHz", khz)
+        }
+    }
+    val bitRate = if (stats.bitDepth != null && rateStr != null) {
+        "${stats.bitDepth}-bit/$rateStr"
+    } else {
+        stats.bitDepth?.let { "$it-bit" } ?: rateStr
+    }
+    return when {
+        stats.isLossless && bitRate != null && codec != null -> "$bitRate $codec"
+        stats.isLossless && bitRate != null -> bitRate
+        stats.isDolbyAtmos && codec != null -> listOfNotNull(codec, stats.bitrateKbps?.let { "$it kbps" }).joinToString(" · ")
+        codec != null || stats.bitrateKbps != null || rateStr != null ->
+            listOfNotNull(codec, stats.bitrateKbps?.let { "$it kbps" }, rateStr).joinToString(" · ")
+        else -> fallback
+    }
+}
+
+@Composable
+private fun AudioQualityInfoDialog(
+    info: QualityDialogInfo,
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val cardColor = if (dark) Color(0xFF1C1C1E) else Color.White
+    val fg = if (dark) Color.White else Color.Black
+    val muted = if (dark) Color.White.copy(alpha = 0.65f) else Color.Black.copy(alpha = 0.55f)
+    val accent = Color(0xFF0A84FF)
+    val motionLevel by com.music.ochord.ui.components.AppMotion.level.collectAsStateWithLifecycle()
+    val scale = remember { Animatable(0.90f) }
+    val alpha = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        scale.animateTo(1f, com.music.ochord.ui.components.AppMotion.popupSpring(motionLevel))
+    }
+    LaunchedEffect(Unit) {
+        alpha.animateTo(1f, com.music.ochord.ui.components.AppMotion.enterTween(motionLevel))
+    }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .graphicsLayer {
+                    scaleX = scale.value
+                    scaleY = scale.value
+                    this.alpha = alpha.value
+                }
+                .clip(RoundedCornerShape(24.dp))
+                .background(cardColor)
+                .padding(horizontal = 24.dp, vertical = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.height(6.dp))
+            Icon(
+                painter = info.iconPainter,
+                contentDescription = info.title,
+                tint = fg,
+                modifier = if (info.iconSize.isSpecified) Modifier.size(56.dp) else Modifier.height(52.dp),
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = info.title,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 18.sp,
+                ),
+                color = fg,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = info.subtitle,
+                style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp),
+                color = muted,
+                textAlign = TextAlign.Center,
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "Settings",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Medium,
+                        fontSize = 15.sp,
+                    ),
+                    color = accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onOpenSettings)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    text = "OK",
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                    ),
+                    color = accent,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onDismiss)
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+private val QualityBadgeShape = RoundedCornerShape(5.dp)
+
+/**
+ * Flat, borderless, adaptive translucent quality badge matching Apple Music
+ * across dark, gray, lavender, gold, rose, red, purple, and plum backdrops.
+ * Intentionally avoids the Navigation Bar's frosted/glass helper (which adds
+ * a glossy edge highlight/rim).
+ */
 @Composable
 private fun LosslessLabel(
     text: String,
@@ -2222,6 +2412,7 @@ private fun LosslessLabel(
     pulsing: Boolean = false,
     /** Unspecified draws [iconPainter] at its own size. */
     iconSize: Dp = Dp.Unspecified,
+    onClick: (() -> Unit)? = null,
 ) {
     // Only while asked for, and not at all under "Reduce animation": the
     // label then just holds still, which says "waiting" well enough.
@@ -2238,47 +2429,76 @@ private fun LosslessLabel(
     } else {
         null
     }
-    // Dodged like the timestamps either side, but not with the shimmer on:
-    // its white highlight would dodge the cover straight to a flat glare.
     val chrome = LocalPlayerChrome.current
-    val dodged = chrome && SCRUBBER_LABELS_DODGED && !animated
-    Row(
-        // Read in the layer, so a frame of the pulse is a redraw of this one
-        // label — no recomposition, no relayout. ModulateAlpha fades each draw
-        // call in place rather than through an offscreen buffer: the glyph and
-        // the word never overlap, so there is nothing a buffer would fix.
+    val badgeOpacity by PlayerSettings.qualityBadgeOpacity.collectAsStateWithLifecycle()
+    val badgeFill = Color.White.copy(alpha = badgeOpacity.coerceIn(0f, 1f))
+    val badgeInk = Color.White.copy(alpha = if (chrome) CHROME_PRIMARY_ALPHA else 0.90f)
+    val badgeFontSize = 11.5.sp
+    val badgeTextStyle = MaterialTheme.typography.labelSmall.copy(
+        fontWeight = FontWeight.Medium,
+        fontSize = badgeFontSize,
+        lineHeight = 14.sp,
+    )
+    Box(
         modifier = modifier
-            .graphicsLayer {
-                alpha = pulse?.value ?: 1f
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .then(if (dodged) Modifier.brightRowChrome(true) else Modifier.additiveChrome(chrome)),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
+            .heightIn(min = 34.dp)
+            .pointerInput(onClick) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    val up = waitForUpOrCancellation()
+                    if (up != null) {
+                        up.consume()
+                        onClick?.invoke()
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
     ) {
-        val tint = if (dodged) brightRowInk() else chromeWhite(if (animated) 0.7f else 0.45f)
-        // At the drawable's own size — the wave is wide, the double-D
-        // nearly square, and one box squashed one of them.
-        Icon(
-            painter = iconPainter,
-            contentDescription = null,
-            tint = tint,
-            modifier = if (iconSize.isSpecified) Modifier.size(iconSize) else Modifier,
-        )
-        Spacer(Modifier.width(4.dp))
-        if (animated) {
-            ShimmerText(text = text)
-        } else {
-            Text(
-                text = text,
-                style = MaterialTheme.typography.labelMedium.copy(
-                    fontWeight = FontWeight.Medium,
-                    fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
-                ),
-                color = if (dodged) brightRowInk() else chromeWhite(0.45f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+        Row(
+            // Place additiveChrome outside the pulse layer so both the translucent
+            // pill fill and the icon/label absorb the moving backdrop hue cleanly.
+            modifier = Modifier
+                .additiveChrome(chrome)
+                .graphicsLayer {
+                    alpha = pulse?.value ?: 1f
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                }
+                .heightIn(min = 21.dp)
+                .clip(QualityBadgeShape)
+                .background(badgeFill)
+                .padding(horizontal = 8.dp, vertical = 2.5.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = iconPainter,
+                contentDescription = null,
+                tint = badgeInk,
+                modifier = if (iconSize.isSpecified) {
+                    Modifier.size(iconSize)
+                } else {
+                    Modifier.height(11.dp)
+                },
             )
+            Spacer(Modifier.width(4.dp))
+            if (animated) {
+                ShimmerText(
+                    text = text,
+                    style = badgeTextStyle,
+                    baseAlpha = if (chrome) 0.62f else 0.76f,
+                    peakAlpha = if (chrome) 0.86f else 0.92f,
+                )
+            } else {
+                Text(
+                    text = text,
+                    style = badgeTextStyle,
+                    color = badgeInk,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
 }
@@ -2304,6 +2524,7 @@ private fun ShimmerText(
         fontSize = (MaterialTheme.typography.labelMedium.fontSize.value + BADGE_SIZE_BUMP).sp,
     ),
     baseAlpha: Float = 0.55f,
+    peakAlpha: Float? = null,
 ) {
     val transition = rememberInfiniteTransition(label = "lossless-shimmer")
     val progress = transition.animateFloat(
@@ -2315,8 +2536,10 @@ private fun ShimmerText(
         ),
         label = "lossless-shimmer-progress",
     )
-    val tint = Color.White.copy(alpha = if (LocalPlayerChrome.current) CHROME_FULL_ALPHA else 1f)
-    val baseColor = chromeWhite(baseAlpha)
+    val tint = Color.White.copy(
+        alpha = peakAlpha ?: if (LocalPlayerChrome.current) CHROME_FULL_ALPHA else 1f,
+    )
+    val baseColor = if (peakAlpha != null) Color.White.copy(alpha = baseAlpha) else chromeWhite(baseAlpha)
     // The glyphs are laid out and drawn once, in the plain tint, and the moving
     // band is painted over them in the draw phase with SrcIn — which keeps the
     // glyphs' coverage and takes the gradient's colour, the same pixels a

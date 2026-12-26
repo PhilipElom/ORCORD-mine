@@ -400,8 +400,12 @@ object YtMusicRepository {
      * Compatibility helper for callers that need candidates but not a scrolling
      * result screen. Those callers need the first, most relevant page only.
      */
-    suspend fun search(query: String, filter: SearchFilter): Result<List<SearchResult>> =
-        searchPage(query, filter).map { it.rows }
+    suspend fun search(
+        query: String,
+        filter: SearchFilter,
+        anonymous: Boolean = true,
+    ): Result<List<SearchResult>> =
+        searchPage(query, filter, anonymous).map { it.rows }
 
     private fun SearchResult.identityKey(): String = when (this) {
         is SearchResult.TopTrack -> "v:${song.videoId}"
@@ -1161,6 +1165,15 @@ object YtMusicRepository {
 
     suspend fun renamePlaylist(playlistId: String, title: String): Result<Unit> =
         call("playlist:rename") { Innertube.renamePlaylist(playlistId, title) }
+
+    suspend fun editPlaylistMetadata(
+        playlistId: String,
+        title: String? = null,
+        description: String? = null,
+        privacy: PlaylistPrivacy? = null,
+    ): Result<Unit> = call("playlist:edit") {
+        Innertube.editPlaylistMetadata(playlistId, title, description, privacy)
+    }
 
     suspend fun deletePlaylist(playlistId: String): Result<Unit> =
         call("playlist:delete") { Innertube.deletePlaylist(playlistId) }
