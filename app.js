@@ -223,7 +223,7 @@
   const dialog = one('#download-dialog');
   const buildsList = one('#builds-list');
   const sourceTag = one('#release-source');
-  const repo = 'https://github.com/aajib-mohammad/OCHORD';
+  const repo = 'https://github.com/moaajib/OCHORD';
   const buildSpecs = [
     { key: 'arm64-v8a',   name: 'ARM64',      hint: 'Most modern phones & tablets', recommended: true },
     { key: 'universal',   name: 'Universal',  hint: 'Works on all Android devices (larger)', recommended: false },
@@ -255,7 +255,7 @@
   }
 
   renderBuilds('v1.0', [], '');
-  fetch('https://api.github.com/repos/aajib-mohammad/OCHORD/releases/latest', {
+  fetch('https://api.github.com/repos/moaajib/OCHORD/releases/latest', {
     headers: { Accept: 'application/vnd.github+json' },
   })
     .then((r) => (r.ok ? r.json() : null))
