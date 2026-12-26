@@ -16,10 +16,11 @@
 [![Latest release](https://img.shields.io/github/v/release/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases/latest)
 [![License](https://img.shields.io/github/license/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/moaajib/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases)
+[![Donate](https://img.shields.io/badge/Donate-Camera%20Fund-3395FF?style=for-the-badge&logo=razorpay&logoColor=white&labelColor=0d1117)](https://pages.razorpay.com/fundforacamerabyaajib)
 
 <br/>
 
-[**Website**](https://moaajib.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Credits & License**](#credits)
+[**Website**](https://moaajib.github.io/OCHORD/) · [**Download v1.0**](#download) · [**Why OCHORD**](#why-ochord) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
 
 </div>
 
@@ -118,6 +119,18 @@ Download **OCHORD v1.0** from [**Releases**](https://github.com/moaajib/OCHORD/r
 - **Android Phone & Tablet only** (Android 8.0+).
 - **Public Addons:** Addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require configuring `ADDON_AUTH_SERVER` at build time.
 - **Website:** Hosted directly on GitHub Pages from `website/public` at [https://moaajib.github.io/OCHORD/](https://moaajib.github.io/OCHORD/).
+
+---
+
+## Support / Donate
+
+If you enjoy **OCHORD** and want to help me save up for a camera, you can support the fundraiser directly via Razorpay:
+
+<a href="https://pages.razorpay.com/fundforacamerabyaajib">
+  <img src="https://img.shields.io/badge/Support%20Camera%20Fund-Donate%20via%20Razorpay-3395FF?style=for-the-badge&logo=razorpay&logoColor=white" alt="Donate via Razorpay" />
+</a>
+
+Every contribution is completely optional and genuinely appreciated — OCHORD will always remain free and open source under GPLv3.
 
 ---
 

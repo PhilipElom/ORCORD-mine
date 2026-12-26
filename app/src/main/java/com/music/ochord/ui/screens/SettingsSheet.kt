@@ -74,6 +74,7 @@ import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.MotionPhotosOff
 import androidx.compose.material.icons.rounded.Extension
 import androidx.compose.material.icons.rounded.Draw
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistPlay
@@ -2102,6 +2103,7 @@ fun SettingsScreen(
                 onOpenGitHub = { uriHandler.openUri("https://github.com/moaajib/OCHORD") },
                 onViewLicense = { showLicenseDialog = true },
                 onViewCredits = { showCreditsDialog = true },
+                onDonate = { uriHandler.openUri("https://pages.razorpay.com/fundforacamerabyaajib") },
             )
         }
     }
@@ -3383,6 +3385,7 @@ private fun OchordSettingsFooter(
     onOpenGitHub: () -> Unit,
     onViewLicense: () -> Unit,
     onViewCredits: () -> Unit,
+    onDonate: () -> Unit = {},
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(
@@ -3464,7 +3467,7 @@ private fun OchordSettingsFooter(
             color = muted,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(10.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3483,6 +3486,29 @@ private fun OchordSettingsFooter(
                 fontWeight = FontWeight.W600,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.clickable(onClick = onViewCredits),
+            )
+        }
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(com.music.ochord.ui.theme.LocalAccentColor.current.copy(alpha = 0.14f))
+                .clickable(onClick = onDonate)
+                .padding(horizontal = 18.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Favorite,
+                contentDescription = null,
+                tint = com.music.ochord.ui.theme.LocalAccentColor.current,
+                modifier = Modifier.size(15.dp),
+            )
+            Text(
+                text = "Donate · Camera Fund",
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.W600,
+                color = com.music.ochord.ui.theme.LocalAccentColor.current,
             )
         }
     }
