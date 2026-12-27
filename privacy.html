@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en" data-theme="dark" data-accent="red">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#070709">
+  <title>Privacy Policy — OCHORD</title>
+  <meta name="description" content="Privacy Policy for OCHORD, an open-source Android music player, including how Google Drive appDataFolder backup works.">
+  <link rel="icon" type="image/png" href="assets/ochord-logo.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body id="top">
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="index.html" aria-label="OCHORD home">
+        <img src="assets/ochord-logo.png" alt="">
+        <span>OCHORD</span>
+      </a>
+      <div class="header-actions" style="margin-left:auto">
+        <a class="btn btn-small btn-glass" href="index.html">Back to Home</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="legal-wrap wrap">
+    <span class="eyebrow">Legal · Last updated December 27, 2026</span>
+    <h1>Privacy Policy</h1>
+    <p class="legal-lead">
+      OCHORD (<code>com.music.ochord</code>) is a free, open-source Android music player distributed under the GNU GPL v3.0 license. We do not run a central tracking server, serve ads, or collect, sell, or share your personal data.
+    </p>
+
+    <section class="legal-card">
+      <h2>1. Data Stored Locally on Your Device</h2>
+      <p>Your app preferences, playlists, pinned items, listening statistics (Replay), cached audio, and offline downloads remain on your device. Session credentials you enter inside third-party sign-in views (such as YouTube Music or optional Discord integration) are stored locally using encrypted storage (<code>EncryptedSharedPreferences</code> when supported by your device keystore) and are excluded from Android Auto Backup.</p>
+    </section>
+
+    <section class="legal-card">
+      <h2>2. Google Drive Backup (<code>drive.appdata</code>)</h2>
+      <p>When you voluntarily enable <strong>Google Drive Backup</strong> in Settings, OCHORD requests permission from Google Play Services for one narrow scope:</p>
+      <ul>
+        <li><code>https://www.googleapis.com/auth/drive.appdata</code> — access solely to a hidden, app-specific folder (<code>appDataFolder</code>) inside your own Google Drive.</li>
+      </ul>
+      <p>OCHORD <strong>cannot</strong> see, read, modify, or delete any other files, photos, or folders in your Google Drive. Backup data (your OCHORD settings and listening history for multi-device Replay sync) is transmitted directly between your device and Google's servers over HTTPS and stored inside your own Drive account. The developer has no access to your Google Drive contents, tokens, or backups.</p>
+      <p>OCHORD's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+      <p>You can disconnect Google Drive Backup inside OCHORD Settings at any time, delete the hidden backup data via <strong>Google Drive → Settings → Manage apps</strong>, or revoke access at <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>.</p>
+    </section>
+
+    <section class="legal-card">
+      <h2>3. Third-Party Services &amp; Network Requests</h2>
+      <p>Depending on the features you enable, the app connects directly from your device to third-party services under their own privacy policies:</p>
+      <ul>
+        <li><strong>YouTube Music / Google:</strong> When signed in via the in-app WebView, your credentials are entered directly on <code>accounts.google.com</code>; OCHORD never sees or stores your Google password.</li>
+        <li><strong>Lyrics, Artwork &amp; Metadata Providers:</strong> Track titles, artists, and durations may be sent to enabled lyrics or motion-artwork providers to fetch lyrics and artwork.</li>
+        <li><strong>Optional Integrations:</strong> Last.fm, ListenBrainz, Discord Rich Presence, playlist import URLs (Apple Music, Spotify, YouTube Music), and user-configured addons only run when you enable or use them.</li>
+        <li><strong>GitHub Releases:</strong> OCHORD checks <code>api.github.com/repos/moaajib/OCHORD/releases</code> to notify you about newer app versions.</li>
+      </ul>
+    </section>
+
+    <section class="legal-card">
+      <h2>4. Analytics, Ads &amp; Diagnostics</h2>
+      <p>OCHORD contains no advertising SDKs, analytics trackers, or automatic crash-reporting uploads. Debug logging is off by default and, when manually enabled, writes locally so you choose whether to share the file.</p>
+    </section>
+
+    <section class="legal-card">
+      <h2>5. Children's Privacy</h2>
+      <p>OCHORD does not knowingly collect personal information from children. Because the app operates client-side without developer-hosted user accounts, any account-level controls are managed directly through the respective third-party provider (such as Google).</p>
+    </section>
+
+    <section class="legal-card">
+      <h2>6. Changes &amp; Contact</h2>
+      <p>This Privacy Policy may be updated as features evolve; changes will be posted on this page with an updated date. For privacy questions or requests, please reach out via the <a href="https://github.com/moaajib/OCHORD/issues" target="_blank" rel="noopener">OCHORD GitHub repository</a> or the <a href="https://discord.gg/7EmP3MgYWW" target="_blank" rel="noopener">OCHORD Discord server</a>.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer wrap">
+    <a class="brand" href="index.html">
+      <img src="assets/ochord-logo.png" alt="">
+      <span>OCHORD</span>
+    </a>
+    <span class="footer-note">Open-source fork of <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">BitChord</a> · GNU GPL v3.0</span>
+    <div class="footer-links">
+      <a href="index.html">Home</a>
+      <a href="privacy.html">Privacy Policy</a>
+      <a href="terms.html">Terms</a>
+      <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">Source</a>
+      <a href="https://discord.gg/7EmP3MgYWW" target="_blank" rel="noopener">Discord</a>
+    </div>
+  </footer>
+</body>
+</html>
