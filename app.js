@@ -258,7 +258,7 @@
     if (sourceTag) sourceTag.textContent = sourceLabel || '';
   }
 
-  renderBuilds('v1.2', [], '');
+  renderBuilds('v1.1', [], '');
   fetch('https://api.github.com/repos/moaajib/OCHORD/releases/latest', {
     headers: { Accept: 'application/vnd.github+json' },
   })
