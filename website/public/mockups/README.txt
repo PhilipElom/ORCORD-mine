@@ -1,7 +1,7 @@
 Real OCHORD mockup assets bundled for the GitHub Pages static site:
 
-- ochord-v1.2-tablet-hero.png      (transparent hero collage — dark/light phones + tablets with Tablet Mode)
-- ochord-v1.2-tablet-banner.jpg    (dark showcase banner — OCHORD logo + phones & tablets)
+- ochord-v1.1-hero.png             (transparent hero collage — Artist, Synced Lyrics & Now Playing across phone & tablet)
+- ochord-v1.1-banner.jpg           (showcase banner — OCHORD logo + Artist, Synced Lyrics & Now Playing)
 - ochord-banner.jpg                (1600x899 hero banner with OCHORD logo + 3 screens)
 - now-playing-blinding-lights.png  (upright transparent titanium mockup — Blinding Lights Now Playing)
 - lyrics-blinding-lights.png       (tilted transparent mockup — Synced Lyrics saved offline)

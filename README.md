@@ -16,37 +16,35 @@
 [![Latest release](https://img.shields.io/github/v/release/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases/latest)
 [![License](https://img.shields.io/github/license/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/moaajib/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases)
-[![Donate](https://img.shields.io/badge/Donate-Camera%20Fund-3395FF?style=for-the-badge&logo=razorpay&logoColor=white&labelColor=0d1117)](https://pages.razorpay.com/fundforacamerabyaajib)
+[![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1117)](https://discord.gg/7EmP3MgYWW)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-aajib-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=0d1117)](https://buymeacoffee.com/aajib)
+[![Camera Fund](https://img.shields.io/badge/Camera%20Fund-Razorpay-3395FF?style=for-the-badge&logo=razorpay&logoColor=white&labelColor=0d1117)](https://pages.razorpay.com/fundforacamerabyaajib)
 
 <br/>
 
-[**Website**](https://moaajib.github.io/OCHORD/) · [**Mockups**](#screenshots--mockups) · [**Download v1.2**](#download) · [**What's New in v1.2**](#whats-new-in-v12) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Donate**](#support--donate) · [**Credits & License**](#credits)
+[**Website**](https://moaajib.github.io/OCHORD/) · [**Mockups**](#screenshots--mockups) · [**Download v1.1**](#download) · [**What's New in v1.1**](#whats-new-in-v11) · [**Features**](#features) · [**Changes from BitChord**](#changes-from-bitchord) · [**Community & Support**](#community--support) · [**Credits & License**](#credits)
 
 </div>
 
 > [!IMPORTANT]
-> **OCHORD** (`com.music.ochord`, **v1.2**) is an independent Android phone & tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord) under **GNU GPL v3.0**. It is not affiliated with or endorsed by Apple, Google, YouTube Music, Spotify, or Deezer.
+> **OCHORD** (`com.music.ochord`, **v1.1**) is an independent Android phone & tablet fork of [BitChord](https://github.com/kushagrasinghx/BitChord) under **GNU GPL v3.0**. It is not affiliated with or endorsed by Apple, Google, YouTube Music, Spotify, or Deezer.
 
 ---
 
 ## Why OCHORD?
 
-If you love **Apple Music's clean interface, fluid animations, dynamic album-art styling, and lossless sound** — and want to experience that level of polish **for free on both Android phones & tablets** — **OCHORD v1.2** was built specifically for you.
+If you love **Apple Music's clean interface, fluid animations, dynamic album-art styling, and lossless sound** — and want to experience that level of polish **for free on both Android phones & tablets** — **OCHORD v1.1** was built specifically for you.
 
 Heavy, rarely used features from upstream BitChord have been trimmed out and core UI surfaces redesigned so OCHORD stays light, fast, and responsive at up to **144 Hz**.
 
-> 🌐 **Explore interactive demos, Tablet Mode previews, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
+> 🌐 **Explore interactive demos, Adaptive UI previews, all 21 icons, and direct downloads:** [**moaajib.github.io/OCHORD**](https://moaajib.github.io/OCHORD/)
 
 ---
 
 ## Screenshots & Mockups
 
 <p align="center">
-  <img src="website/public/mockups/ochord-v1.2-tablet-banner.jpg" alt="OCHORD v1.2 Phone and Tablet showcase banner with Tablet Mode, Top Nav Pill, and Frosted Sidebar" width="100%" />
-</p>
-
-<p align="center">
-  <img src="website/public/mockups/ochord-banner.jpg" alt="OCHORD showcase banner showing Synced Lyrics, Now Playing, and Dolby Atmos info popup" width="100%" />
+  <img src="website/public/mockups/ochord-v1.1-banner.jpg" alt="OCHORD v1.1 showcase banner with Artist view, Synced Lyrics, and Now Playing across phone and tablet" width="100%" />
 </p>
 
 <table>
@@ -71,7 +69,7 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ---
 
-## What's New in v1.2
+## What's New in v1.1
 
 - **Apple Music–style Tablet Mode** — master toggle enabling a 3-zone Mini-Player (`Shuffle / Prev / Play / Next / Repeat` · center art/title/artist · `⋮ / Lyrics / Autoplay`), sticky **Top Center Navigation Pill** across **every** page (Home, Explore, Radio, Library, Search, Album, Artist, Playlist & Settings), and a frosted/liquid-glass **Tablet Sidebar** (`≡`).
 - **Independent Phone vs. Tablet bar dimensions** — switching Tablet Mode ON/OFF restores each mode's saved widths, heights, artwork sizes, icon sizes, and horizontal offsets cleanly without overwriting the other.
@@ -80,8 +78,9 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 - **Smart bar mode sync & Liquid Glass polish** — toggling **Animated Navigation Bar** cleanly saves/restores Tablet Mode, and the top Tablet Liquid Glass pill stays centered inside the bar.
 - **Swipe to change track toggle** — optional horizontal swipe gesture on both Now Playing cover art and the Mini-Player.
 - **19 Languages (incl. RTL)** — added Arabic (`ar`), Urdu (`ur`), and more regional locales with full RTL layout support.
-- **Smoother Home scrolling & tuned v1.2 defaults** — non-`composed` thumbnail borders, reduced off-screen pager caching, and tuned fresh-install defaults (`Seamless Quality Upgrade`, `Hi-Res Lossless`, `Apple Dynamic`, `Grey` rim, `120 Hz`, `Top Nav Pill` pre-configured for Tablet Mode).
-- **In-App Update Checker enabled** — points to `moaajib/OCHORD` starting with v1.2 so future releases notify users automatically with a Markdown changelog popup and in-app APK install.
+- **Smoother Home scrolling & tuned v1.1 defaults** — non-`composed` thumbnail borders, reduced off-screen pager caching, and tuned fresh-install defaults (`Seamless Quality Upgrade`, `Hi-Res Lossless`, `Apple Dynamic`, `Grey` rim, `120 Hz`, `Top Nav Pill` pre-configured for Tablet Mode).
+- **In-App Update Checker enabled** — points to `moaajib/OCHORD` starting with v1.1 so future releases notify users automatically with a Markdown changelog popup and in-app APK install.
+- **Community & Support links in-app** — quick links for **Discord**, **Buy Me a Coffee**, and **Camera Fund** in the Settings footer.
 
 ---
 
@@ -149,14 +148,14 @@ Heavy, rarely used features from upstream BitChord have been trimmed out and cor
 
 ## Download
 
-Download **OCHORD v1.2** from [**Releases**](https://github.com/moaajib/OCHORD/releases/latest) or via the [**Website**](https://moaajib.github.io/OCHORD/):
+Download **OCHORD v1.1** from [**Releases**](https://github.com/moaajib/OCHORD/releases/latest) or via the [**Website**](https://moaajib.github.io/OCHORD/):
 
 | APK File | Best For |
 |---|---|
-| `OCHORD-v1.2_arm64-v8a.apk` | Most modern Android phones & tablets *(recommended)* |
-| `OCHORD-v1.2_armeabi-v7a.apk` | Older 32-bit ARM Android devices |
-| `OCHORD-v1.2_x86_64.apk` | Emulators & x86_64 tablets |
-| `OCHORD-v1.2.apk` | Universal — all Android architectures *(larger download)* |
+| `OCHORD-v1.1_arm64-v8a.apk` | Most modern Android phones & tablets *(recommended)* |
+| `OCHORD-v1.1_armeabi-v7a.apk` | Older 32-bit ARM Android devices |
+| `OCHORD-v1.1_x86_64.apk` | Emulators & x86_64 tablets |
+| `OCHORD-v1.1.apk` | Universal — all Android architectures *(larger download)* |
 
 ---
 
@@ -168,13 +167,21 @@ Download **OCHORD v1.2** from [**Releases**](https://github.com/moaajib/OCHORD/r
 
 ---
 
-## Support / Donate
+## Community & Support
 
-If you enjoy **OCHORD** and want to help me save up for a camera, you can support the fundraiser directly via Razorpay:
+Join the **OCHORD** community or support development and my camera fundraiser:
 
-<a href="https://pages.razorpay.com/fundforacamerabyaajib">
-  <img src="https://img.shields.io/badge/Support%20Camera%20Fund-Donate%20via%20Razorpay-3395FF?style=for-the-badge&logo=razorpay&logoColor=white" alt="Donate via Razorpay" />
-</a>
+<p>
+  <a href="https://discord.gg/7EmP3MgYWW">
+    <img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord" />
+  </a>
+  <a href="https://buymeacoffee.com/aajib">
+    <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-aajib-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
+  </a>
+  <a href="https://pages.razorpay.com/fundforacamerabyaajib">
+    <img src="https://img.shields.io/badge/Support%20Camera%20Fund-Razorpay-3395FF?style=for-the-badge&logo=razorpay&logoColor=white" alt="Donate via Razorpay" />
+  </a>
+</p>
 
 Every contribution is completely optional and genuinely appreciated — OCHORD will always remain free and open source under GPLv3.
 

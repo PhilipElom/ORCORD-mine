@@ -67,6 +67,7 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -2402,6 +2403,8 @@ fun SettingsScreen(
                 onOpenGitHub = { uriHandler.openUri("https://github.com/moaajib/OCHORD") },
                 onViewLicense = { showLicenseDialog = true },
                 onViewCredits = { showCreditsDialog = true },
+                onJoinDiscord = { uriHandler.openUri("https://discord.gg/7EmP3MgYWW") },
+                onBuyCoffee = { uriHandler.openUri("https://buymeacoffee.com/aajib") },
                 onDonate = { uriHandler.openUri("https://pages.razorpay.com/fundforacamerabyaajib") },
             )
         }
@@ -3686,6 +3689,8 @@ private fun OchordSettingsFooter(
     onOpenGitHub: () -> Unit,
     onViewLicense: () -> Unit,
     onViewCredits: () -> Unit,
+    onJoinDiscord: () -> Unit = {},
+    onBuyCoffee: () -> Unit = {},
     onDonate: () -> Unit = {},
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -3790,28 +3795,71 @@ private fun OchordSettingsFooter(
             )
         }
         Spacer(Modifier.height(14.dp))
-        Row(
-            modifier = Modifier
-                .clip(CircleShape)
-                .background(com.music.ochord.ui.theme.LocalAccentColor.current.copy(alpha = 0.14f))
-                .clickable(onClick = onDonate)
-                .padding(horizontal = 18.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        val accent = com.music.ochord.ui.theme.LocalAccentColor.current
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Favorite,
-                contentDescription = null,
-                tint = com.music.ochord.ui.theme.LocalAccentColor.current,
-                modifier = Modifier.size(15.dp),
-            )
-            Text(
-                text = "Donate · Camera Fund",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.W600,
-                color = com.music.ochord.ui.theme.LocalAccentColor.current,
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                FooterActionPill(
+                    icon = Icons.Rounded.Groups,
+                    label = "Discord",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                    container = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    onClick = onJoinDiscord,
+                )
+                FooterActionPill(
+                    icon = Icons.Rounded.LocalCafe,
+                    label = "Buy Me a Coffee",
+                    tint = accent,
+                    container = accent.copy(alpha = 0.14f),
+                    onClick = onBuyCoffee,
+                )
+            }
+            FooterActionPill(
+                icon = Icons.Rounded.Favorite,
+                label = "Donate · Camera Fund",
+                tint = accent,
+                container = accent.copy(alpha = 0.14f),
+                onClick = onDonate,
             )
         }
+    }
+}
+
+@Composable
+private fun FooterActionPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    tint: Color,
+    container: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(container)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.size(15.dp),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.W600,
+            color = tint,
+            maxLines = 1,
+        )
     }
 }
 

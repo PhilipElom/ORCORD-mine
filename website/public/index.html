@@ -6,15 +6,15 @@
   <meta name="theme-color" content="#070709">
   <title>OCHORD — Hi-Res Lossless Android Phone &amp; Tablet Music Player</title>
   <meta name="description" content="A lightweight, Apple Music–inspired Android phone and tablet music player with Tablet Mode, Top Navigation Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, and up to 144 Hz smoothness.">
-  <meta property="og:title" content="OCHORD v1.2 — Phone &amp; Tablet Hi-Res Music Player">
-  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Tablet Mode, sticky Top Nav Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, 19 languages (incl. RTL), and 21 app icons.">
+  <meta property="og:title" content="OCHORD v1.1 — Phone &amp; Tablet Hi-Res Music Player">
+  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Adaptive UI, sticky Top Nav Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, 19 languages (incl. RTL), and 21 app icons.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://moaajib.github.io/OCHORD/">
-  <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.2-tablet-banner.jpg">
+  <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.2-tablet-banner.jpg">
+  <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
   <link rel="icon" type="image/png" href="assets/ochord-logo.png">
-  <link rel="preload" as="image" href="mockups/ochord-v1.2-tablet-hero.png">
+  <link rel="preload" as="image" href="mockups/ochord-v1.1-hero.png">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
@@ -52,6 +52,8 @@
     <symbol id="ico-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></symbol>
     <symbol id="ico-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4c-.9-.9-.3-2.6 1-2.6h2.1A3 3 0 0 0 21 12a9 9 0 0 0-9-9Z"/><circle cx="8" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="ico-heart" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 20.6c-.4 0-.8-.1-1.1-.4C6.5 16.4 3 13.3 3 9.2A4.9 4.9 0 0 1 7.9 4.3c1.6 0 3.1.8 4.1 2a5.2 5.2 0 0 1 4.1-2A4.9 4.9 0 0 1 21 9.2c0 4.1-3.5 7.2-7.9 11-.3.3-.7.4-1.1.4Z"/></symbol>
+    <symbol id="ico-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02ZM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12Zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12Z"/></symbol>
+    <symbol id="ico-coffee" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Zm3-5v2m4-2v2m4-2v2"/></symbol>
   </svg>
 
   <!-- Dial-inspired interactive rounded-square ambient grid + subtle Apple-style glow -->
@@ -85,8 +87,14 @@
         <button class="icon-btn" id="motion-btn" type="button" aria-label="Pause background animation" title="Pause background animation">
           <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
         </button>
+        <a class="btn btn-small btn-discord" href="https://discord.gg/7EmP3MgYWW" target="_blank" rel="noopener" aria-label="Join OCHORD Discord" title="Join OCHORD Discord">
+          <svg><use href="#ico-discord"/></svg><span class="donate-label">Discord</span>
+        </a>
+        <a class="btn btn-small btn-coffee" href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener" aria-label="Buy Me a Coffee" title="Buy Me a Coffee">
+          <svg><use href="#ico-coffee"/></svg><span class="donate-label">Coffee</span>
+        </a>
         <a class="btn btn-small btn-donate" href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener" aria-label="Donate to Aajib's Camera Fund" title="Support Aajib's Camera Fund on Razorpay">
-          <svg><use href="#ico-heart"/></svg><span class="donate-label">Donate</span>
+          <svg><use href="#ico-heart"/></svg><span class="donate-label">Fund</span>
         </a>
         <a class="btn btn-small btn-glass" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
           <svg><use href="#ico-down"/></svg>Download
@@ -101,7 +109,7 @@
       <div class="hero-copy">
         <div class="hero-pill">
           <span class="dot"></span>
-          <span>v1.2 · Built for Android Phones &amp; Tablets</span>
+          <span>v1.1 · Built for Android Phones &amp; Tablets</span>
         </div>
         <h1 id="hero-title">
           <img src="assets/ochord-logo.png" alt="">
@@ -124,7 +132,7 @@
         </div>
 
         <div class="hero-meta">
-          <a href="https://github.com/moaajib/OCHORD/releases/latest" data-version>v1.2</a>
+          <a href="https://github.com/moaajib/OCHORD/releases/latest" data-version>v1.1</a>
           <span class="sep"></span>
           <span>Phone &amp; Tablet</span>
           <span class="sep"></span>
@@ -152,9 +160,9 @@
         <div class="stage" id="carousel-stage">
           <div class="stage-slot slot-rear" id="rear-slot" aria-hidden="true"></div>
           <div class="stage-slot slot-front" id="front-slot">
-            <!-- Slide 0: v1.2 Phone + Tablet Hero Collage -->
-            <div class="slide is-photo is-wide-hero" data-slide="0" data-name="Phone &amp; Tablet Mode" data-caption="v1.2 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player">
-              <img class="real-hero-wide" src="mockups/ochord-v1.2-tablet-hero.png" alt="OCHORD v1.2 showcased across dark and light Android phones and landscape tablets with Top Navigation Pill and Frosted Sidebar" fetchpriority="high">
+            <!-- Slide 0: v1.1 Phone + Tablet Hero Collage -->
+            <div class="slide is-photo is-wide-hero" data-slide="0" data-name="Phone &amp; Tablet Mode" data-caption="v1.1 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player">
+              <img class="real-hero-wide" src="mockups/ochord-v1.1-hero.png" alt="OCHORD v1.1 showcased across phones and tablet with Artist view, Synced Lyrics, and Now Playing" fetchpriority="high">
             </div>
 
             <!-- Slide 1: Real Now Playing PNG mockup -->
@@ -302,7 +310,7 @@
           </div>
           <button type="button" class="round-btn next" aria-label="Next mockup"><svg><use href="#ico-arrow"/></svg></button>
         </div>
-        <p class="carousel-caption" id="slide-caption">v1.2 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player</p>
+        <p class="carousel-caption" id="slide-caption">v1.1 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player</p>
       </div>
     </section>
 
@@ -328,11 +336,7 @@
       </div>
 
       <figure class="hero-banner">
-        <img src="mockups/ochord-v1.2-tablet-banner.jpg" alt="OCHORD v1.2 showcase banner featuring dark and light Android phones and landscape tablets with Tablet Mode" loading="lazy">
-      </figure>
-
-      <figure class="hero-banner" style="margin-top:20px">
-        <img src="mockups/ochord-banner.jpg" alt="OCHORD showcase banner displaying Synced Lyrics, Now Playing, and Dolby Atmos info dialog side by side" loading="lazy">
+        <img src="mockups/ochord-v1.1-banner.jpg" alt="OCHORD v1.1 showcase banner with Artist view, Synced Lyrics, and Now Playing across phones and tablet" loading="lazy">
       </figure>
 
       <div class="trio-grid">
@@ -365,7 +369,7 @@
       </div>
     </section>
 
-    <!-- 02 / Features (all v1.0 + v1.2 features, spotlighting Tablet Mode) -->
+    <!-- 02 / Features (all v1.0 + v1.1 features, spotlighting Tablet Mode) -->
     <section id="features" class="section wrap bordered-top">
       <div class="section-head">
         <span class="eyebrow">02 / Features</span>
@@ -474,7 +478,7 @@
         </div>
 
         <div class="bento-card">
-          <h3>Pre-configured v1.2 Defaults</h3>
+          <h3>Pre-configured v1.1 Defaults</h3>
           <table class="defaults-table">
             <tbody>
               <tr><th>Audio Quality</th><td><code>Hi-Res Lossless</code> (Wi-Fi / Mobile / Download)</td></tr>
@@ -553,8 +557,8 @@
           <p>Choose <strong>System | Light | Dark | AMOLED</strong> (true <code>#000000</code> black) and <strong>Off | Now Playing | Always</strong> right on main Settings. Enable <strong>Dynamic Color Accent</strong> in Appearance to tint switches, active tabs, sliders, and badges from the current song.</p>
         </details>
         <details>
-          <summary>What's new in v1.2 (Tablet Mode)?</summary>
-          <p>v1.2 adds full <strong>Tablet Mode</strong> with a sticky Top Navigation Pill across every page, a frosted sliding Sidebar (<code>≡</code>), a 3-zone Apple Music–style Mini-Player, independent Phone vs. Tablet bar dimensions, 3× phone / 6× tablet grids, a dedicated <strong>Customisations</strong> section, Rim Color (White / Grey), Linked Top Nav Size &amp; Depth, Swipe to change track, 19 languages (including Arabic &amp; Urdu RTL), smoother Home scrolling, and automatic in-app update notifications for future releases.</p>
+          <summary>What's new in v1.1?</summary>
+          <p>v1.1 adds full <strong>Tablet Mode</strong> with a sticky Top Navigation Pill across every page, a frosted sliding Sidebar (<code>≡</code>), a 3-zone Apple Music–style Mini-Player, independent Phone vs. Tablet bar dimensions, 3× phone / 6× tablet grids, a dedicated <strong>Customisations</strong> section, Rim Color (White / Grey), Linked Top Nav Size &amp; Depth, Swipe to change track, 19 languages (including Arabic &amp; Urdu RTL), smoother Home scrolling, and automatic in-app update notifications for future releases.</p>
         </details>
         <details>
           <summary>Do public music addons work out of the box?</summary>
@@ -573,7 +577,7 @@
         <div class="cta-actions">
           <a class="btn btn-cta" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
             <svg><use href="#ico-android"/></svg>
-            <span>Download v1.2 for Android</span>
+            <span>Download v1.1 for Android</span>
           </a>
         </div>
       </div>
@@ -590,14 +594,16 @@
       <a href="https://github.com/moaajib/OCHORD/releases" target="_blank" rel="noopener">Releases</a>
       <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">Source</a>
       <a href="https://github.com/moaajib/OCHORD/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
-      <a class="footer-donate" href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener">Donate</a>
+      <a href="https://discord.gg/7EmP3MgYWW" target="_blank" rel="noopener">Discord</a>
+      <a href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener">Buy Me a Coffee</a>
+      <a class="footer-donate" href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener">Camera Fund</a>
     </div>
   </footer>
 
   <!-- Release Download Dialog -->
   <dialog id="download-dialog" aria-labelledby="download-title">
     <form method="dialog"><button class="close-btn" aria-label="Close">×</button></form>
-    <div class="eyebrow">Android 8.0+ · <span data-version>v1.2</span></div>
+    <div class="eyebrow">Android 8.0+ · <span data-version>v1.1</span></div>
     <h2 id="download-title">Download OCHORD</h2>
     <p class="dialog-sub">Pick the build that matches your Android phone or tablet.</p>
     <div id="builds-list" class="builds-list"></div>
