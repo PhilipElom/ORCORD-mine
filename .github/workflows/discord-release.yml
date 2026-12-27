@@ -1,0 +1,138 @@
+name: Discord Release Announcement
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to announce (leave empty for latest)"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch release details
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+        run: |
+          if [ "$EVENT_NAME" = "release" ]; then
+            cp "$GITHUB_EVENT_PATH" /tmp/event.json
+            python3 -c 'import json; d=json.load(open("/tmp/event.json"))["release"]; json.dump(d, open("/tmp/release.json","w"))'
+          elif [ -n "$INPUT_TAG" ]; then
+            gh api "repos/${{ github.repository }}/releases/tags/${INPUT_TAG}" > /tmp/release.json
+          else
+            gh api "repos/${{ github.repository }}/releases/latest" > /tmp/release.json
+          fi
+
+      - name: Build and send Discord embed
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "::error::DISCORD_WEBHOOK_URL secret is not set."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json
+          import re
+          import urllib.request
+          import os
+
+          with open("/tmp/release.json", "r", encoding="utf-8") as f:
+              rel = json.load(f)
+
+          tag = rel.get("tag_name") or "latest"
+          name = (rel.get("name") or f"OCHORD {tag}").strip()
+          html_url = rel.get("html_url") or f"https://github.com/moaajib/OCHORD/releases/tag/{tag}"
+          published_at = rel.get("published_at")
+          body = (rel.get("body") or "").strip()
+
+          # Extract first markdown image for the embed banner
+          img_match = re.search(r'!\[[^\]]*\]\((https?://[^)\s]+)\)', body)
+          image_url = img_match.group(1) if img_match else None
+
+          # Trim notes to highlights (before the Downloads / divider section) and strip raw image tags
+          notes = re.split(r'\n---+\s*\n|\n###\s+Downloads\b', body, maxsplit=1)[0]
+          notes = re.sub(r'!\[[^\]]*\]\(https?://[^)\s]+\)\s*', '', notes).strip()
+          if len(notes) > 2800:
+              notes = notes[:2797].rstrip() + "..."
+
+          # Build APK download links
+          apk_lines = []
+          for asset in rel.get("assets", []):
+              aname = asset.get("name", "")
+              if not aname.lower().endswith(".apk"):
+                  continue
+              aurl = asset.get("browser_download_url", "")
+              size_mb = (asset.get("size") or 0) / (1024 * 1024)
+              if "arm64" in aname.lower():
+                  label = f"ARM64 — Recommended ({size_mb:.1f} MB)"
+              elif "armeabi" in aname.lower():
+                  label = f"ARMv7 32-bit ({size_mb:.1f} MB)"
+              elif "x86_64" in aname.lower():
+                  label = f"x86_64 ({size_mb:.1f} MB)"
+              else:
+                  label = f"Universal ({size_mb:.1f} MB)"
+              apk_lines.append(f"• [{label}]({aurl})")
+
+          fields = []
+          if apk_lines:
+              fields.append({
+                  "name": f"Download {tag}",
+                  "value": "\n".join(apk_lines)[:1024],
+                  "inline": False,
+              })
+
+          fields.append({
+              "name": "Links & Support",
+              "value": (
+                  "• [Website](https://moaajib.github.io/OCHORD/)\n"
+                  "• [Source](https://github.com/moaajib/OCHORD)\n"
+                  "• [Discord](https://discord.gg/7EmP3MgYWW)\n"
+                  "• [Buy Me a Coffee](https://buymeacoffee.com/aajib)\n"
+                  "• [Camera Fund](https://pages.razorpay.com/fundforacamerabyaajib)"
+              ),
+              "inline": False,
+          })
+
+          embed = {
+              "title": name,
+              "url": html_url,
+              "description": notes,
+              "color": 0xFA233B,
+              "fields": fields,
+              "footer": {"text": "OCHORD · Free & open source under GPLv3"},
+          }
+          if published_at:
+              embed["timestamp"] = published_at
+          if image_url:
+              embed["image"] = {"url": image_url}
+
+          payload = {
+              "content": f"@everyone **New release: {name}**",
+              "embeds": [embed],
+              "allowed_mentions": {"parse": ["everyone"]},
+          }
+
+          req = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "OCHORD-Release-Bot/1.0",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(f"Discord webhook responded with HTTP {resp.status}")
+          PY
