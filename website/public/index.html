@@ -4,19 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#070709">
-  <title>OCHORD — Hi-Res Lossless Android Phone &amp; Tablet Music Player</title>
-  <meta name="description" content="A lightweight, Apple Music–inspired Android phone and tablet music player with Tablet Mode, Top Navigation Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, and up to 144 Hz smoothness.">
-  <meta property="og:title" content="OCHORD v1.1 — Phone &amp; Tablet Hi-Res Music Player">
-  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Adaptive UI, sticky Top Nav Pill, Frosted Sidebar, Hi-Res Lossless, Dolby Atmos, 19 languages (incl. RTL), and 21 app icons.">
+  <title>OCHORD — Hi-Res Lossless Android Music Player (Phone &amp; Tablet)</title>
+  <meta name="description" content="OCHORD is a free, open-source Hi-Res Lossless Android music player for phones and tablets with Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, Tablet Mode, and up to 144 Hz smoothness.">
+  <link rel="canonical" href="https://moaajib.github.io/OCHORD/">
+  <meta property="og:title" content="OCHORD v1.1 — Hi-Res Lossless Android Music Player">
+  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Hi-Res Lossless audio, Dolby Atmos, Bit-Perfect USB DAC, sticky Top Nav Pill, Frosted Sidebar, 19 languages (incl. RTL), and 21 app icons.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://moaajib.github.io/OCHORD/">
   <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
   <link rel="icon" type="image/png" href="assets/ochord-logo.png">
-  <link rel="preload" as="image" href="mockups/ochord-v1.1-hero.png">
+  <link rel="preload" as="image" href="mockups/ochord-v1.1-hero.webp" type="image/webp">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OCHORD",
+    "alternateName": "OCHORD Music Player",
+    "applicationCategory": "MusicApplication",
+    "operatingSystem": "Android 8.0+",
+    "softwareVersion": "1.1",
+    "url": "https://moaajib.github.io/OCHORD/",
+    "downloadUrl": "https://github.com/moaajib/OCHORD/releases/latest",
+    "image": "https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg",
+    "license": "https://github.com/moaajib/OCHORD/blob/main/LICENSE",
+    "description": "Free, open-source Hi-Res Lossless Android phone and tablet music player featuring Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, and Apple Music–inspired Tablet Mode.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Mohammad Aajib",
+      "url": "https://github.com/moaajib"
+    },
+    "sameAs": [
+      "https://github.com/moaajib/OCHORD",
+      "https://discord.gg/7EmP3MgYWW"
+    ]
+  }
+  </script>
 </head>
 <body id="top">
   <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
@@ -162,7 +193,10 @@
           <div class="stage-slot slot-front" id="front-slot">
             <!-- Slide 0: v1.1 Phone + Tablet Hero Collage -->
             <div class="slide is-photo is-wide-hero" data-slide="0" data-name="Phone &amp; Tablet Mode" data-caption="v1.1 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player">
-              <img class="real-hero-wide" src="mockups/ochord-v1.1-hero.png" alt="OCHORD v1.1 showcased across phones and tablet with Artist view, Synced Lyrics, and Now Playing" fetchpriority="high">
+              <picture>
+                <source srcset="mockups/ochord-v1.1-hero.webp" type="image/webp">
+                <img class="real-hero-wide" src="mockups/ochord-v1.1-hero.png" alt="OCHORD Android music player showcased across phones and tablet with Artist view, Synced Lyrics, and Now Playing" fetchpriority="high" decoding="async">
+              </picture>
             </div>
 
             <!-- Slide 1: Real Now Playing PNG mockup -->
@@ -331,12 +365,15 @@
     <section id="showcase" class="section wrap">
       <div class="section-head">
         <span class="eyebrow">01 / In Action</span>
-        <h2>Built for <em>phones &amp; tablets.</em></h2>
-        <p class="section-sub">Optimized from the ground up for large Android tablets as well as phones — featuring a sticky Top Navigation Pill, frosted sliding sidebar, 3-zone mini-player, and 6-column adaptive grids.</p>
+        <h2>Hi-Res Lossless Android music player for <em>phones &amp; tablets.</em></h2>
+        <p class="section-sub">OCHORD is optimized from the ground up for Android phones and tablets — featuring a sticky Top Navigation Pill, frosted sliding sidebar, 3-zone mini-player, and 6-column adaptive grids.</p>
       </div>
 
       <figure class="hero-banner">
-        <img src="mockups/ochord-v1.1-banner.jpg" alt="OCHORD v1.1 showcase banner with Artist view, Synced Lyrics, and Now Playing across phones and tablet" loading="lazy">
+        <picture>
+          <source srcset="mockups/ochord-v1.1-banner.webp" type="image/webp">
+          <img src="mockups/ochord-v1.1-banner.jpg" alt="OCHORD Hi-Res Lossless Android music player banner showing Artist view, Synced Lyrics, and Now Playing across phones and tablet" loading="lazy" decoding="async">
+        </picture>
       </figure>
 
       <div class="trio-grid">
@@ -533,8 +570,12 @@
       </div>
       <div class="faq-list">
         <details>
-          <summary>Is OCHORD free and open source?</summary>
-          <p>Yes. OCHORD is free, ad-free, and licensed under GNU GPL v3.0. Inspect or build the source on <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">GitHub</a>.</p>
+          <summary>Is OCHORD Android music player free and open source?</summary>
+          <p>Yes. OCHORD is a free, ad-free Hi-Res Lossless Android music player licensed under GNU GPL v3.0. Inspect or build the source on <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>Does OCHORD support Bit-Perfect USB DAC output on Android?</summary>
+          <p>Yes. OCHORD includes exclusive <strong>Bit-Perfect USB DAC Android</strong> output preserving native sample rates and bit depths without resampling, software mixing, or EQ — plus seamless quality upgrades that stay strictly bit-exact when a USB DAC is attached.</p>
         </details>
         <details>
           <summary>Which APK should I download?</summary>

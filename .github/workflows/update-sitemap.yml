@@ -1,0 +1,126 @@
+name: Update Sitemap & Ping IndexNow
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "website/public/index.html"
+      - "website/public/privacy.html"
+      - "website/public/terms.html"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-sitemap:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main (with history for real lastmod dates)
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Regenerate website/public/sitemap.xml
+        run: |
+          python3 - <<'PY'
+          import datetime
+          import subprocess
+
+          pages = [
+              ("website/public/index.html",   "https://moaajib.github.io/OCHORD/",             "weekly",  "1.0"),
+              ("website/public/privacy.html", "https://moaajib.github.io/OCHORD/privacy.html", "monthly", "0.4"),
+              ("website/public/terms.html",   "https://moaajib.github.io/OCHORD/terms.html",   "monthly", "0.4"),
+          ]
+          today = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")
+
+          def lastmod_for(path: str) -> str:
+              out = subprocess.check_output(
+                  ["git", "log", "-1", "--format=%cs", "--", path],
+                  text=True,
+              ).strip()
+              return out or today
+
+          lines = [
+              '<?xml version="1.0" encoding="UTF-8"?>',
+              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          ]
+          for path, loc, freq, prio in pages:
+              lines.extend([
+                  "  <url>",
+                  f"    <loc>{loc}</loc>",
+                  f"    <lastmod>{lastmod_for(path)}</lastmod>",
+                  f"    <changefreq>{freq}</changefreq>",
+                  f"    <priority>{prio}</priority>",
+                  "  </url>",
+              ])
+          lines.append("</urlset>")
+          content = "\n".join(lines) + "\n"
+
+          with open("website/public/sitemap.xml", "w", encoding="utf-8") as f:
+              f.write(content)
+          print(content)
+          PY
+
+      - name: Commit updated sitemap.xml to main if changed
+        run: |
+          if git diff --quiet website/public/sitemap.xml; then
+            echo "sitemap.xml already up to date."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add website/public/sitemap.xml
+            git commit -m "chore: update sitemap.xml lastmod dates [skip ci]"
+            git push origin main
+          fi
+
+      - name: Sync sitemap.xml to gh-pages if changed
+        run: |
+          git fetch origin gh-pages
+          git worktree add --detach /tmp/ghp origin/gh-pages
+          cp website/public/sitemap.xml /tmp/ghp/sitemap.xml
+          cd /tmp/ghp
+          if git diff --quiet sitemap.xml; then
+            echo "gh-pages sitemap.xml already up to date."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add sitemap.xml
+            git commit -m "chore: update sitemap.xml lastmod dates [skip ci]"
+            git push origin HEAD:gh-pages
+          fi
+
+      - name: Ping IndexNow (Bing / DuckDuckGo / Yandex)
+        run: |
+          python3 - <<'PY'
+          import json
+          import urllib.request
+          import urllib.error
+
+          key = "ef3a5b5084b8a1ece5e90297292e593f"
+          payload = {
+              "host": "moaajib.github.io",
+              "key": key,
+              "keyLocation": f"https://moaajib.github.io/OCHORD/{key}.txt",
+              "urlList": [
+                  "https://moaajib.github.io/OCHORD/",
+                  "https://moaajib.github.io/OCHORD/privacy.html",
+                  "https://moaajib.github.io/OCHORD/terms.html",
+              ],
+          }
+          req = urllib.request.Request(
+              "https://api.indexnow.org/indexnow",
+              data=json.dumps(payload).encode("utf-8"),
+              headers={"Content-Type": "application/json; charset=utf-8"},
+              method="POST",
+          )
+          try:
+              with urllib.request.urlopen(req, timeout=20) as resp:
+                  print(f"IndexNow responded with HTTP {resp.status}")
+          except urllib.error.HTTPError as e:
+              print(f"IndexNow non-fatal HTTP {e.code}: {e.read().decode('utf-8', 'ignore')}")
+          except Exception as e:
+              print(f"IndexNow non-fatal error: {e}")
+          PY
