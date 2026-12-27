@@ -17,7 +17,6 @@
 [![License](https://img.shields.io/github/license/moaajib/OCHORD?style=for-the-badge&labelColor=0d1117)](LICENSE)
 [![Downloads](https://img.shields.io/github/downloads/moaajib/OCHORD/total?style=for-the-badge&labelColor=0d1117)](https://github.com/moaajib/OCHORD/releases)
 [![Discord](https://img.shields.io/badge/Discord-Join%20Server-5865F2?style=for-the-badge&logo=discord&logoColor=white&labelColor=0d1117)](https://discord.gg/gCgmFUJWJ5)
-[![Reddit](https://img.shields.io/badge/Reddit-Join%20Community-FF4500?style=for-the-badge&logo=reddit&logoColor=white&labelColor=0d1117)](https://www.reddit.com/r/ochord/)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-aajib-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black&labelColor=0d1117)](https://buymeacoffee.com/aajib)
 [![Camera Fund](https://img.shields.io/badge/Camera%20Fund-Razorpay-3395FF?style=for-the-badge&logo=razorpay&logoColor=white&labelColor=0d1117)](https://pages.razorpay.com/fundforacamerabyaajib)
 
@@ -175,9 +174,6 @@ Join the **OCHORD** community or support development and my camera fundraiser:
 <p>
   <a href="https://discord.gg/gCgmFUJWJ5">
     <img src="https://img.shields.io/badge/Discord-Join%20Community-5865F2?style=for-the-badge&logo=discord&logoColor=white" alt="Join Discord" />
-  </a>
-  <a href="https://www.reddit.com/r/ochord/">
-    <img src="https://img.shields.io/badge/Reddit-r%2Fochord-FF4500?style=for-the-badge&logo=reddit&logoColor=white" alt="Join r/ochord on Reddit" />
   </a>
   <a href="https://buymeacoffee.com/aajib">
     <img src="https://img.shields.io/badge/Buy%20Me%20a%20Coffee-aajib-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black" alt="Buy Me a Coffee" />
