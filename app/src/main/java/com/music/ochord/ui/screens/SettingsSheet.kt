@@ -2403,7 +2403,7 @@ fun SettingsScreen(
                 onOpenGitHub = { uriHandler.openUri("https://github.com/moaajib/OCHORD") },
                 onViewLicense = { showLicenseDialog = true },
                 onViewCredits = { showCreditsDialog = true },
-                onJoinDiscord = { uriHandler.openUri("https://discord.gg/7EmP3MgYWW") },
+                onJoinDiscord = { uriHandler.openUri("https://discord.gg/gCgmFUJWJ5") },
                 onBuyCoffee = { uriHandler.openUri("https://buymeacoffee.com/aajib") },
                 onDonate = { uriHandler.openUri("https://pages.razorpay.com/fundforacamerabyaajib") },
             )
