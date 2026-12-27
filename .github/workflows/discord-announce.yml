@@ -1,0 +1,81 @@
+name: Discord Custom Announcement
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: "Embed title"
+        required: true
+        type: string
+      message:
+        description: "Announcement body (Markdown supported)"
+        required: true
+        type: string
+      mention_everyone:
+        description: "Ping @everyone"
+        required: false
+        default: false
+        type: boolean
+      url:
+        description: "Optional link URL for the title"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send announcement to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          ANN_TITLE: ${{ inputs.title }}
+          ANN_MESSAGE: ${{ inputs.message }}
+          ANN_MENTION: ${{ inputs.mention_everyone }}
+          ANN_URL: ${{ inputs.url }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "::error::DISCORD_WEBHOOK_URL secret is not set."
+            exit 1
+          fi
+
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+
+          title = os.environ["ANN_TITLE"].strip()
+          message = os.environ["ANN_MESSAGE"].strip()
+          mention = os.environ.get("ANN_MENTION", "false").lower() == "true"
+          url = os.environ.get("ANN_URL", "").strip()
+
+          embed = {
+              "title": title,
+              "description": message,
+              "color": 0xFA233B,
+              "footer": {"text": "OCHORD · Free & open source under GPLv3"},
+          }
+          if url:
+              embed["url"] = url
+
+          payload = {
+              "embeds": [embed],
+              "allowed_mentions": {"parse": ["everyone"] if mention else []},
+          }
+          if mention:
+              payload["content"] = "@everyone"
+
+          req = urllib.request.Request(
+              os.environ["DISCORD_WEBHOOK_URL"],
+              data=json.dumps(payload).encode("utf-8"),
+              headers={
+                  "Content-Type": "application/json",
+                  "User-Agent": "OCHORD-Announce-Bot/1.0",
+              },
+              method="POST",
+          )
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              print(f"Discord webhook responded with HTTP {resp.status}")
+          PY
