@@ -38,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -236,7 +235,7 @@ fun DownloadManagerPage(
                         modifier = Modifier.weight(1f),
                     )
                     if (session.busy) {
-                        TextButton(
+                        OchordTextButton(
                             onClick = {
                                 // Only what is still going. Cancelling a finished
                                 // row would drop it from the list, which is the
@@ -248,7 +247,7 @@ fun DownloadManagerPage(
                             Text(stringResource(R.string.cancel_all))
                         }
                     } else {
-                        TextButton(
+                        OchordTextButton(
                             onClick = {
                                 DownloadSession.clear()
                                 onCleared()
@@ -394,7 +393,7 @@ private fun DownloadManagerRow(
                         },
                     )
                 }
-                is DownloadProgress.Done -> RowStatus(stringResource(R.string.saved_to_bitchord_folder))
+                is DownloadProgress.Done -> RowStatus(stringResource(R.string.saved_to_ochord_folder))
                 is DownloadProgress.Failed ->
                     RowStatus(progress.reason, MaterialTheme.colorScheme.error)
             }

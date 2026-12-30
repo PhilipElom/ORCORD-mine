@@ -21,23 +21,23 @@ class UpdateRepoChoiceTest {
 
     @Test
     fun `before the move only the old repo answers`() {
-        val best = AppUpdateChecker.newest(listOf(null, candidate("1.11.1", "kushagrasinghx/BitChord")))
+        val best = AppUpdateChecker.newest(listOf(null, candidate("1.11.1", "legacy-mirror/OCHORD")))
         assertEquals("1.11.1", best?.version)
     }
 
     @Test
     fun `a newer release on the new repo wins`() {
         val best = AppUpdateChecker.newest(
-            listOf(candidate("1.12", "TeamBitChord/BitChord"), candidate("1.11.1", "kushagrasinghx/BitChord")),
+            listOf(candidate("1.12", "moaajib/OCHORD"), candidate("1.11.1", "legacy-mirror/OCHORD")),
         )
         assertEquals("1.12", best?.version)
-        assertEquals("TeamBitChord/BitChord", repoOf(best))
+        assertEquals("moaajib/OCHORD", repoOf(best))
     }
 
     @Test
     fun `a newer release on the old repo wins too`() {
         val best = AppUpdateChecker.newest(
-            listOf(candidate("1.12", "TeamBitChord/BitChord"), candidate("1.12.1", "kushagrasinghx/BitChord")),
+            listOf(candidate("1.12", "moaajib/OCHORD"), candidate("1.12.1", "legacy-mirror/OCHORD")),
         )
         assertEquals("1.12.1", best?.version)
     }
@@ -45,15 +45,15 @@ class UpdateRepoChoiceTest {
     @Test
     fun `the same release through the old address goes by the new repo`() {
         val best = AppUpdateChecker.newest(
-            listOf(candidate("1.12", "TeamBitChord/BitChord"), candidate("1.12", "kushagrasinghx/BitChord")),
+            listOf(candidate("1.12", "moaajib/OCHORD"), candidate("1.12", "legacy-mirror/OCHORD")),
         )
-        assertEquals("TeamBitChord/BitChord", repoOf(best))
+        assertEquals("moaajib/OCHORD", repoOf(best))
     }
 
     @Test
     fun `a release beats the beta of the same version`() {
         val best = AppUpdateChecker.newest(
-            listOf(candidate("1.12-beta1", "TeamBitChord/BitChord"), candidate("1.12", "kushagrasinghx/BitChord")),
+            listOf(candidate("1.12-beta1", "moaajib/OCHORD"), candidate("1.12", "legacy-mirror/OCHORD")),
         )
         assertEquals("1.12", best?.version)
     }

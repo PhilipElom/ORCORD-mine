@@ -12,7 +12,7 @@ class StreamContainerTest {
 
     @Test
     fun `dash reopen changes virtual uri while preserving playback identity`() {
-        val original = "bitchord://watch?v=iQnRCdtECl8&n=Wait&a=M83&d=344"
+        val original = "ochord://watch?v=iQnRCdtECl8&n=Wait&a=M83&d=344"
 
         val reopened = StreamContainer.markedForManifestReopen(
             original,
@@ -26,10 +26,10 @@ class StreamContainerTest {
 
     @Test
     fun `hls source-track reopen preserves source parameters and fragment`() {
-        val original = "bitchord://source?s=addon-1&t=track-2&n=Wait#part"
+        val original = "ochord://source?s=addon-1&t=track-2&n=Wait#part"
 
         assertEquals(
-            "bitchord://source?s=addon-1&t=track-2&n=Wait&manifest_reopen=hls#part",
+            "ochord://source?s=addon-1&t=track-2&n=Wait&manifest_reopen=hls#part",
             StreamContainer.markedForManifestReopen(
                 original,
                 "application/x-mpegURL",
@@ -39,14 +39,14 @@ class StreamContainerTest {
 
     @Test
     fun `reopen marker is only recognised in the query`() {
-        assertFalse(StreamContainer.hasManifestReopenMarker("bitchord://watch?v=x#?manifest_reopen=dash"))
-        assertFalse(StreamContainer.hasManifestReopenMarker("bitchord://watch?v=manifest_reopen=dash"))
-        assertTrue(StreamContainer.hasManifestReopenMarker("bitchord://watch?manifest_reopen=hls&v=x"))
+        assertFalse(StreamContainer.hasManifestReopenMarker("ochord://watch?v=x#?manifest_reopen=dash"))
+        assertFalse(StreamContainer.hasManifestReopenMarker("ochord://watch?v=manifest_reopen=dash"))
+        assertTrue(StreamContainer.hasManifestReopenMarker("ochord://watch?manifest_reopen=hls&v=x"))
     }
 
     @Test
     fun `non-manifest mime does not force a source rebuild`() {
-        val original = "bitchord://watch?v=iQnRCdtECl8"
+        val original = "ochord://watch?v=iQnRCdtECl8"
 
         assertEquals(
             original,

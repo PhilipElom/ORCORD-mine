@@ -1,5 +1,8 @@
 package com.music.ochord.ui.screens
 
+import com.music.ochord.ui.components.OchordButton
+import com.music.ochord.ui.components.OchordTextButton
+
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -25,12 +28,10 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -224,7 +225,7 @@ internal fun PartyLanding(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(28.dp))
-        Button(
+        OchordButton(
             onClick = onCreate,
             enabled = enabled,
             shape = RoundedCornerShape(percent = 50),
@@ -237,7 +238,7 @@ internal fun PartyLanding(
             )
         }
         Spacer(Modifier.height(6.dp))
-        TextButton(
+        OchordTextButton(
             onClick = onJoin,
             enabled = enabled,
             modifier = Modifier.fillMaxWidth().height(48.dp),
@@ -367,7 +368,7 @@ internal fun CreatePartySheet(
             }
         }
         Spacer(Modifier.height(24.dp))
-        Button(
+        OchordButton(
             onClick = onCreate,
             enabled = enabled && !busy,
             shape = RoundedCornerShape(percent = 50),
@@ -388,7 +389,7 @@ internal fun CreatePartySheet(
 
 @Composable
 private fun StepperButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
+    OchordTextButton(onClick = onClick, enabled = enabled) {
         Text(label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
     }
 }
@@ -451,7 +452,7 @@ internal fun JoinPartySheet(
             onSubmit = onSubmit,
         )
         Spacer(Modifier.height(20.dp))
-        Button(
+        OchordButton(
             onClick = onSubmit,
             enabled = enabled && !busy && code.length == ListenTogether.CODE_LENGTH,
             shape = RoundedCornerShape(percent = 50),
@@ -609,7 +610,7 @@ internal fun JoinConfirmSheet(
             )
         }
         Spacer(Modifier.height(20.dp))
-        Button(
+        OchordButton(
             onClick = onJoin,
             enabled = !busy && !preview.isFull,
             shape = RoundedCornerShape(percent = 50),
@@ -629,7 +630,7 @@ internal fun JoinConfirmSheet(
         }
         SheetError(error)
         Spacer(Modifier.height(4.dp))
-        TextButton(
+        OchordTextButton(
             onClick = onDismiss,
             modifier = Modifier.fillMaxWidth().height(48.dp),
         ) {
@@ -671,7 +672,7 @@ internal fun InviteSheet(
     ) {
         SheetHeader(title = stringResource(R.string.listen_together_invite_title))
         Spacer(Modifier.height(20.dp))
-        Button(
+        OchordButton(
             onClick = onShareLink,
             shape = RoundedCornerShape(percent = 50),
             modifier = Modifier.fillMaxWidth().height(52.dp),
@@ -706,7 +707,7 @@ internal fun InviteSheet(
                 // somebody on the phone the party was made on — reading six
                 // characters out is still the fastest way into a party in the
                 // same room.
-                TextButton(
+                OchordTextButton(
                     onClick = onCopyCode,
                     contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
                     modifier = Modifier.offset(x = (-12).dp),

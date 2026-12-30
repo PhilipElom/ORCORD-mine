@@ -44,7 +44,7 @@ private const val fastBounceStiffness = 210f
 /**
  * Converts raw pull distance to UIKit's self-limiting rubber-band curve.
  */
-private fun rubberBand(rawDistance: Float, containerPx: Float): Float {
+internal fun rubberBand(rawDistance: Float, containerPx: Float): Float {
     val dimension = containerPx.takeIf { it > 0f } ?: fallbackContainerPx
     val distance = abs(rawDistance)
     val banded = (1f - 1f / (distance * rubberBandConstant / dimension + 1f)) *

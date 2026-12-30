@@ -5,7 +5,7 @@ import com.music.ochord.data.jiosaavn.JioSaavnService
 import com.music.ochord.data.jiosaavn.prioritizeExplicit
 import com.music.ochord.data.model.Song
 
-private const val TAG = "BitChord"
+private const val TAG = "OCHORD"
 
 class JioSaavnSource(
     override val config: SourceConfig,

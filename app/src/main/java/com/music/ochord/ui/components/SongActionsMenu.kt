@@ -102,6 +102,7 @@ fun SongActionsMenu(
     song: Song,
     signedIn: Boolean,
     likeStatus: LikeStatus,
+    playerMenu: Boolean = false,
     onPlayNext: () -> Unit,
     onAddToQueue: () -> Unit,
     onStartRadio: () -> Unit,
@@ -223,9 +224,10 @@ fun SongActionsMenu(
             IosMenuQuickActions {
                 if (canRate) {
                     IosMenuQuickAction(
+                        drawContrastEdge = !playerMenu,
                         icon = if (liked) SfIcons.StarFill else SfIcons.Star,
                         label = stringResource(R.string.like),
-                        tint = if (liked) palette.accent else null,
+                        tint = if (!liked) null else if (playerMenu) Color.White else FavouriteStarRed,
                         onClick = onToggleLike,
                     )
                 }
@@ -267,6 +269,14 @@ fun SongActionsMenu(
         // a substituted copy, the other for a track held on YouTube's own —
         // and between them they are the whole of the choice, which is why they
         // sit in the same group.
+        if (playerMenu) {
+            val config by com.music.ochord.playback.audio.OrbitAudio.settings.collectAsStateWithLifecycle()
+            val exclusive by com.music.ochord.playback.audio.bitperfect.BitPerfectOutput.ready.collectAsStateWithLifecycle()
+            if (startsGroup()) IosMenuSeparator()
+            ActionRow(icon = SfIcons.SurroundSound, label = "8D Audio",
+                value = if (exclusive) "Bypassed" else if (config.enabled) "On" else "Off", enabled = !exclusive,
+                onClick = { com.music.ochord.playback.audio.OrbitAudio.save(config.copy(enabled = !config.enabled)) })
+        }
         if (onRollbackToOriginal != null || onUpgradeQuality != null || onToggleAudioVersion != null) {
             if (startsGroup()) IosMenuSeparator()
             (onRollbackToOriginal ?: onUpgradeQuality)?.let {
@@ -355,8 +365,7 @@ fun SongActionsMenu(
                 onClick = onAddToQueue,
             )
         }
-        // Individual song downloads are restricted to playlist contexts;
-        // callers outside playlists pass null for both callbacks.
+        // The caller chooses the action based on local availability.
         if (onRemoveDownload != null) {
             ActionRow(
                 icon = SfIcons.Downloaded,
@@ -734,11 +743,17 @@ private fun StepButton(
         enabled = enabled,
         modifier = Modifier.semantics { this.contentDescription = contentDescription },
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleLarge,
-            color = if (enabled) iosMenuColors().label else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
-        )
+        val tint = iosMenuColors().label
+        androidx.compose.foundation.layout.Box(
+            Modifier.size(36.dp).ochordButtonFace(tint.copy(alpha = .08f), tint),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleLarge,
+                color = if (enabled) tint else MaterialTheme.colorScheme.onBackground.copy(alpha = 0.25f),
+            )
+        }
     }
 }
 

@@ -359,6 +359,7 @@ fun RowScope.IosMenuQuickAction(
     label: String,
     tint: Color? = null,
     enabled: Boolean = true,
+    drawContrastEdge: Boolean = true,
     onClick: () -> Unit,
 ) {
     val colors = iosMenuColors()
@@ -376,12 +377,17 @@ fun RowScope.IosMenuQuickAction(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = tint ?: color,
-            modifier = Modifier.size(28.dp),
-        )
+        Box(contentAlignment = Alignment.Center) {
+            if (drawContrastEdge && tint == Color.White && colors.label.luminance() < .5f) {
+                Icon(icon, null, tint = Color.Black.copy(alpha = .26f), modifier = Modifier.size(30.dp))
+            }
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint ?: color,
+                modifier = Modifier.size(28.dp),
+            )
+        }
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,

@@ -91,6 +91,8 @@ kotlin {
         jvmTest.dependencies {
             implementation(kotlin("test"))
             implementation("junit:junit:4.13.2")
+            // Offscreen render tests use the host Skia runtime, never packaged in the APK.
+            runtimeOnly(compose.desktop.currentOs)
         }
         androidMain.dependencies {
             // The phone's own versions, so nothing here moves them.

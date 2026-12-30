@@ -1,95 +1,34 @@
 package com.music.ochord.ui.replay
 
+import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.IosShare
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.*
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.*
+import androidx.compose.ui.unit.*
 import coil3.compose.AsyncImage
 import com.music.ochord.R
-import com.music.ochord.data.model.ROW_ART_PX
-import com.music.ochord.data.model.Song
-import com.music.ochord.data.model.artworkAt
-import com.music.ochord.data.stats.ArtistFacts
-import com.music.ochord.data.stats.ReplayPeriod
-import com.music.ochord.data.stats.ReplaySummary
-import com.music.ochord.ui.components.PAGE_GUTTER
-import com.music.ochord.ui.icons.BitChordIcons
-import com.music.ochord.ui.player.MeshGradientBackground
-import com.music.ochord.ui.player.rememberArtworkColors
-import com.music.ochord.ui.theme.AccentRed
-
-/** Whether the Replay page is being shown in dark mode (vs light). */
-@Composable
-private fun isDarkMode(): Boolean =
-    MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-/**
- * The Replay page: four headline cards, four charts and a way to play or share
- * the lot.
- *
- * ## Two ways in to the same numbers
- *
- * The headline cards also live on the Library page, where each one opens this
- * page at its matching chart. They remain here as Replay's own visual summary;
- * the ranked lists below answer the follow-up questions those cards provoke.
- *
- * ## Why the page is washed in the top song's colours
- *
- * The mesh backdrop is the player's, and that is the point: this page is about
- * one particular year of listening, and running it in the colours of the record
- * that defined that year ties the two together without a line of copy saying so.
- * It also means two people's Replays do not look alike, which a fixed brand
- * gradient could never manage.
- */
+import com.music.ochord.data.model.*
+import com.music.ochord.data.stats.*
+import com.music.ochord.ui.components.ochordButtonFace
+import com.music.ochord.ui.icons.OchordIcons
+import com.music.ochord.ui.theme.rememberArtworkPalette
 @Composable
 fun ReplayScreen(
     state: ReplayState,
@@ -114,237 +53,173 @@ fun ReplayScreen(
 ) {
     val context = LocalContext.current
     val summary = state.summary
-    val leadArtwork = summary?.songs?.firstOrNull()?.song?.thumbnailUrl
-    val palette = rememberArtworkColors(leadArtwork)
-    val topSongs = stringResource(R.string.top_songs)
-    val topArtists = stringResource(R.string.top_artists)
-    val topAlbums = stringResource(R.string.top_albums)
-    val topGenres = stringResource(R.string.top_genres)
-
-    // Library cards open this same page, but category cards should land on the
-    // corresponding chart rather than making the user find it again. Wait for
-    // a loaded summary because the loading/empty layouts do not contain these
-    // keyed sections yet.
-    //
-    // Once only per opening, though. Back from an artist or album opened off
-    // this page composes it again, and landing a second time threw away
-    // wherever it had been scrolled to. Saveable, so it outlives that trip —
-    // the page's state is kept while it is on the back stack.
-    var landed by rememberSaveable(landingPage, state.period) { mutableStateOf(false) }
-    LaunchedEffect(landingPage, state.period, summary == null) {
-        if (landed) return@LaunchedEffect
-        val target = when {
-            landingPage == ReplayStoryPage.INTRO || landingPage == ReplayStoryPage.MINUTES -> 0
-            summary == null || summary.isEmpty -> 0
-            else -> replayChartIndex(summary, landingPage)
+    val p = printPalette(summary)
+    val sections = listOf(ReplayStoryPage.SONGS, ReplayStoryPage.ARTISTS, ReplayStoryPage.ALBUMS, ReplayStoryPage.GENRES)
+    val headings = listOf(R.string.top_songs,R.string.top_artists,R.string.top_albums,R.string.top_genres)
+    var landed by androidx.compose.runtime.saveable.rememberSaveable(landingPage) { mutableStateOf(false) }
+    LaunchedEffect(summary,landingPage) {
+        if (!landed && summary != null && !summary.isEmpty) {
+            val i = sections.indexOf(landingPage)
+            if (i >= 0) listState.scrollToItem(i+1)
+            landed = true
         }
-        listState.scrollToItem(target)
-        if (summary != null) landed = true
     }
-
-    Box(modifier.fillMaxSize()) {
-        MeshGradientBackground(palette = palette, trackKey = leadArtwork, animated = false)
-        // The mesh is built to sit behind a player, where the only thing over it
-        // is a handful of large controls. A page of ranked lists needs a good
-        // deal more separation than that, so most of it is put back under ink.
-        val dark = isDarkMode()
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        if (dark) listOf(
-                            Color.Black.copy(alpha = 0.30f),
-                            Color.Black.copy(alpha = 0.72f),
-                            Color.Black.copy(alpha = 0.88f),
-                        ) else listOf(
-                            Color.White.copy(alpha = 0.25f),
-                            Color.White.copy(alpha = 0.65f),
-                            Color.White.copy(alpha = 0.82f),
-                        ),
-                    ),
-                ),
-        )
-
-        val textColor = if (dark) Color.White else Color.Black
-        val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
-
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = contentPadding,
-        ) {
-            item("heading") { Heading(state, onPeriodChange, dark) }
-
-            when {
-                state.loading && summary == null -> item("loading") {
-                    Box(Modifier.fillMaxWidth().padding(64.dp), Alignment.Center) {
-                        CircularProgressIndicator(color = textColor.copy(alpha = 0.6f))
-                    }
-                }
-                summary == null || summary.isEmpty -> item("empty") { EmptyReplay(state.period, dark) }
-                else -> {
-                    item("cards") {
-                        ReplayCardRow(
-                            cards = summary.cards(context),
-                            holder = holder,
-                            memberSince = state.memberSince,
-                            onCardClick = onOpenStory,
-                        )
-                    }
-                    item("open") {
-                        ReplayActionRow(BitChordIcons.Play, stringResource(R.string.play_your_replay), dark) {
-                            onOpenStory(ReplayStoryPage.INTRO)
+    Box(modifier.fillMaxSize().paper(p)) {
+        LazyColumn(Modifier.fillMaxSize().padding(horizontal=20.dp),state=listState,contentPadding=contentPadding) {
+            item {
+                Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if (summary != null && !summary.isEmpty) {
+                        Box(Modifier.height(270.dp),contentAlignment=Alignment.Center) {
+                            PrintArt(summary.songRows(1).firstOrNull()?.artworkUrl,240.dp,p,feather=true)
+                        }
+                        PrintText(stringResource(R.string.replay),28,p.ink,bold=true)
+                        PrintText(context.replayCount((summary.totalMs/60000).toInt(),R.plurals.replay_minutes_unit)+" · "+summary.period.localizedChip(context),17,p.ink)
+                        PrintText(summary.playsText(context)+" · "+summary.counts(context),12,p.muted,lines=2)
+                        Row(Modifier.padding(vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            PrintButton(p,OchordIcons.Play,stringResource(R.string.play_story),true,true){onOpenStory(ReplayStoryPage.MINUTES)}
+                            PrintButton(p,Icons.Rounded.IosShare,stringResource(R.string.share),action=onShare)
                         }
                     }
-
-                    chart(
-                        key = "songs",
-                        title = topSongs,
-                        rows = summary.songRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            summary.songs.getOrNull(index)?.let { onPlaySong(it.song) }
-                        },
-                    )
-                    chart(
-                        key = "artists",
-                        title = topArtists,
-                        rows = summary.artistRows(CHART_LENGTH),
-                        dark = dark,
-                        circular = true,
-                        onClick = { index ->
-                            val artist = summary.artists.getOrNull(index) ?: return@chart
-                            onOpenArtist(artist.browseId, artist.title)
-                        },
-                    )
-                    chart(
-                        key = "albums",
-                        title = topAlbums,
-                        rows = summary.albumRows(CHART_LENGTH),
-                        dark = dark,
-                        onClick = { index ->
-                            val album = summary.albums.getOrNull(index) ?: return@chart
-                            onOpenAlbum(album.browseId, album.title, album.subtitle, album.artworkUrl)
-                        },
-                    )
-                    if (summary.genres.isNotEmpty()) {
-                        chart(
-                            key = "genres",
-                            title = topGenres,
-                            rows = summary.genreRows(CHART_LENGTH),
-                            dark = dark,
-                            onClick = {},
-                        )
-                    } else if (ArtistFacts.genresAvailable) {
-                        item("genres-pending") {
-                            Note(
-                                text = stringResource(R.string.genres_pending),
-                                dark = dark,
-                                modifier = Modifier.padding(horizontal = PAGE_GUTTER + 4.dp),
-                            )
+                    val haptic = LocalHapticFeedback.current
+                    Row(Modifier.fillMaxWidth().ochordButtonFace(p.glassTint,p.ink,CircleShape).padding(4.dp)) {
+                        listOf(ReplayPeriod.THIS_WEEK to R.string.print_week,ReplayPeriod.THIS_MONTH to R.string.print_month,
+                            ReplayPeriod.THIS_YEAR to R.string.print_year).forEach { (period,label) ->
+                            val selected = period == state.period
+                            val bg by animateColorAsState(if(selected) p.ink else Color.Transparent,tween(180))
+                            val fg by animateColorAsState(if(selected) p.paper else p.ink,tween(180))
+                            Box(Modifier.weight(1f).height(38.dp).clip(CircleShape).background(bg).clickable {
+                                if (!selected) {
+                                    if(com.music.ochord.ui.haptics.HapticsSettings.enabled)
+                                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    onPeriodChange(period)
+                                }
+                            },contentAlignment=Alignment.Center){ PrintText(stringResource(label),14,fg,bold=selected) }
                         }
                     }
-
-                    item("habits") { Habits(summary, dark) }
-                    item("share") {
-                        ReplayActionRow(
-                            Icons.Rounded.IosShare,
-                            stringResource(R.string.share_my_replay),
-                            dark,
-                            onShare,
-                        )
+                    if (summary == null || summary.isEmpty) {
+                        Spacer(Modifier.height(44.dp))
+                        if (state.loading) CircularProgressIndicator(color=p.ink.copy(alpha=.6f))
+                        else PrintText(stringResource(R.string.replay_empty_description),16,p.muted,lines=5)
                     }
                 }
             }
+            if(summary != null && !summary.isEmpty) {
+                sections.forEachIndexed { index,page ->
+                    item {
+                        val rows = summary.printRows(page)
+                        if(rows.isNotEmpty()) {
+                            Spacer(Modifier.height(30.dp))
+                            PrintLabel(stringResource(headings[index]),p)
+                            Spacer(Modifier.height(10.dp))
+                            rows.forEachIndexed { i,row ->
+                                val click: (() -> Unit)? = when(page) {
+                                    ReplayStoryPage.SONGS -> ({onPlaySong(summary.songs[i].song)})
+                                    ReplayStoryPage.ARTISTS -> ({onOpenArtist(summary.artists[i].browseId,row.title)})
+                                    ReplayStoryPage.ALBUMS -> ({onOpenAlbum(summary.albums[i].browseId,row.title,row.subtitle,row.artworkUrl)})
+                                    else -> null
+                                }
+                                PrintLine(row,page,p,rows.maxOf { it.ms },click)
+                            }
+                        }
+                    }
+                }
+                item {
+                    Spacer(Modifier.height(32.dp))
+                    PrintFooter(summary,p,holder,false)
+                    Spacer(Modifier.height(64.dp))
+                }
+            }
         }
-
+        Spacer(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(40.dp)
+            .background(Brush.verticalGradient(listOf(Color.Transparent,p.paper))))
     }
 }
 
-// ── Heading ─────────────────────────────────────────────────────────────────
+internal fun ReplaySummary.printRows(page:ReplayStoryPage) = when(page) {
+    ReplayStoryPage.SONGS -> songRows(5)
+    ReplayStoryPage.ARTISTS -> artistRows(5)
+    ReplayStoryPage.ALBUMS -> albumRows(5)
+    else -> genreRows(5)
+}
+internal fun ReplaySummary.playsText(c:android.content.Context) = c.replayCount(totalPlays,R.plurals.replay_play_count)
+internal fun ReplaySummary.counts(c:android.content.Context) =
+    c.replayCount(distinctSongs,R.plurals.replay_song_count)+" · "+c.replayCount(distinctArtists,R.plurals.replay_artist_count)
+internal fun ReplaySummary.printDate(c:android.content.Context) =
+    if(period == ReplayPeriod.THIS_WEEK) java.text.DateFormat.getDateInstance().format(java.util.Date()) else localizedLabel(c)
 
 @Composable
-private fun Heading(state: ReplayState, onPeriodChange: (ReplayPeriod) -> Unit, dark: Boolean) {
-    val context = LocalContext.current
-    val textColor = if (dark) Color.White else Color.Black
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        Spacer(Modifier.height(48.dp))
-        Text(
-            text = stringResource(R.string.replay),
-            style = MaterialTheme.typography.displayLarge,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
-        Text(
-            text = state.summary?.localizedLabel(context) ?: state.period.localizedChip(context),
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor.copy(alpha = 0.6f),
-        )
-        Spacer(Modifier.height(14.dp))
-        PeriodPicker(state.period, onPeriodChange, dark)
-        Spacer(Modifier.height(18.dp))
-    }
+internal fun PrintText(value:String, size:Int, color:Color, modifier:Modifier=Modifier,bold:Boolean=false,lines:Int=1) {
+    Text(value,modifier,color=color,fontSize=size.sp,lineHeight=(size*1.18f).sp,
+        fontWeight=if(bold) FontWeight.Bold else FontWeight.Normal,
+        style=LocalTextStyle.current.copy(fontFeatureSettings="tnum"),maxLines=lines,overflow=TextOverflow.Ellipsis)
 }
 
-/**
- * The four stretches a Replay can cover.
- *
- * Weeks and months rather than a date range, because that is the granularity the
- * listening is actually kept at — see [com.music.ochord.data.stats.ListeningStats].
- * A "last 30 days" chip would have to be answered from monthly totals, which
- * would make it a lie for the first thirty days of every month.
- */
 @Composable
-private fun PeriodPicker(selected: ReplayPeriod, onSelect: (ReplayPeriod) -> Unit, dark: Boolean) {
-    val context = LocalContext.current
-    val textColor = if (dark) Color.White else Color.Black
-    // Four equal shares of the full width, each held to one line. Sized to
-    // their labels instead, the chips ran past the edge on a narrow phone and
-    // the last was squeezed into whatever was left, one letter to a line.
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(textColor.copy(alpha = 0.10f))
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        ReplayPeriod.entries.forEach { period ->
-            val active = period == selected
-            val background by animateColorAsState(
-                if (active) textColor.copy(alpha = 0.92f) else Color.Transparent,
-                tween(160),
-                label = "periodChip",
-            )
-            Text(
-                text = period.localizedTab(context),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.W700,
-                color = if (active) if (dark) Color.Black else Color.White else textColor.copy(alpha = 0.75f),
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(background)
-                    .clickable { onSelect(period) }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
-            )
+internal fun PrintLabel(value:String,p:ReplayPrintPalette) {
+    Text(value.uppercase(),color=p.muted,fontSize=12.sp,fontWeight=FontWeight.SemiBold,
+        letterSpacing=if(java.util.Locale.getDefault().language=="fa") 0.sp else 1.4.sp)
+}
+
+@Composable
+internal fun PrintLine(row:ReplayRow,page:ReplayStoryPage,p:ReplayPrintPalette,maxMs:Long=1,click:(()->Unit)?=null) {
+    val ink = if(row.rank==1) p.accent else p.ink
+    if(page==ReplayStoryPage.GENRES) {
+        Column(Modifier.padding(vertical=9.dp)) {
+            Row(verticalAlignment=Alignment.CenterVertically) {
+                PrintText(row.title,16,ink,Modifier.weight(1f).padding(end=12.dp),row.rank==1)
+                PrintText(formatListening(LocalContext.current,row.ms),13,p.muted)
+            }
+            Spacer(Modifier.height(4.dp))
+            Box(Modifier.fillMaxWidth().height(2.dp).background(p.rule)) {
+                Spacer(Modifier.fillMaxHeight().fillMaxWidth((row.ms.toFloat()/maxMs.coerceAtLeast(1)).coerceIn(0f,1f))
+                    .background(if(row.rank==1) ink else ink.copy(alpha=.45f)))
+            }
         }
+        return
+    }
+    HorizontalDivider(thickness=.75.dp,color=p.rule)
+    Row(Modifier.fillMaxWidth().then(if(click==null) Modifier else Modifier.clickable(onClick=click)).padding(vertical=10.dp),
+        verticalAlignment=Alignment.CenterVertically) {
+        PrintText(if(row.rank==1) "• 01" else "   0"+row.rank,13,if(row.rank==1) ink else p.muted,Modifier.width(40.dp))
+        PrintArt(row.artworkUrl,40.dp,p,page==ReplayStoryPage.ARTISTS)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            PrintText(row.title,16,ink,bold=row.rank==1)
+            if(page!=ReplayStoryPage.ARTISTS) row.subtitle?.let { PrintText(it,12,p.muted) }
+
+        }
+        Spacer(Modifier.width(12.dp))
+        PrintText(formatListening(LocalContext.current,row.ms),13,if(row.rank==1) ink else p.muted)
     }
 }
 
-// ── The cards ───────────────────────────────────────────────────────────────
+@Composable
+internal fun PrintFooter(s:ReplaySummary,p:ReplayPrintPalette,holder:String,story:Boolean) {
+    val c=LocalContext.current
+    HorizontalDivider(thickness=.75.dp,color=p.rule)
+    Row(Modifier.fillMaxWidth().padding(top=16.dp),verticalAlignment=Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+            PrintText((if(story) s.playsText(c) else c.replayCount(s.distinctSongs,R.plurals.replay_song_count))+" · "+formatListening(c,s.totalMs),13,p.ink,lines=2)
+            if(!story) Row(verticalAlignment=Alignment.CenterVertically) {
+                Canvas(Modifier.size(26.dp,14.dp)) {
+                    val path=Path()
+                    for(i in 0..80) {
+                        val y=size.height*(.5f+.36f*kotlin.math.sin(i*.23f))
+                        if(i==0) path.moveTo(0f,y) else path.lineTo(size.width*i/80,y)
+                    }
+                    drawPath(path,p.muted,style=androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                }
+                Spacer(Modifier.width(6.dp))
+                PrintLabel(stringResource(R.string.local_print),p)
+            }
+            PrintText(s.printDate(c),12,p.muted)
+            PrintText("℗ "+java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)+" OCHORD"+if(holder.isBlank()) "" else " · "+holder,12,p.muted,lines=2)
+        }
+        PrintBarcode(s.digits(),p.ink)
+    }
+}
 
-/**
- * The wallet of cards, wherever it is drawn.
- *
- * It lives on the Library page rather than here — see [ReplayScreen]'s note on
- * where each half of Replay belongs — but it is defined alongside the page it
- * summarises, because the two have to keep saying the same thing.
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReplayCardRow(
@@ -353,7 +228,7 @@ internal fun ReplayCardRow(
     memberSince: String?,
     onCardClick: (ReplayStoryPage) -> Unit,
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = PAGE_GUTTER + 4.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp),
 ) {
     val rowState = rememberLazyListState()
     LazyRow(
@@ -363,8 +238,10 @@ internal fun ReplayCardRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         flingBehavior = rememberSnapFlingBehavior(lazyListState = rowState),
     ) {
-        items(cards, key = { it.label }) { card ->
-            ReplayCreditCard(
+        items(cards.size, key = { cards[it].page.name }) { index ->
+            val card = cards[index]
+            ReplayRecordCard(
+                number = index + 1,
                 label = card.label,
                 value = card.value,
                 detail = card.detail,
@@ -372,281 +249,8 @@ internal fun ReplayCardRow(
                 holder = holder,
                 memberSince = memberSince,
                 onClick = { onCardClick(card.page) },
-                modifier = Modifier.width(300.dp),
+                modifier = Modifier.width(312.dp),
             )
         }
     }
 }
-
-/**
- * Lazy-list index of a chart title after the heading, card row and Replay action.
- * Each preceding chart contributes its title, visible rows and trailing gap.
- */
-private fun replayChartIndex(summary: ReplaySummary, page: ReplayStoryPage): Int {
-    val songs = summary.songRows(CHART_LENGTH)
-    val artists = summary.artistRows(CHART_LENGTH)
-    fun span(rows: List<ReplayRow>): Int = if (rows.isEmpty()) 0 else rows.size + 2
-
-    return when (page) {
-        ReplayStoryPage.SONGS -> 3
-        ReplayStoryPage.ARTISTS -> 3 + span(songs)
-        ReplayStoryPage.ALBUMS -> 3 + span(songs) + span(artists)
-        else -> 0
-    }
-}
-
-/**
- * The two things this page can do, drawn the same way.
- *
- * They sit at either end of it and are the same kind of act — open the Replay,
- * send the Replay — so they have no business looking unalike. The share button
- * used to be a filled red slab, which on a page with no destructive control on
- * it was the loudest thing there and read like one.
- */
-@Composable
-private fun ReplayActionRow(icon: ImageVector, label: String, dark: Boolean, onClick: () -> Unit) {
-    val textColor = if (dark) Color.White else Color.Black
-    Row(
-        Modifier
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 18.dp)
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.12f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = textColor,
-            modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleMedium,
-            color = textColor,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = BitChordIcons.ChevronRight,
-            contentDescription = null,
-            tint = textColor.copy(alpha = 0.5f),
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-// ── Charts ──────────────────────────────────────────────────────────────────
-
-private fun LazyListScope.chart(
-    key: String,
-    title: String,
-    rows: List<ReplayRow>,
-    dark: Boolean,
-    onClick: (Int) -> Unit,
-    circular: Boolean = false,
-) {
-    if (rows.isEmpty()) return
-    item("$key-title") { SectionTitle(title, dark) }
-    // The rank is in the key so two rows can never share one: a duplicate key
-    // crashes the whole list, and the data behind these rows is years of files
-    // written by older builds.
-    items(rows, key = { "$key-${it.rank}-${it.key}" }) { row ->
-        ReplayChartRow(row, circular, dark) { onClick(row.rank - 1) }
-    }
-    item("$key-gap") { Spacer(Modifier.height(20.dp)) }
-}
-
-@Composable
-private fun SectionTitle(text: String, dark: Boolean) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
-        color = textColor,
-        modifier = Modifier.padding(
-            start = PAGE_GUTTER + 4.dp,
-            end = PAGE_GUTTER + 4.dp,
-            top = 8.dp,
-            bottom = 10.dp,
-        ),
-    )
-}
-
-@Composable
-private fun ReplayChartRow(row: ReplayRow, circular: Boolean, dark: Boolean, onClick: () -> Unit) {
-    val textColor = if (dark) Color.White else Color.Black
-    val textVariant = if (dark) Color.White.copy(alpha = 0.55f) else Color.Black.copy(alpha = 0.55f)
-    val shape = if (circular) CircleShape else RoundedCornerShape(6.dp)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick)
-            .padding(horizontal = PAGE_GUTTER + 4.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RankBadge(row.rank, AccentRed)
-        if (row.artworkUrl != null) {
-            AsyncImage(
-                model = row.artworkUrl.artworkAt(ROW_ART_PX),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.size(48.dp).clip(shape),
-            )
-        } else {
-            InitialTile(row.title, 48.dp, shape)
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = row.title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.W600,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = listOfNotNull(row.subtitle, formatListening(LocalContext.current, row.ms))
-                    .joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = textVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        if (row.plays > 0) {
-            Text(
-                text = row.plays.toString(),
-                style = MaterialTheme.typography.labelMedium,
-                color = textColor.copy(alpha = 0.45f),
-            )
-        }
-    }
-}
-
-// ── Tail ────────────────────────────────────────────────────────────────────
-
-@Composable
-private fun Habits(summary: ReplaySummary, dark: Boolean) {
-    val context = LocalContext.current
-    Column(Modifier.padding(horizontal = PAGE_GUTTER + 4.dp)) {
-        SectionTitleInline(stringResource(R.string.listening_shape), dark)
-        Spacer(Modifier.height(4.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatTile(stringResource(R.string.songs), summary.distinctSongs.toString(), dark, Modifier.weight(1f))
-            StatTile(stringResource(R.string.artists), summary.distinctArtists.toString(), dark, Modifier.weight(1f))
-            StatTile(stringResource(R.string.albums), summary.distinctAlbums.toString(), dark, Modifier.weight(1f))
-        }
-        summary.peakHour?.let {
-            Spacer(Modifier.height(10.dp))
-            Note(stringResource(R.string.listen_most_around, formatHour(context, it)), dark)
-        }
-        summary.busiestDay?.let {
-            Spacer(Modifier.height(6.dp))
-            Note(
-                stringResource(
-                    R.string.biggest_day_note,
-                    formatDay(context, it),
-                    formatListening(context, summary.busiestDayMs),
-                ),
-                dark,
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionTitleInline(text: String, dark: Boolean) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.headlineMedium,
-        fontWeight = FontWeight.W800,
-        color = textColor,
-        modifier = Modifier.padding(top = 8.dp, bottom = 10.dp),
-    )
-}
-
-@Composable
-private fun StatTile(label: String, value: String, dark: Boolean, modifier: Modifier = Modifier) {
-    val textColor = if (dark) Color.White else Color.Black
-    Column(
-        modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(textColor.copy(alpha = 0.09f))
-            .padding(vertical = 14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.W800,
-            color = textColor,
-        )
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = textColor.copy(alpha = 0.55f),
-            letterSpacing = 1.sp,
-        )
-    }
-}
-
-@Composable
-private fun Note(text: String, dark: Boolean, modifier: Modifier = Modifier) {
-    val textColor = if (dark) Color.White else Color.Black
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodyMedium,
-        color = textColor.copy(alpha = 0.6f),
-        modifier = modifier,
-    )
-}
-
-@Composable
-private fun EmptyReplay(period: ReplayPeriod, dark: Boolean) {
-    val emptyColor = if (dark) Color.White else Color.Black
-    val emptyVariant = if (dark) Color.White.copy(alpha = 0.4f) else Color.Black.copy(alpha = 0.4f)
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 36.dp, vertical = 48.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = BitChordIcons.Clock,
-            contentDescription = null,
-            tint = emptyVariant,
-            modifier = Modifier.size(44.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = stringResource(R.string.not_enough_listening),
-            style = MaterialTheme.typography.titleLarge,
-            color = emptyColor,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = when (period) {
-                ReplayPeriod.THIS_WEEK -> stringResource(R.string.not_enough_this_week)
-                ReplayPeriod.THIS_MONTH -> stringResource(R.string.not_enough_this_month)
-                else -> stringResource(R.string.replay_empty_description)
-            },
-            style = MaterialTheme.typography.bodyMedium,
-            color = emptyColor.copy(alpha = 0.6f),
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/**
- * How far down each chart the page goes.
- *
- * Five. Ten was the first guess and it made the page a scroll of forty rows
- * whose second half nobody has an opinion about — a top five is a result, and a
- * top ten is a list.
- */
-private const val CHART_LENGTH = 5

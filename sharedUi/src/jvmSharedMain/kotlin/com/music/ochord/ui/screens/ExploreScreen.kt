@@ -91,7 +91,7 @@ fun ExploreScreen(
                 modifier = Modifier.fillMaxSize(),
             ) {
                 if (showTitle) {
-                    item {
+                    item(key = "Explore-single-1", contentType = "Explore-single-1") {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -111,8 +111,8 @@ fun ExploreScreen(
                     }
                 }
                 when (state) {
-                    UiState.Loading -> item { ExploreSkeletonRows(columns) }
-                    is UiState.Error -> item {
+                    UiState.Loading -> item(key = "Explore-single-2", contentType = "Explore-single-2") { ExploreSkeletonRows(columns) }
+                    is UiState.Error -> item(key = "Explore-single-3", contentType = "Explore-single-3") {
                         MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
                     }
                     is UiState.Success -> {
@@ -121,7 +121,7 @@ fun ExploreScreen(
                         val rows = state.data.flatMap(MoodGenreSection::items)
                             .distinctBy { it.browseId to it.params }
                             .chunked(columns)
-                        items(rows, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
+                        items(rows, contentType = { "Explore-6" }, key = { row -> row.first().let { "${it.browseId}|${it.params}" } }) { row ->
                             MoodGenreRow(row = row, columns = columns, onCategoryClick = onCategoryClick)
                         }
                     }
@@ -332,7 +332,7 @@ fun MoodGenrePlaylistsScreen(
         contentPadding = contentPadding,
         modifier = modifier.fillMaxSize(),
     ) {
-        item {
+        item(key = "Explore-single-4", contentType = "Explore-single-4") {
             Text(
                 text = title,
                 style = MaterialTheme.typography.displayLarge,
@@ -344,10 +344,10 @@ fun MoodGenrePlaylistsScreen(
         }
         when (state) {
             UiState.Loading -> feedSkeleton()
-            is UiState.Error -> item {
+            is UiState.Error -> item(key = "Explore-single-5", contentType = "Explore-single-5") {
                 MessageState(state.message, actionLabel = stringResource(Res.string.retry), onAction = onRetry)
             }
-            is UiState.Success -> items(state.data, key = { it.title }) { shelf ->
+            is UiState.Success -> items(state.data, contentType = { "Explore-7" }, key = { it.title }) { shelf ->
                 Shelf(shelf = shelf, onItemClick = onItemClick)
             }
         }

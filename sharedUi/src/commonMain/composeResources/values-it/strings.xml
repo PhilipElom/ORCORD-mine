@@ -18,10 +18,6 @@
     <string name="autoplay_queue_description">Musica simile, selezionata per la riproduzione successiva</string>
     <string name="bit_depth">%1$d bit</string>
     <string name="cancel">Annulla</string>
-    <string name="cast">Cast</string>
-    <string name="cast_casting">Casting</string>
-    <string name="cast_connecting">Connecting…</string>
-    <string name="cast_row_subtitle">Chromecast and Google Cast speakers</string>
     <string name="channel_count">%1$d canali</string>
     <string name="choose_lyrics_provider">Scegli la fonte dei testi</string>
     <string name="clear">Cancella</string>
@@ -183,7 +179,6 @@
     <string name="shelf_from_your_library">Dalla tua raccolta</string>
     <string name="shelf_hits_today">Hit di oggi</string>
     <string name="shelf_listen_again">Ascolta di nuovo</string>
-    <string name="speed_dial">Selezione rapida</string>
     <string name="shelf_mixed_for_you">Mix per te</string>
     <string name="shelf_new_releases">Nuove uscite</string>
     <string name="shelf_quick_picks">Scelte rapide</string>
@@ -223,4 +218,12 @@
     <string name="mixes_yours">I tuoi mix</string>
     <string name="mixes_none">Ancora nessun mix. Continua ad ascoltare e YouTube Music ne creerà alcuni per te.</string>
     <string name="home_chip_empty">Per ora qui non c\'è niente.</string>
+    <string name="music_all">Tutto</string>
+    <string name="music_top_result">Miglior risultato</string>
+    <string name="music_songs">Brani</string>
+    <string name="music_videos">Video</string>
+    <string name="music_recently_added">Aggiunti di recente</string>
+    <string name="music_find_collection">Cerca un album o una playlist</string>
+    <string name="music_find_playlist">Cerca una playlist</string>
+    <string name="music_no_matches">Nessun risultato per “%1$s”</string>
 </resources>

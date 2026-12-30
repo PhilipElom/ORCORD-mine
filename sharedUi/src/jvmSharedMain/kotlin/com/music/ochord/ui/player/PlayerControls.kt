@@ -75,15 +75,10 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeDown
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Cast
-import androidx.compose.material.icons.rounded.CastConnected
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Tv
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -142,7 +137,7 @@ import com.music.ochord.ui.components.LINE_FADE
 import com.music.ochord.ui.graphics.fadingEdges
 import com.music.ochord.ui.haptics.Haptic
 import com.music.ochord.ui.haptics.rememberHaptics
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.data.NerdStats
 import com.music.ochord.data.listentogether.PartyMember
@@ -240,6 +235,7 @@ internal fun PlayerScrubber(
     transitionWindow: ClosedFloatingPointRange<Float>?,
     onScrub: (Float) -> Unit,
     onScrubFinished: () -> Unit,
+    orbitActive: Boolean = false,
     centerLabel: @Composable BoxScope.() -> Unit = {},
 ) {
     val shown = shown()
@@ -263,7 +259,9 @@ internal fun PlayerScrubber(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 24.dp)
+                // Fixed height keeps the progress bar anchored even when the
+                // quality badge appears, pulses, or disappears on non-Hi-Res tracks.
+                .height(34.dp)
                 // The slider's touch target extends well past the drawn bar,
                 // so pull the labels back up under it.
                 .offset(y = -SCRUBBER_LABEL_LIFT),
@@ -281,7 +279,7 @@ internal fun PlayerScrubber(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = formatTime((shown * durationMs).toLong()),
+                    text = formatTime((shown * durationMs).toLong()) + if (orbitActive) "  ·  8D" else "",
                     style = MaterialTheme.typography.labelMedium,
                     color = timeColor,
                 )
@@ -335,17 +333,12 @@ internal fun PlaybackQualityLabel(
     val wifiQuality by PlayerSettings.audioQualityWifi.collectAsStateWithLifecycle()
     val cellularQuality by PlayerSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val metered by PlayerSettings.meteredConnection.collectAsStateWithLifecycle()
-    val ceilingOverride by PlayerSettings.streamCeilingOverride.collectAsStateWithLifecycle()
     val nerdStats by NerdStats.current.collectAsStateWithLifecycle()
     // Whether this playback session is even asking for a lossless stream — the
     // same computation SourceResolver.requestForNow() makes, mirrored here so
     // "Loading lossless" only appears when a lossless fetch is actually in
-    // flight, not on every buffering YouTube track. Override included: while
-    // the watch caps the stream nothing lossless is being looked for.
-    val chosenQuality = if (metered == true) cellularQuality else wifiQuality
-    val effectiveQuality = ceilingOverride
-        ?.takeIf { it.ordinal < chosenQuality.ordinal }
-        ?: chosenQuality
+    // flight, not on every buffering YouTube track.
+    val effectiveQuality = if (metered == true) cellularQuality else wifiQuality
     // Whether a module is still racing YouTube for this exact track — see
     // [NerdStats.racingLossless]. YouTube can win that race and already be
     // playing while the module lookup is still running detached, and the badge
@@ -503,7 +496,7 @@ internal fun BestPartPill(
                 modifier = Modifier.padding(start = 12.dp, end = 15.dp, top = 7.dp, bottom = 7.dp),
             ) {
                 Icon(
-                    imageVector = BitChordIcons.MusicNote,
+                    imageVector = OchordIcons.MusicNote,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(15.dp),
@@ -574,7 +567,7 @@ internal fun TransportRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         // Tighter centered cluster matching Apple Music's ~103.5dp center-to-center spacing.
-        horizontalArrangement = Arrangement.spacedBy(40.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 22.dp else 36.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         TransportGlyph(
@@ -642,12 +635,14 @@ internal fun VolumeRow(
     onValueChangeFinished: () -> Unit,
 ) {
     val chrome = LocalPlayerChrome.current
+    val ticks = rememberHaptics()
+    val checkpoint = remember { intArrayOf(-1) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeDown,
+            OchordIcons.QuietSpeaker,
             contentDescription = null,
             tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
@@ -656,8 +651,17 @@ internal fun VolumeRow(
         val ink = sliderInk()
         ThinSlider(
             value = value(),
-            onValueChange = onValueChange,
-            onValueChangeFinished = onValueChangeFinished,
+            onValueChange = { level ->
+                val previous = if (checkpoint[0] < 0) (value() * 4).toInt() else checkpoint[0]
+                val next = (level * 4).toInt()
+                if (previous != next) ticks.play(Haptic.Select)
+                checkpoint[0] = next
+                onValueChange(level)
+            },
+            onValueChangeFinished = {
+                checkpoint[0] = -1
+                onValueChangeFinished()
+            },
             idleHeight = 6.dp,
             activeHeight = 10.dp,
             modifier = Modifier.weight(1f),
@@ -667,7 +671,7 @@ internal fun VolumeRow(
         )
         Spacer(Modifier.width(10.dp))
         Icon(
-            Icons.AutoMirrored.Rounded.VolumeUp,
+            OchordIcons.LoudSpeaker,
             contentDescription = null,
             tint = if (chrome) brightRowInk() else chromeWhite(0.5f),
             modifier = Modifier.size(20.dp).brightRowChrome(chrome),
@@ -688,15 +692,12 @@ internal fun PlayerActionRow(
     onToggleLyrics: () -> Unit,
     onToggleQueue: () -> Unit,
     onOpenOutput: () -> Unit,
-    onOpenCast: () -> Unit = {},
     onListenTogether: () -> Unit,
     /** Opens [ListenTogetherMembersSheet] rather than settings directly. */
     onOpenListenTogetherMembers: () -> Unit,
 ) {
     val showPartyButton by PlayerSettings.showListenTogetherButton.collectAsStateWithLifecycle()
     val showAudioOutputButton by PlayerSettings.showAudioOutputButton.collectAsStateWithLifecycle()
-    val showCastButton by PlayerSettings.showCastButton.collectAsStateWithLifecycle()
-    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
     val inParty = rememberPartyBadge().inParty
     // Just the output glyph in the middle.
     val compact = !showPartyButton && !inParty
@@ -712,7 +713,7 @@ internal fun PlayerActionRow(
                 Modifier.align(Alignment.CenterStart),
             ) {
                 BottomGlyph(
-                    icon = BitChordIcons.LyricsQuote,
+                    icon = OchordIcons.LyricsQuote,
                     contentDescription = stringResource(if (lyricsOpen) Res.string.close_lyrics else Res.string.open_lyrics),
                     // Lyrics and the queue are two things to show in one place, so
                     // opening either closes the other; lit to say which is up.
@@ -722,16 +723,6 @@ internal fun PlayerActionRow(
                 )
             }
             when {
-                showCastButton -> {
-                    val casting = cast.connectedName != null
-                    BottomGlyph(
-                        icon = if (casting) Icons.Rounded.CastConnected else Icons.Rounded.Cast,
-                        contentDescription = stringResource(Res.string.cast),
-                        onClick = onOpenCast,
-                        highlighted = casting,
-                        vibrant = true,
-                    )
-                }
                 showAudioOutputButton || inParty -> {
                     OutputPartyPill(
                         onOutput = onOpenOutput,
@@ -741,9 +732,9 @@ internal fun PlayerActionRow(
                 }
             }
             val (badgeIcon, badgeStatus) = when {
-                repeatMode == RepeatModes.ONE -> BitChordIcons.QueueRepeatOne to Res.string.repeat_one
-                shuffleEnabled -> BitChordIcons.QueueShuffle to Res.string.shuffle_on
-                repeatMode == RepeatModes.ALL -> BitChordIcons.QueueRepeat to Res.string.repeat_all
+                repeatMode == RepeatModes.ONE -> OchordIcons.QueueRepeatOne to Res.string.repeat_one
+                shuffleEnabled -> OchordIcons.QueueShuffle to Res.string.shuffle_on
+                repeatMode == RepeatModes.ALL -> OchordIcons.QueueRepeat to Res.string.repeat_all
                 else -> null to null
             }
             // AutoPlay takes the opposite corner, so it shows beside whichever
@@ -772,7 +763,7 @@ internal fun PlayerActionRow(
                     ),
             ) {
                 BottomGlyph(
-                    icon = BitChordIcons.Queue,
+                    icon = OchordIcons.Queue,
                     contentDescription = stringResource(Res.string.up_next),
                     onClick = onToggleQueue,
                     highlighted = queueOpen,
@@ -788,7 +779,7 @@ internal fun PlayerActionRow(
                 }
                 if (autoplayEnabled) {
                     QueueRepeatBadge(
-                        BitChordIcons.Infinity,
+                        OchordIcons.Infinity,
                         queueAutoplayBadgePresence,
                         blendInParent,
                         Modifier.matchParentSize(),
@@ -898,7 +889,7 @@ internal fun QueuePlaybackControls(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             QueuePlaybackPill(
-                icon = BitChordIcons.QueueShuffle,
+                icon = OchordIcons.QueueShuffle,
                 label = stringResource(Res.string.queue_shuffle),
                 state = stringResource(if (shuffleEnabled) Res.string.shuffle_on else Res.string.shuffle_off),
                 active = shuffleEnabled,
@@ -908,7 +899,7 @@ internal fun QueuePlaybackControls(
                 tapWindowMs = SHUFFLE_TAP_WINDOW_MS,
             )
             QueuePlaybackPill(
-                icon = if (repeatMode == RepeatModes.ONE) BitChordIcons.QueueRepeatOne else BitChordIcons.QueueRepeat,
+                icon = if (repeatMode == RepeatModes.ONE) OchordIcons.QueueRepeatOne else OchordIcons.QueueRepeat,
                 label = stringResource(Res.string.queue_repeat),
                 state = when (repeatMode) {
                     RepeatModes.ONE -> stringResource(Res.string.repeat_one)
@@ -925,7 +916,7 @@ internal fun QueuePlaybackControls(
                 modifier = Modifier.weight(1f),
             )
             QueuePlaybackPill(
-                icon = BitChordIcons.Infinity,
+                icon = OchordIcons.Infinity,
                 label = stringResource(Res.string.autoplay),
                 state = stringResource(if (autoplayEnabled) Res.string.autoplay_on else Res.string.autoplay_off),
                 active = autoplayEnabled,
@@ -1465,22 +1456,15 @@ private fun OutputPartyPill(
  * Apple Music's AirPlay button does — the phone, buds, a speaker — rather than
  * headphones whatever is actually playing it.
  *
- * Off-device first: while casting or on the watch, the phone's own route is
- * not where anybody is listening.
  */
 @Composable
 private fun rememberOutputGlyph(): OutputGlyph {
-    val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
-    val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
     val active = rememberAudioOutputs().firstOrNull { it.isActive }
-    return when {
-        cast.connectedName != null -> OutputGlyph(Icons.Rounded.CastConnected, PILL_OUTPUT_WIDE_SIZE)
-        watch.active -> OutputGlyph(Icons.Rounded.Watch, PILL_OUTPUT_TALL_SIZE)
-        else -> when (active?.kind) {
+        return when (active?.kind) {
             // No active row is the phone too — the caption under the pill
             // says "This phone" in the same case. AirPlay rather than a phone:
             // on the phone itself the button's job is to send it elsewhere.
-            null, AudioOutputKind.PHONE -> OutputGlyph(BitChordIcons.AirPlay, PILL_OUTPUT_AIRPLAY_SIZE)
+            null, AudioOutputKind.PHONE -> OutputGlyph(OchordIcons.AirPlay, PILL_OUTPUT_AIRPLAY_SIZE)
             AudioOutputKind.BLUETOOTH -> when (active.form) {
                 BluetoothForm.BUDS -> OutputGlyph(vectorResource(Res.drawable.ic_output_buds), PILL_OUTPUT_BUDS_SIZE)
                 BluetoothForm.SPEAKER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
@@ -1493,7 +1477,6 @@ private fun rememberOutputGlyph(): OutputGlyph {
             AudioOutputKind.HDMI -> OutputGlyph(Icons.Rounded.Tv, PILL_OUTPUT_WIDE_SIZE)
             AudioOutputKind.OTHER -> OutputGlyph(vectorResource(Res.drawable.ic_output_speaker))
         }
-    }
 }
 
 /** An output glyph and the size that makes it match the others — see [PILL_OUTPUT_SIZE]. */
@@ -2240,6 +2223,8 @@ private fun LosslessOrStats(
             onClick = { showQualityDialog = true },
             modifier = modifier,
         )
+    } else {
+        Spacer(modifier = modifier.height(34.dp))
     }
 
     if (showQualityDialog && badgeState != null) {
@@ -2330,7 +2315,7 @@ private fun AudioQualityInfoDialog(
                     this.alpha = alpha.value
                 }
                 .clip(RoundedCornerShape(24.dp))
-                .background(cardColor)
+                .then(LocalPlayerPanel.current(24.dp, cardColor))
                 .padding(horizontal = 24.dp, vertical = 26.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {

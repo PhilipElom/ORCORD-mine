@@ -370,7 +370,7 @@ fun FloatingBottomBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Pure black icons & labels on light theme (pure white on dark theme),
-            // turning Dynamic Color Accent (or default Apple Blue) on selection, with no pill.
+            // using the current accent on selection, with no pill.
             val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f
             val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
             val unselectedColor = if (isLight) Color.Black else Color.White

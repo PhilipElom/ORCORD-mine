@@ -64,8 +64,8 @@ class ReplayState(
  */
 @Composable
 fun rememberReplayState(active: Boolean, pageOpen: Boolean): Pair<ReplayState, (ReplayPeriod) -> Unit> {
-    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.ALL_TIME) }
-    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.ALL_TIME }
+    var picked by rememberSaveable { mutableStateOf(ReplayPeriod.THIS_WEEK) }
+    LaunchedEffect(pageOpen) { if (!pageOpen) picked = ReplayPeriod.THIS_WEEK }
     // Read straight off [pageOpen] rather than waiting for the reset above, so
     // the frame the page closes on already asks for Lifetime.
     val period = if (pageOpen) picked else ReplayPeriod.ALL_TIME
@@ -153,7 +153,7 @@ fun ReplaySummary.storyHeadline(context: Context, page: ReplayStoryPage): List<H
     ReplayStoryPage.SONGS -> runs(
         context.getString(R.string.replay_songs_start) to false,
         " " to false,
-        context.replayCount(totalPlays, R.plurals.replay_song_count) to true,
+        context.replayCount(totalPlays, R.plurals.replay_play_count) to true,
         " " to false,
         (if (period == ReplayPeriod.THIS_WEEK) context.getString(R.string.replay_songs_end_week) else context.getString(R.string.replay_songs_end)) to false,
     )
@@ -212,7 +212,7 @@ fun ReplayPeriod.localizedTab(context: Context): String = when (this) {
 }
 
 fun ReplaySummary.localizedLabel(context: Context): String = when (period) {
-    ReplayPeriod.THIS_WEEK -> "This week"
+    ReplayPeriod.THIS_WEEK -> period.localizedChip(context)
     ReplayPeriod.THIS_MONTH -> DateTimeFormatter.ofPattern("MMMM yyyy", Locale.getDefault())
         .format(LocalDate.now())
         .replaceFirstChar { it.titlecase(Locale.getDefault()) }
@@ -274,7 +274,7 @@ enum class ReplayStoryPage {
     INTRO, MINUTES, ARTISTS, SONGS, ALBUMS, GENRES, HABITS, SUMMARY;
 
     companion object {
-        val ordered: List<ReplayStoryPage> = entries
+        val ordered = listOf(MINUTES, SONGS, ARTISTS, ALBUMS, SUMMARY)
     }
 }
 

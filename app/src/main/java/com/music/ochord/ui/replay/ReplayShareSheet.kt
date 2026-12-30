@@ -13,7 +13,6 @@ import android.provider.MediaStore
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,10 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -86,21 +89,37 @@ fun ReplayShareSheet(
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var poster by remember { mutableStateOf<Bitmap?>(null) }
     var failed by remember { mutableStateOf(false) }
     var saved by remember { mutableStateOf(false) }
 
-    LaunchedEffect(summary, page) {
-        poster = runCatching { renderReplayPoster(context, summary, holder, memberSince, page) }
-            .onFailure { failed = true }
-            .getOrNull()
+    val print = printPalette(summary)
+    LaunchedEffect(summary,page,print,holder) {
+        poster = null
+        failed = false
+        saved = false
+        kotlinx.coroutines.delay(150)
+        try {
+            poster = renderReplayPoster(context,summary,holder,page,print)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            failed = true
+        }
     }
 
     Column(
         Modifier
+            .widthIn(max=520.dp)
             .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart=28.dp,topEnd=28.dp))
+            .paper(print)
+            .clickable(interactionSource=null,indication=null) {}
+            .verticalScroll(rememberScrollState())
             .navigationBarsPadding()
+            .padding(top=22.dp)
             .padding(horizontal = 20.dp)
             .padding(bottom = 20.dp),
     ) {
@@ -108,17 +127,13 @@ fun ReplayShareSheet(
             text = stringResource(R.string.share_my_replay),
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.W800,
-            color = MaterialTheme.colorScheme.onBackground,
+            color = print.ink,
             modifier = Modifier.padding(bottom = 4.dp),
         )
         Text(
-            text = if (page == null) {
-                stringResource(R.string.replay_share_summary_description)
-            } else {
-                stringResource(R.string.replay_share_card_description)
-            },
+            text = summary.localizedLabel(context) + " · " + summary.playsText(context),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = print.muted,
         )
         Spacer(Modifier.height(16.dp))
 
@@ -127,7 +142,7 @@ fun ReplayShareSheet(
         // nobody scrolls past, and the targets are the point of the sheet.
         Box(
             Modifier
-                .fillMaxWidth(0.42f)
+                .width(158.dp)
                 .align(Alignment.CenterHorizontally)
                 .aspectRatio(9f / 16f)
                 .clip(RoundedCornerShape(18.dp))
@@ -169,28 +184,28 @@ fun ReplayShareSheet(
         // exactly the moment they move.
         val ready = poster != null
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            ShareAction(
+            PrintButton(print, text=true,
                 label = if (saved) stringResource(R.string.saved) else stringResource(R.string.save),
                 icon = Icons.Rounded.Download,
-                accent = false,
+                primary = false,
                 enabled = ready && !saved,
                 modifier = Modifier.weight(1f),
             ) {
-                val image = poster ?: return@ShareAction
+                val image = poster ?: return@PrintButton
                 scope.launch { saved = saveToGallery(context, image, summary.label) }
             }
-            ShareAction(
+            PrintButton(print, text=true,
                 label = stringResource(R.string.share),
                 icon = Icons.Rounded.IosShare,
-                accent = true,
+                primary = true,
                 enabled = ready,
                 modifier = Modifier.weight(1f),
             ) {
-                val image = poster ?: return@ShareAction
+                val image = poster ?: return@PrintButton
                 scope.launch {
                     val uri = cacheForSharing(context, image) ?: return@launch
                     context.startActivity(
-                        Intent.createChooser(sendIntent(uri), context.getString(R.string.share_your_replay)),
+                        Intent.createChooser(sendIntent(uri), uiResources.getString(R.string.share_your_replay)),
                     )
                     onDismiss()
                 }
@@ -365,7 +380,7 @@ internal suspend fun saveToGallery(
     context: Context,
     bitmap: Bitmap,
     label: String,
-    prefix: String = "bitchord-replay",
+    prefix: String = "ochord-replay",
 ): Boolean = withContext(Dispatchers.IO) {
     val name = "$prefix-${label.replace(' ', '-').lowercase(Locale.ROOT)}.png"
     runCatching {

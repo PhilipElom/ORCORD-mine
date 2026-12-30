@@ -119,6 +119,9 @@ object AddonMatchCache {
         if (trackId.isBlank() || configId.isBlank()) return
         val key = cacheKey(trackKey, configId, configFingerprint)
         synchronized(lock) {
+            if (map.size >= MAX_ENTRIES || map.size % 32 == 0) {
+                map.entries.removeIf { nowMs - it.value.cachedAtMs > DEFAULT_TTL_MS }
+            }
             map[key] = Entry(
                 key = key,
                 trackId = trackId,

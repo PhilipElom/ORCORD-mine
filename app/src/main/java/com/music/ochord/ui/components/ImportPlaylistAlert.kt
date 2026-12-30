@@ -23,13 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -122,8 +119,8 @@ fun ImportPlaylistAlert(
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextButton(onClick = { PlaylistImportManager.cancel() }) { Text("Cancel") }
-                        Button(onClick = onDismiss) { Text("Run in Background") }
+                        OchordTextButton(onClick = { PlaylistImportManager.cancel() }) { Text("Cancel") }
+                        OchordButton(onClick = onDismiss) { Text("Run in Background") }
                     }
                 }
 
@@ -157,8 +154,8 @@ fun ImportPlaylistAlert(
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextButton(onClick = { PlaylistImportManager.cancel() }) { Text("Cancel") }
-                        Button(onClick = onDismiss) { Text("Run in Background") }
+                        OchordTextButton(onClick = { PlaylistImportManager.cancel() }) { Text("Cancel") }
+                        OchordButton(onClick = onDismiss) { Text("Run in Background") }
                     }
                 }
 
@@ -180,7 +177,7 @@ fun ImportPlaylistAlert(
                     Spacer(Modifier.height(12.dp))
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(14.dp))
-                    Button(onClick = onDismiss) { Text("Run in Background") }
+                    OchordButton(onClick = onDismiss) { Text("Run in Background") }
                 }
 
                 is PlaylistImportState.Done -> {
@@ -256,20 +253,20 @@ fun ImportPlaylistAlert(
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (signedIn && (s.syncStatus == PlaylistSyncStatus.FAILED || s.syncStatus == PlaylistSyncStatus.PARTIAL)) {
-                            OutlinedButton(onClick = {
+                            OchordTextButton(onClick = {
                                 PlaylistImportManager.retrySyncCurrent(s.browseId, onRemoteSynced)
                             }) {
                                 Text("Retry Sync")
                             }
                         } else {
-                            OutlinedButton(onClick = {
+                            OchordTextButton(onClick = {
                                 PlaylistImportManager.resetIfFinished()
                                 onDismiss()
                             }) {
                                 Text("Close")
                             }
                         }
-                        Button(onClick = {
+                        OchordButton(onClick = {
                             val id = if (s.syncStatus == PlaylistSyncStatus.SYNCED && !s.remotePlaylistId.isNullOrBlank()) {
                                 "VL${s.remotePlaylistId.removePrefix("VL")}"
                             } else {
@@ -295,8 +292,8 @@ fun ImportPlaylistAlert(
                     )
                     Spacer(Modifier.height(14.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TextButton(onClick = onDismiss) { Text("Close") }
-                        Button(onClick = { PlaylistImportManager.resetIfFinished() }) { Text("Try Again") }
+                        OchordTextButton(onClick = onDismiss) { Text("Close") }
+                        OchordButton(onClick = { PlaylistImportManager.resetIfFinished() }) { Text("Try Again") }
                     }
                 }
 
@@ -385,8 +382,8 @@ fun ImportPlaylistAlert(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End),
                         ) {
-                            TextButton(onClick = onDismiss) { Text("Cancel") }
-                            Button(
+                            OchordTextButton(onClick = onDismiss) { Text("Cancel") }
+                            OchordButton(
                                 enabled = link.isNotBlank(),
                                 onClick = {
                                     PlaylistImportManager.importFromUrl(
@@ -410,7 +407,7 @@ fun ImportPlaylistAlert(
                             modifier = Modifier.fillMaxWidth(),
                         )
                         Spacer(Modifier.height(12.dp))
-                        Button(
+                        OchordButton(
                             onClick = {
                                 filePicker.launch(
                                     arrayOf(
@@ -431,11 +428,11 @@ fun ImportPlaylistAlert(
                             Text("Choose Playlist File")
                         }
                         Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = onDismiss) { Text("Cancel") }
+                        OchordTextButton(onClick = onDismiss) { Text("Cancel") }
                     }
 
                     Spacer(Modifier.height(4.dp))
-                    TextButton(
+                    OchordTextButton(
                         onClick = {
                             onDismiss()
                             onOpenSpotifyLoginImport()

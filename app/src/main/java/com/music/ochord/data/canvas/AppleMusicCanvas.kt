@@ -108,13 +108,26 @@ object AppleMusicCanvas {
         return null
     }
 
-    /**
-     * Motion artwork for a release rather than a track, for the album page.
-     *
-     * Simpler than the song path: albums carry `editorialVideo` inline on the
-     * search result, so there is no second lookup to resolve an id first.
-     */
-    fun searchAlbum(album: String, artist: String): CanvasArtwork? {
+    // The canvas and credits are requested together. Coalesce their catalogue lookup
+    // without holding the cache lock across network I/O for unrelated albums.
+    private data class AlbumHit(val time: Long, val records: List<JsonObject>)
+    private val albumHits = android.util.LruCache<Pair<String, String>, AlbumHit>(16)
+    private val lookupLocks = Array(16) { Any() }
+
+    private fun albumRecords(album: String, artist: String): List<JsonObject>? {
+        val key = album to artist
+        return synchronized(lookupLocks[key.hashCode() and 15]) {
+            val cached = albumHits.get(key)
+            if (cached != null && android.os.SystemClock.elapsedRealtime() - cached.time < 600_000L) {
+                return@synchronized cached.records
+            }
+            val records = lookupAlbums(album, artist) ?: return@synchronized null
+            albumHits.put(key, AlbumHit(android.os.SystemClock.elapsedRealtime(), records))
+            records
+        }
+    }
+
+    private fun lookupAlbums(album: String, artist: String): List<JsonObject>? {
         val bearer = token() ?: return null
         val term = if (album.contains(artist, ignoreCase = true)) album else "$artist $album"
 
@@ -132,9 +145,42 @@ object AppleMusicCanvas {
             ?.get("albums")?.jsonObject
             ?.get("data")?.jsonArray
             ?: return null
+        return hits.filterIsInstance<JsonObject>()
+    }
 
-        val ranked = hits.mapNotNull { hit ->
-            val record = hit as? JsonObject ?: return@mapNotNull null
+    internal fun albumEdition(
+        album: String, artist: String, year: String?, count: Int, explicit: Boolean?,
+    ): AlbumEdition? {
+        val hits = albumRecords(album, artist).orEmpty()
+        val match = matchEdition(hits, album, artist, year, count, explicit)
+        if (match == null) {
+            val url = "https://itunes.apple.com/search".toHttpUrl().newBuilder()
+                .addQueryParameter("term", "$artist $album")
+                .addQueryParameter("country", storefront)
+                .addQueryParameter("entity", "album")
+                .addQueryParameter("limit", "10")
+                .build()
+            val results = Http.client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                if (!response.isSuccessful) return null
+                val body = response.body?.string() ?: return null
+                json.parseToJsonElement(body).jsonObject["results"]?.jsonArray.orEmpty().filterIsInstance<JsonObject>()
+            }
+            return searchEdition(results, album, artist, year, count, explicit)
+        }
+        val summary = match.edition()
+        if (summary.code != null && summary.rights != null && summary.quality != null) return summary
+        val id = (match["id"] as? kotlinx.serialization.json.JsonPrimitive)?.content
+            ?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) } ?: return summary
+        val bearer = token() ?: return summary
+        val record = albumRecord(id, bearer) ?: return summary
+        if (matchEdition(listOf(record), album, artist, year, count, explicit) == null) return summary
+        return record.edition()
+    }
+
+    /** Motion artwork keeps the broader scoring rules used before credit matching. */
+    fun searchAlbum(album: String, artist: String): CanvasArtwork? {
+        val hits = albumRecords(album, artist) ?: return null
+        val ranked = hits.mapNotNull { record ->
             // An album is its own "album" as far as the scoring goes, which is
             // what keeps a deluxe edition from outranking the plain one.
             val score = score(record, album, artist, album, albumIsSelf = true)
@@ -271,21 +317,24 @@ object AppleMusicCanvas {
             .takeIf { it.isNotBlank() && it.all(Char::isDigit) }
     }
 
+    private fun albumRecord(albumId: String, bearer: String): JsonObject? {
+        val url = "$AMP/$storefront/albums/$albumId".toHttpUrl().newBuilder()
+            .addQueryParameter("extend", "editorialVideo")
+            .build()
+            .toString()
+        val body = get(url, bearer) ?: return null
+        return runCatching {
+            json.parseToJsonElement(body).jsonObject["data"]?.jsonArray?.firstOrNull()?.jsonObject
+        }.getOrNull()
+    }
+
     private fun fetchAlbum(
         albumId: String,
         bearer: String,
         songTitle: String?,
         songArtist: String?,
     ): CanvasArtwork? {
-        val url = "$AMP/$storefront/albums/$albumId".toHttpUrl().newBuilder()
-            .addQueryParameter("extend", "editorialVideo")
-            .build()
-            .toString()
-
-        val body = get(url, bearer) ?: return null
-        val album = runCatching {
-            json.parseToJsonElement(body).jsonObject["data"]?.jsonArray?.firstOrNull()?.jsonObject
-        }.getOrNull() ?: return null
+        val album = albumRecord(albumId, bearer) ?: return null
 
         val attributes = album["attributes"]?.jsonObject ?: return null
         val albumName = attributes["name"]?.jsonPrimitive?.contentOrNull.orEmpty()

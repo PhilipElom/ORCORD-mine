@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import com.music.ochord.data.settings.PlayerTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +24,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
@@ -449,367 +452,146 @@ private fun DrawScope.drawMesh(mesh: ArtworkMesh, seamY: Float, alpha: Float) {
     )
 }
 
-/** Pure smooth vector-gradient player themes adapting dynamically to each cover's colours. */
-enum class StyledBackdropMode {
-    APPLE_DYNAMIC,
-    DOMINANT_WASH,
-    DARK_ADAPTIVE,
-    LIGHT_ADAPTIVE,
-    DUAL_ANGLE,
-    HORIZONTAL_SWEEP,
-    OPPOSITE_DIAGONAL,
-    RADIAL_SPOTLIGHT,
-    DUAL_CORNER_GLOW,
-    TOP_BLOOM,
-    BOTTOM_BLOOM,
-    SOFT_TRI_TONE,
-    HORIZON_SPLIT,
-    VIBRANT_VIVID,
-    WARM_SUNSET,
-    COOL_DEEP_FADE,
-    CINEMA_VIGNETTE,
-}
-
-private data class ThemeStops(
-    val top: Color,
-    val mid: Color,
-    val bottom: Color,
-    val dominant: Color,
-    val secondary: Color,
-    val light: Color,
-)
-
-private val themeStopsCache = object : LinkedHashMap<String, ThemeStops>(0, 0.75f, true) {
-    override fun removeEldestEntry(eldest: Map.Entry<String, ThemeStops>) = size > 128
+// Only read the small, cached blur. Theme changes reuse the same samples.
+internal fun coverStops(
+    pixels: IntArray, theme: PlayerTheme,
+    width: Int = kotlin.math.sqrt(pixels.size.toDouble()).toInt().coerceAtLeast(1),
+): List<Color> {
+    val sums = FloatArray(6)
+    val weights = FloatArray(2)
+    // A bounded grid avoids sampling the same columns repeatedly on power-of-two covers.
+    val height = pixels.size / width
+    val rows = minOf(height, 24)
+    val cols = minOf(width, 24)
+    for (row in 0 until rows) for (col in 0 until cols) {
+        val x = (col + .5f) / cols
+        val y = (row + .5f) / rows
+        val radius2 = (x - .5f) * (x - .5f) + (y - .5f) * (y - .5f)
+        val c = pixels[(y * height).toInt() * width + (x * width).toInt()]
+        val r = (c shr 16 and 255) / 255f
+        val g = (c shr 8 and 255) / 255f
+        val b = (c and 255) / 255f
+        val chroma = maxOf(r, g, b) - minOf(r, g, b)
+        val first = when (theme) {
+            PlayerTheme.SPECTRUM -> chroma > .22f
+            PlayerTheme.LIGHT_ADAPTIVE -> (r + g + b) > 1.5f
+            PlayerTheme.DOMINANT_WASH -> radius2 < .20f
+            PlayerTheme.VIBRANT_VIVID -> chroma > .14f
+            PlayerTheme.RADIAL_SPOTLIGHT -> radius2 < .15f
+            PlayerTheme.CINEMA_VIGNETTE -> radius2 < .28f
+            else -> y < .5f
+        }
+        val bin = if (first) 0 else 1
+        val weight = .14f + chroma
+        weights[bin] += weight
+        sums[3*bin] += r * weight
+        sums[3*bin+1] += g * weight
+        sums[3*bin+2] += b * weight
+    }
+    // A uniform cover can land entirely in one group. Preserve its hue in both stops.
+    for (bin in 0..1) if (weights[bin] == 0f) {
+        weights[bin] = weights[1 - bin]
+        for (k in 0..2) sums[3 * bin + k] = sums[3 * (1 - bin) + k]
+    }
+    fun tone(mix: Float, light: Float): Color {
+        fun sample(k: Int): Float {
+            val first = sums[k] / weights[0].coerceAtLeast(.001f)
+            val last = sums[k+3] / weights[1].coerceAtLeast(.001f)
+            return first + (last-first)*mix
+        }
+        val r = sample(0)
+        val g = sample(1)
+        val b = sample(2)
+        val luma = .2126f*r + .7152f*g + .0722f*b
+        val base = (light * (.72f + .46f*luma)).coerceAtMost(.96f)
+        val gain = minOf(theme.chroma, base / (luma-minOf(r,g,b)).coerceAtLeast(.001f),
+            (1f-base) / (maxOf(r,g,b)-luma).coerceAtLeast(.001f))
+        fun channel(v: Float) = (base + gain*(v-luma)).coerceIn(0f,1f)
+        return Color(channel(r),channel(g),channel(b))
+    }
+    return listOf(tone(.10f,theme.light),tone(theme.blend,theme.depth),tone(.92f,theme.depth*.67f))
 }
 
 @Composable
 internal fun PlayerStyledBackdrop(
-    imageUrl: String?,
-    mode: StyledBackdropMode,
-    modifier: Modifier = Modifier,
-    alpha: () -> Float = { 1f },
-    artPx: Int = CARD_ART_PX,
+    image: ImageBitmap?, mode: PlayerTheme, modifier: Modifier = Modifier,
+    alpha: () -> Float, flat: Boolean,
 ) {
-    val mesh = rememberArtworkMesh(imageUrl = imageUrl, artPx = artPx)
-    val rawPalette = rememberArtworkColors(imageUrl = imageUrl)
-    val cachedPalette = remember(imageUrl) { cachedArtworkPalette(imageUrl) }
-    val lastValidStops = remember { arrayOfNulls<ThemeStops>(1) }
-    val targetStops = remember(imageUrl, mesh, rawPalette, cachedPalette) {
-        val cached = imageUrl?.let(themeStopsCache::get)
-        val hasRealData = mesh != null || cachedPalette != null
-        val resolved = when {
-            cached != null -> cached
-            hasRealData -> extractThemeStops(mesh?.image, rawPalette.colors).also { stops ->
-                if (imageUrl != null && mesh != null) {
-                    themeStopsCache[imageUrl] = stops
+    val pixels = remember(image) { image?.argbPixels() ?: intArrayOf(0xff555862.toInt(),0xff33343a.toInt()) }
+    val stops = remember(pixels, mode) {
+        coverStops(pixels, mode, image?.width ?: 1) to mode.tilt
+    }
+    androidx.compose.animation.Crossfade(targetState = stops to if (flat) null else image,
+        modifier = modifier.fillMaxSize(), animationSpec = tween(265), label = "Artwork colour") { (palette, blur) ->
+        val (colors, tilt) = palette
+        val v11Mode = mode == PlayerTheme.APPLE_DYNAMIC || mode == PlayerTheme.DOMINANT_WASH ||
+            mode == PlayerTheme.LIGHT_ADAPTIVE || mode == PlayerTheme.VIBRANT_VIVID
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().drawWithCache {
+            val w = size.width
+            val h = size.height
+            val gradient = when (mode) {
+                PlayerTheme.APPLE_DYNAMIC -> Brush.verticalGradient(
+                    0f to colors[0].v11Tone(1.0f, 0.82f, 0.34f, 0.56f),
+                    0.55f to colors[1].v11Tone(1.0f, 0.80f, 0.30f, 0.52f),
+                    1f to colors[2].v11Tone(0.96f, 0.78f, 0.25f, 0.46f),
+                )
+                PlayerTheme.DOMINANT_WASH -> Brush.verticalGradient(
+                    0f to colors[0].v11Tone(1.06f, 0.86f, 0.38f, 0.56f),
+                    0.60f to colors[0].v11Tone(1.02f, 0.82f, 0.31f, 0.48f),
+                    1f to colors[0].v11Tone(0.94f, 0.76f, 0.23f, 0.40f),
+                )
+                PlayerTheme.LIGHT_ADAPTIVE -> Brush.verticalGradient(
+                    0f to colors[0].v11Tone(0.90f, 0.68f, 0.50f, 0.66f),
+                    0.55f to colors[1].v11Tone(0.92f, 0.72f, 0.40f, 0.56f),
+                    1f to colors[2].v11Tone(0.90f, 0.70f, 0.30f, 0.46f),
+                )
+                PlayerTheme.VIBRANT_VIVID -> Brush.linearGradient(
+                    0f to colors[0].v11Tone(1.18f, 0.88f, 0.40f, 0.58f),
+                    0.48f to colors[1].v11Tone(1.14f, 0.86f, 0.35f, 0.54f),
+                    1f to colors[2].v11Tone(1.16f, 0.86f, 0.28f, 0.48f),
+                    start = Offset(0f, 0f),
+                    end = Offset(w * 0.65f, h),
+                )
+                else -> {
+                    val dx = (tilt ?: 0f) * w * .5f
+                    Brush.linearGradient(
+                        0f to colors[0], .57f to colors[1], 1f to colors[2],
+                        start = Offset(w * .5f - dx, 0f),
+                        end = Offset(w * .5f + dx, h),
+                    )
                 }
             }
-            else -> lastValidStops[0] ?: extractThemeStops(null, rawPalette.colors)
-        }
-        lastValidStops[0] = resolved
-        resolved
-    }
-    val spec = tween<Color>(durationMillis = 380, easing = FastOutSlowInEasing)
-    val top by androidx.compose.animation.animateColorAsState(targetStops.top, spec, label = "tt")
-    val mid by androidx.compose.animation.animateColorAsState(targetStops.mid, spec, label = "tm")
-    val bottom by androidx.compose.animation.animateColorAsState(targetStops.bottom, spec, label = "tb")
-    val dominant by androidx.compose.animation.animateColorAsState(targetStops.dominant, spec, label = "td")
-    val secondary by androidx.compose.animation.animateColorAsState(targetStops.secondary, spec, label = "ts")
-    val light by androidx.compose.animation.animateColorAsState(targetStops.light, spec, label = "tl")
-
-    // Pure flat Compose Brush gradients — zero noise, zero grain, zero bitmap artifacts.
-    // Tuned directly against the 10 Apple Music reference screens (bright, clean, vibrant).
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val overallAlpha = alpha().coerceIn(0f, 1f)
-        if (overallAlpha <= 0.001f) return@Canvas
-        val w = size.width
-        val h = size.height
-        when (mode) {
-            StyledBackdropMode.APPLE_DYNAMIC -> {
-                // Exact Apple Music look: clean, bright, vibrant flat vertical colour gradient
-                // derived directly from the cover's top, overall, and bottom colours (no black crush).
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to top.appleTone(satScale = 1.0f, satCap = 0.82f, minL = 0.34f, maxL = 0.56f),
-                        0.55f to mid.appleTone(satScale = 1.0f, satCap = 0.80f, minL = 0.30f, maxL = 0.52f),
-                        1f to bottom.appleTone(satScale = 0.96f, satCap = 0.78f, minL = 0.25f, maxL = 0.46f),
-                    ),
-                    alpha = overallAlpha,
-                )
+            val frost = Brush.verticalGradient(.34f to Color.Transparent,
+                .6f to Color.Black.copy(alpha=.26f), 1f to Color.Black.copy(alpha=.42f))
+            val bounds = IntSize(w.roundToInt(), h.roundToInt())
+            onDrawBehind {
+                val opacity = alpha().coerceIn(0f, 1f)
+                if (opacity > 0f) {
+                    drawRect(gradient, alpha = opacity)
+                    if (!v11Mode && blur != null) {
+                        drawImage(blur, dstSize = bounds, alpha = opacity * .50f, filterQuality = FilterQuality.Medium)
+                    }
+                    if (!v11Mode && (blur != null || tilt != null)) drawRect(frost, alpha = opacity)
+                }
             }
-            StyledBackdropMode.DOMINANT_WASH -> {
-                // Vibrant plain gradient built purely from the cover's dominant colour.
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to dominant.appleTone(satScale = 1.06f, satCap = 0.86f, minL = 0.38f, maxL = 0.56f),
-                        0.60f to dominant.appleTone(satScale = 1.02f, satCap = 0.82f, minL = 0.31f, maxL = 0.48f),
-                        1f to dominant.appleTone(satScale = 0.94f, satCap = 0.76f, minL = 0.23f, maxL = 0.40f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.DARK_ADAPTIVE -> {
-                // Clean smooth dark adaptive flat gradient (zero grain, rich colour tint).
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to dominant.appleTone(satScale = 0.88f, satCap = 0.65f, minL = 0.22f, maxL = 0.32f),
-                        0.55f to mid.appleTone(satScale = 0.78f, satCap = 0.54f, minL = 0.14f, maxL = 0.22f),
-                        1f to dominant.appleTone(satScale = 0.62f, satCap = 0.40f, minL = 0.08f, maxL = 0.13f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.LIGHT_ADAPTIVE -> {
-                // Luminous, airy pastel-bright flat gradient matching light sleeves.
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to light.appleTone(satScale = 0.90f, satCap = 0.68f, minL = 0.50f, maxL = 0.66f),
-                        0.55f to mid.appleTone(satScale = 0.92f, satCap = 0.72f, minL = 0.40f, maxL = 0.56f),
-                        1f to bottom.appleTone(satScale = 0.88f, satCap = 0.66f, minL = 0.30f, maxL = 0.44f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.DUAL_ANGLE -> {
-                // Bright clean diagonal two-tone blend from dominant (top-left) to secondary (bottom-right).
-                drawRect(
-                    brush = Brush.linearGradient(
-                        0f to dominant.appleTone(satScale = 1.04f, satCap = 0.84f, minL = 0.36f, maxL = 0.56f),
-                        0.50f to mid.appleTone(satScale = 0.98f, satCap = 0.78f, minL = 0.31f, maxL = 0.50f),
-                        1f to secondary.appleTone(satScale = 1.02f, satCap = 0.82f, minL = 0.28f, maxL = 0.48f),
-                        start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                        end = androidx.compose.ui.geometry.Offset(w, h),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.HORIZONTAL_SWEEP -> {
-                drawRect(
-                    brush = Brush.horizontalGradient(
-                        0f to dominant.appleTone(satScale = 1.02f, satCap = 0.80f, minL = 0.34f, maxL = 0.54f),
-                        0.52f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.29f, maxL = 0.49f),
-                        1f to secondary.appleTone(satScale = 1.02f, satCap = 0.80f, minL = 0.27f, maxL = 0.47f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.OPPOSITE_DIAGONAL -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        0f to secondary.appleTone(satScale = 1.04f, satCap = 0.82f, minL = 0.34f, maxL = 0.55f),
-                        0.52f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.29f, maxL = 0.48f),
-                        1f to dominant.appleTone(satScale = 1.02f, satCap = 0.82f, minL = 0.24f, maxL = 0.44f),
-                        start = androidx.compose.ui.geometry.Offset(0f, h),
-                        end = androidx.compose.ui.geometry.Offset(w, 0f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.RADIAL_SPOTLIGHT -> {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        0f to light.appleTone(satScale = 1.0f, satCap = 0.78f, minL = 0.42f, maxL = 0.58f),
-                        0.55f to mid.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.27f, maxL = 0.44f),
-                        1f to bottom.appleTone(satScale = 0.90f, satCap = 0.70f, minL = 0.14f, maxL = 0.26f),
-                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.34f),
-                        radius = maxOf(w, h) * 0.82f,
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.DUAL_CORNER_GLOW -> {
-                drawRect(
-                    color = mid.appleTone(satScale = 0.94f, satCap = 0.72f, minL = 0.24f, maxL = 0.40f),
-                    alpha = overallAlpha,
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        0f to dominant.appleTone(satScale = 1.05f, satCap = 0.82f, minL = 0.40f, maxL = 0.58f).copy(alpha = 0.78f),
-                        1f to Color.Transparent,
-                        center = androidx.compose.ui.geometry.Offset(w * 0.08f, h * 0.12f),
-                        radius = maxOf(w, h) * 0.78f,
-                    ),
-                    alpha = overallAlpha,
-                )
-                drawRect(
-                    brush = Brush.radialGradient(
-                        0f to secondary.appleTone(satScale = 1.04f, satCap = 0.80f, minL = 0.34f, maxL = 0.52f).copy(alpha = 0.76f),
-                        1f to Color.Transparent,
-                        center = androidx.compose.ui.geometry.Offset(w * 0.94f, h * 0.88f),
-                        radius = maxOf(w, h) * 0.82f,
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.TOP_BLOOM -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to light.appleTone(satScale = 1.0f, satCap = 0.80f, minL = 0.46f, maxL = 0.62f),
-                        0.45f to top.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.30f, maxL = 0.48f),
-                        1f to bottom.appleTone(satScale = 0.90f, satCap = 0.68f, minL = 0.17f, maxL = 0.30f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.BOTTOM_BLOOM -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to top.appleTone(satScale = 0.90f, satCap = 0.68f, minL = 0.18f, maxL = 0.32f),
-                        0.55f to mid.appleTone(satScale = 0.96f, satCap = 0.76f, minL = 0.28f, maxL = 0.46f),
-                        1f to bottom.appleTone(satScale = 1.04f, satCap = 0.82f, minL = 0.40f, maxL = 0.58f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.SOFT_TRI_TONE -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        0f to top.appleTone(satScale = 0.96f, satCap = 0.74f, minL = 0.36f, maxL = 0.54f),
-                        0.50f to dominant.appleTone(satScale = 1.0f, satCap = 0.78f, minL = 0.30f, maxL = 0.48f),
-                        1f to secondary.appleTone(satScale = 0.96f, satCap = 0.74f, minL = 0.24f, maxL = 0.42f),
-                        start = androidx.compose.ui.geometry.Offset(w * 0.2f, 0f),
-                        end = androidx.compose.ui.geometry.Offset(w * 0.8f, h),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.HORIZON_SPLIT -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to top.appleTone(satScale = 1.0f, satCap = 0.80f, minL = 0.38f, maxL = 0.55f),
-                        0.46f to top.appleTone(satScale = 0.98f, satCap = 0.78f, minL = 0.32f, maxL = 0.49f),
-                        0.58f to bottom.appleTone(satScale = 0.98f, satCap = 0.76f, minL = 0.24f, maxL = 0.40f),
-                        1f to bottom.appleTone(satScale = 0.92f, satCap = 0.70f, minL = 0.16f, maxL = 0.30f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.VIBRANT_VIVID -> {
-                drawRect(
-                    brush = Brush.linearGradient(
-                        0f to dominant.appleTone(satScale = 1.18f, satCap = 0.88f, minL = 0.40f, maxL = 0.58f),
-                        0.48f to top.appleTone(satScale = 1.14f, satCap = 0.86f, minL = 0.35f, maxL = 0.54f),
-                        1f to secondary.appleTone(satScale = 1.16f, satCap = 0.86f, minL = 0.28f, maxL = 0.48f),
-                        start = androidx.compose.ui.geometry.Offset(0f, 0f),
-                        end = androidx.compose.ui.geometry.Offset(w * 0.65f, h),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.WARM_SUNSET -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to light.shiftHue(hueDelta = -12f).appleTone(satScale = 1.06f, satCap = 0.80f, minL = 0.42f, maxL = 0.58f),
-                        0.52f to dominant.shiftHue(hueDelta = -6f).appleTone(satScale = 1.02f, satCap = 0.78f, minL = 0.31f, maxL = 0.47f),
-                        1f to bottom.appleTone(satScale = 0.92f, satCap = 0.70f, minL = 0.18f, maxL = 0.32f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.COOL_DEEP_FADE -> {
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to mid.shiftHue(hueDelta = 12f).appleTone(satScale = 0.88f, satCap = 0.64f, minL = 0.28f, maxL = 0.42f),
-                        0.55f to dominant.shiftHue(hueDelta = 10f).appleTone(satScale = 0.82f, satCap = 0.58f, minL = 0.18f, maxL = 0.30f),
-                        1f to bottom.appleTone(satScale = 0.68f, satCap = 0.46f, minL = 0.10f, maxL = 0.18f),
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-            StyledBackdropMode.CINEMA_VIGNETTE -> {
-                drawRect(
-                    brush = Brush.radialGradient(
-                        0f to mid.appleTone(satScale = 0.98f, satCap = 0.74f, minL = 0.36f, maxL = 0.50f),
-                        0.58f to dominant.appleTone(satScale = 0.94f, satCap = 0.70f, minL = 0.22f, maxL = 0.36f),
-                        1f to Color.Black.copy(alpha = 0.90f),
-                        center = androidx.compose.ui.geometry.Offset(w * 0.5f, h * 0.42f),
-                        radius = maxOf(w, h) * 0.92f,
-                    ),
-                    alpha = overallAlpha,
-                )
-            }
-        }
+        })
     }
 }
 
-private fun extractThemeStops(meshImage: ImageBitmap?, palette: List<Color>): ThemeStops {
-    val fallback = Color(0xFF4A6FA5)
-    val dom = palette.getOrNull(0) ?: fallback
-    val sec = palette.getOrNull(1) ?: dom
-    var topColor = dom
-    var midColor = dom
-    var bottomColor = sec
-    if (meshImage != null && meshImage.width > 0 && meshImage.height > 0) {
-        val w = meshImage.width
-        val h = meshImage.height
-        val pixels = meshImage.argbPixels()
-        fun avgRows(startY: Int, endY: Int): Color {
-            var r = 0L
-            var g = 0L
-            var b = 0L
-            var count = 0L
-            for (y in startY.coerceIn(0, h - 1) until endY.coerceIn(1, h)) {
-                val base = y * w
-                for (x in 0 until w) {
-                    val px = pixels[base + x]
-                    r += (px shr 16) and 0xFF
-                    g += (px shr 8) and 0xFF
-                    b += px and 0xFF
-                    count++
-                }
-            }
-            if (count == 0L) return dom
-            return Color(argb((r / count).toInt(), (g / count).toInt(), (b / count).toInt()))
-        }
-        // Note: mesh row 0 is the sleeve's bottom edge, row h-1 is its top edge.
-        bottomColor = avgRows(0, h / 3)
-        midColor = avgRows(0, h)
-        topColor = avgRows((h * 2) / 3, h)
-    }
-    val light = listOf(dom, sec, topColor, midColor).maxByOrNull { c ->
-        c.hslArray()[2]
-    } ?: topColor
-    return ThemeStops(
-        top = topColor,
-        mid = midColor,
-        bottom = bottomColor,
-        dominant = dom,
-        secondary = sec,
-        light = light,
-    )
-}
-
-private fun Color.hslArray(): FloatArray = FloatArray(3).also {
+private fun Color.v11Tone(satScale: Float, satCap: Float, minL: Float, maxL: Float): Color {
+    val hsl = FloatArray(3)
     ColorUtils.colorToHSL(
         argb(
             (red * 255f).roundToInt().coerceIn(0, 255),
             (green * 255f).roundToInt().coerceIn(0, 255),
             (blue * 255f).roundToInt().coerceIn(0, 255),
         ),
-        it,
+        hsl,
     )
-}
-
-/**
- * Clean vibrant Apple Music tone mapping: keeps natural saturation (so B&W covers
- * stay pure neutral grey instead of turning coloured!) while ensuring bright,
- * pleasing luminance without muddy darkening or artificial processing.
- */
-private fun Color.appleTone(satScale: Float, satCap: Float, minL: Float, maxL: Float): Color {
-    val hsl = hslArray()
     if (hsl[1] >= 0.06f) {
         hsl[1] = (hsl[1] * satScale).coerceAtMost(satCap)
     }
     hsl[2] = hsl[2].coerceIn(minL, maxL)
-    return Color(ColorUtils.HSLToColor(hsl))
-}
-
-private fun Color.shiftHue(hueDelta: Float): Color {
-    val hsl = hslArray()
-    if (hsl[1] >= 0.06f) {
-        hsl[0] = (hsl[0] + hueDelta + 360f) % 360f
-    }
     return Color(ColorUtils.HSLToColor(hsl))
 }
 
@@ -825,7 +607,7 @@ private val FallbackBackdrop = Color(0xFF121212)
 
 /** A screen cannot recover detail discarded here; small is the performance feature. */
 private const val FULL_BLUR_SOURCE_PX = 128
-private const val FULL_BLUR_PASSES = 3
+private const val FULL_BLUR_PASSES = 4
 
 /** Keep recent pre-blurred covers warm for instant track skips and reopen. */
 internal fun cachedFullArtworkBlur(imageUrl: String?): ImageBitmap? = imageUrl?.let(fullBlurCache::get)

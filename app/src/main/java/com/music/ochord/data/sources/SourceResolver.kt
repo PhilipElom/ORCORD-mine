@@ -42,8 +42,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * terms, whichever of them a track was queued from.
  */
 object SourceResolver {
+    internal fun instantBudget(providers: List<String>): Long =
+        ((providers.mapNotNull { latency[it] }.minOrNull() ?: 900L) + 450L).coerceIn(850L,2100L)
 
-    private const val TAG = "BitChord"
+    private val latency = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    private const val TAG = "OCHORD"
 
     /**
      * What to ask a source for, right now, from the connection's ceiling alone
@@ -104,7 +108,7 @@ object SourceResolver {
     }
 
     /**
-     * @param uri a `bitchord://source?...` URI as built by [SourceRegistry.trackUri].
+     * @param uri a `ochord://source?...` URI as built by [SourceRegistry.trackUri].
      * @return the stream, or null when nothing enabled could serve the track.
      */
     suspend fun resolve(uri: Uri): SourceStream? {
@@ -268,7 +272,7 @@ object SourceResolver {
      *
      * A YouTube track keeps its bare video id rather than a
      * [SourceRegistry.trackKey] — see [YouTubeSource] for why — so it reaches
-     * playback as `bitchord://watch?v=…` and never passes through [resolve].
+     * playback as `ochord://watch?v=…` and never passes through [resolve].
      * Without this, ordering a source above YouTube did nothing for anything
      * *queued* from YouTube: the library, a playlist, radio, the home feed —
      * which is very nearly everything. The list said "prefer my server" and
@@ -480,7 +484,8 @@ object SourceResolver {
                 lengthLater = length?.let { pending -> { pending.await() } },
                 checkFileLength = true,
                 videoId = videoId,
-                higherRankGraceMs = DIRECT_HIGHER_RANK_GRACE_MS,
+                higherRankGraceMs = if (AppSettings.preferInstant.value) 85L else DIRECT_HIGHER_RANK_GRACE_MS,
+                firstVerifiedLossless = true,
             )
         } finally {
             length?.cancel()
@@ -1130,6 +1135,7 @@ object SourceResolver {
         timeoutMs: Long? = null,
         videoId: String? = null,
         higherRankGraceMs: Long = if (waitForAll) UPGRADE_HIGHER_RANK_GRACE_MS else 0L,
+        firstVerifiedLossless: Boolean = false,
         accept: (MusicSource, SourceStream) -> Boolean = { _, _ -> true },
     ): Pair<MusicSource, SourceStream>? = coroutineScope {
         if (sources.isEmpty()) return@coroutineScope null
@@ -1143,9 +1149,11 @@ object SourceResolver {
         val until = timeoutMs?.let { System.nanoTime() + it * 1_000_000 }
         val rank = sources.withIndex().associate { (index, source) -> source to index }
         val sourceByJob = HashMap<Deferred<Pair<MusicSource, SourceStream?>>, MusicSource>(pool.size)
-        val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = pool
+        val responseTimes = pool.associate { it.configId to (latency[it.configId] ?: 500L) }
+        val running: MutableList<Deferred<Pair<MusicSource, SourceStream?>>> = pool.sortedBy { responseTimes[it.configId] }
             .map { source ->
                 async {
+                    val began = System.nanoTime()
                     source to matchAndStream(
                         source,
                         target,
@@ -1157,7 +1165,10 @@ object SourceResolver {
                         lengthLater,
                         checkFileLength,
                         videoId = videoId,
-                    )?.let { refine(source, it) }
+                    )?.let { refine(source, it) }?.also {
+                        val ms = (System.nanoTime() - began) / 1_000_000L
+                        latency[source.configId] = ((latency[source.configId] ?: ms) * 3 + ms) / 4
+                    }
                 }.also { job -> sourceByJob[job] = source }
             }
             .toMutableList()
@@ -1205,6 +1216,9 @@ object SourceResolver {
                 val higherStillRunning = running.any { job ->
                     rank.getValue(sourceByJob.getValue(job)) < heldRank
                 }
+                val grace = if (running.filter { rank.getValue(sourceByJob.getValue(it)) < heldRank }
+                    .all { (latency[sourceByJob.getValue(it).configId] ?: 0L) > 1000L })
+                    minOf(higherRankGraceMs, 100L) else higherRankGraceMs
                 val isTopQuality = held.second.format.isLossless == true || held.second.format.isDolbyAtmos
                 if (!waitForAll) {
                     // Direct path: return immediately when we have the best answer and
@@ -1212,8 +1226,9 @@ object SourceResolver {
                     // window is requested. Otherwise give strictly higher-ranked sources
                     // a brief grace window to win without waiting on dead lower ranks.
                     if (!higherStillRunning || higherRankGraceMs <= 0L) break
+                    if (firstVerifiedLossless && isTopQuality && !held.second.belowRequest) break
                     if (graceUntil == null) {
-                        graceUntil = System.nanoTime() + higherRankGraceMs * 1_000_000L
+                        graceUntil = System.nanoTime() + grace * 1_000_000L
                     }
                 } else if (isTopQuality) {
                     // Upgrade path: once a verified lossless/Atmos stream has answered,
@@ -1222,7 +1237,7 @@ object SourceResolver {
                     // stall the upgrade indefinitely.
                     if (!higherStillRunning || higherRankGraceMs <= 0L) break
                     if (graceUntil == null) {
-                        graceUntil = System.nanoTime() + higherRankGraceMs * 1_000_000L
+                        graceUntil = System.nanoTime() + grace * 1_000_000L
                     }
                 }
             }
@@ -1747,10 +1762,10 @@ object SourceResolver {
     private const val STREAM_ATTEMPTS = 3
 
     /** Brief wait for a strictly higher-ranked addon on direct lookups when a lower rank answers first. */
-    internal const val DIRECT_HIGHER_RANK_GRACE_MS = 1_200L
+    internal const val DIRECT_HIGHER_RANK_GRACE_MS = 320L
 
     /** Short grace window on background upgrades when a verified lossless stream arrived from a lower rank. */
-    internal const val UPGRADE_HIGHER_RANK_GRACE_MS = 1_800L
+    internal const val UPGRADE_HIGHER_RANK_GRACE_MS = 200L
 
     /**
      * How far a stand-in's runtime may sit from the recording asked for, for

@@ -95,6 +95,7 @@ class PrecisionAudioSink(
     private var processCounter: Long = 0L
 
     /** Sample rate of the configured format, for timestamping split sub-blocks. */
+    private val energyWindow = com.music.ochord.playback.EnergyWindow()
     private var configuredSampleRate: Int = 0
 
     private var audioBlock: AudioBlock = AudioBlock(
@@ -320,6 +321,10 @@ class PrecisionAudioSink(
                 maxFrames = framesToRead,
             )
             if (decodedFrames <= 0) break
+            val measuring = com.music.ochord.playback.SmartFade.listening
+            if (measuring != null && isAudible() && configuredSampleRate > 0) {
+                energyWindow.feed(measuring, audioBlock.samples, decodedFrames, channelCount, configuredSampleRate)
+            }
 
             if (BuildConfig.DEBUG) {
                 processCounter++

@@ -1,5 +1,7 @@
 package com.music.ochord.ui.screens
 
+import com.music.ochord.ui.components.OchordTextButton
+
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,7 +33,6 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GraphicEq
@@ -43,7 +44,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -80,6 +80,8 @@ import com.music.ochord.download.DownloadState
 import com.music.ochord.download.DownloadedCollection
 import com.music.ochord.download.Downloads
 import com.music.ochord.ui.components.CoverPlaceholder
+import com.music.ochord.ui.components.FavouriteSongsTile
+import com.music.ochord.ui.components.isFavouriteSongsId
 import com.music.ochord.ui.components.ExplicitSongTitle
 import com.music.ochord.ui.components.LIBRARY_GRID_SPACING
 import com.music.ochord.ui.components.MessageState
@@ -90,7 +92,7 @@ import com.music.ochord.ui.components.SongRow
 import com.music.ochord.ui.components.longPressMenuClickable
 import com.music.ochord.ui.components.rememberRemoteArtworkUrl
 import com.music.ochord.ui.components.thumbnailBorder
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import com.music.ochord.ui.theme.ArtworkPalette
 
 /**
@@ -469,7 +471,7 @@ private fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                BitChordIcons.Plus,
+                OchordIcons.Plus,
                 contentDescription = null,
                 tint = palette.accent,
                 modifier = Modifier.size(22.dp),
@@ -702,7 +704,6 @@ private fun LocalGroup.coverArt(): String? {
 }
 
 private fun LocalGroup.placeholderIcon(): ImageVector = when {
-    OfflinePlaylists.isLikedPage(browseId) -> Icons.Rounded.Favorite
     LocalGroups.isDirectory(browseId) -> Icons.Rounded.Folder
     type == BrowseType.PLAYLIST -> Icons.AutoMirrored.Rounded.QueueMusic
     else -> Icons.Rounded.Album
@@ -733,8 +734,12 @@ private fun AlbumGridCard(
                 .clip(CARD_SHAPE)
                 .thumbnailBorder(CARD_SHAPE),
         ) {
-            CoverPlaceholder(group.placeholderIcon(), Modifier.fillMaxSize())
-            if (art != null) {
+            if (isFavouriteSongsId(group.browseId)) {
+                FavouriteSongsTile(Modifier.fillMaxSize(), CARD_SHAPE)
+            } else {
+                CoverPlaceholder(group.placeholderIcon(), Modifier.fillMaxSize())
+            }
+            if (art != null && !isFavouriteSongsId(group.browseId)) {
                 AsyncImage(
                     model = art.artworkAt(CARD_ART_PX),
                     contentDescription = null,
@@ -742,6 +747,7 @@ private fun AlbumGridCard(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (!LocalGroups.isDirectory(group.browseId)) com.music.ochord.ui.components.ArtworkTitle(group.title, art)
         }
         Spacer(Modifier.height(8.dp))
         Text(
@@ -785,8 +791,12 @@ private fun AlbumRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.size(52.dp).clip(shape).thumbnailBorder(shape)) {
-            CoverPlaceholder(group.placeholderIcon(), Modifier.fillMaxSize(), iconFraction = 0.46f)
-            if (art != null) {
+            if (isFavouriteSongsId(group.browseId)) {
+                FavouriteSongsTile(Modifier.fillMaxSize(), shape)
+            } else {
+                CoverPlaceholder(group.placeholderIcon(), Modifier.fillMaxSize(), iconFraction = 0.46f)
+            }
+            if (art != null && !isFavouriteSongsId(group.browseId)) {
                 AsyncImage(
                     model = art.artworkAt(ROW_ART_PX),
                     contentDescription = null,
@@ -794,6 +804,7 @@ private fun AlbumRow(
                     modifier = Modifier.fillMaxSize(),
                 )
             }
+            if (!LocalGroups.isDirectory(group.browseId)) com.music.ochord.ui.components.ArtworkTitle(group.title, art)
         }
         Spacer(Modifier.width(16.dp))
         GroupLabels(
@@ -831,7 +842,7 @@ private fun GroupLabels(title: String, subtitle: String, palette: ArtworkPalette
 @Composable
 private fun TrailingGlyph(selected: Boolean, palette: ArtworkPalette) {
     Icon(
-        imageVector = if (selected) Icons.Rounded.CheckCircle else BitChordIcons.ChevronRight,
+        imageVector = if (selected) Icons.Rounded.CheckCircle else OchordIcons.ChevronRight,
         contentDescription = if (selected) stringResource(R.string.selected) else null,
         tint = if (selected) MaterialTheme.colorScheme.primary else palette.onBackgroundVariant,
         modifier = Modifier.size(if (selected) 22.dp else 16.dp),
@@ -906,13 +917,13 @@ internal fun LocalFolderSelectionBar(
                 onClick = { delete(chosen()) },
             )
         }
-        TextButton(onClick = state::clear) { Text(stringResource(R.string.cancel)) }
+        OchordTextButton(onClick = state::clear) { Text(stringResource(R.string.cancel)) }
     }
 }
 
 @Composable
 private fun SelectionAction(icon: ImageVector, label: String, color: Color, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
+    OchordTextButton(onClick = onClick, enabled = enabled) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, color = color)

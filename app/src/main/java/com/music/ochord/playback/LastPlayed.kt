@@ -130,7 +130,7 @@ object LastPlayed {
     }
 
     @Serializable
-    private data class StoredTrack(
+    internal data class StoredTrack(
         val id: String,
         val title: String,
         val artist: String,
@@ -142,6 +142,8 @@ object LastPlayed {
         val path: String? = null,
         val duration: String? = null,
         val album: String? = null,
+        val albumId: String? = null,
+        val number: Int? = null,
         val explicit: Boolean? = null,
         val video: Boolean = false,
         val radio: String? = null,
@@ -162,7 +164,7 @@ object LastPlayed {
                 artist = artist,
                 thumbnailUrl = artwork,
                 durationText = duration,
-                albumName = album,
+                albumName = album, albumId = albumId, trackNumber = number,
                 isExplicit = explicit,
                 isVideo = video,
                 queueTier = resolvedTier,
@@ -190,7 +192,7 @@ object LastPlayed {
                 local = song.localUri,
                 path = song.localPath,
                 duration = song.durationText,
-                album = song.albumName,
+                album = song.albumName, albumId = song.albumId, number = song.trackNumber,
                 explicit = song.isExplicit,
                 video = song.isVideo,
                 radio = song.radioName,
@@ -202,7 +204,7 @@ object LastPlayed {
     }
 
     private const val KEEP_AHEAD = 50
-    private const val PREFS_NAME = "bitchord_last_played"
+    private const val PREFS_NAME = "ochord_last_played"
     private const val KEY_QUEUE = "queue"
     private const val KEY_INDEX = "index"
     private const val KEY_POSITION = "position"

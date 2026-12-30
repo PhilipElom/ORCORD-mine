@@ -68,6 +68,8 @@ object DriveBackup {
         /** The Google account syncing to, or null before one is connected. */
         val account: String? = null,
         val accountName: String? = null,
+        // Null denotes a legacy connection. An empty owner identifies local listening.
+        val replayProfile: String? = null,
         val frequency: BackupFrequency = BackupFrequency.DAILY,
         /** Also over mobile data; off, the schedule waits for Wi-Fi. */
         val overCellular: Boolean = false,
@@ -108,7 +110,7 @@ object DriveBackup {
     /** The grant has gone; the run stops and the screen asks again. */
     class NeedsSignIn : Exception("Sign in to Google Drive again to continue")
 
-    private const val PREFS = "bitchord_drive_backup"
+    private const val PREFS = "ochord_drive_backup"
     private const val KEY_ACCOUNT = "account"
     private const val KEY_ACCOUNT_NAME = "account_name"
     private const val KEY_FREQUENCY = "frequency"
@@ -173,6 +175,14 @@ object DriveBackup {
                 }
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                val s = _settings.value
+                if (s.account == null || s.needsDevice || s.needsSignIn || s.frequency != BackupFrequency.DAILY) return
+                if (System.currentTimeMillis() - s.lastSyncAt < TimeUnit.MINUTES.toMillis(15)) return
+                WorkManager.getInstance(app).enqueueUniqueWork("replay-after-listening", ExistingWorkPolicy.KEEP,
+                    OneTimeWorkRequestBuilder<DriveBackupWorker>().setConstraints(constraints(s.overCellular))
+                        .setInitialDelay(30, TimeUnit.SECONDS).setInputData(workDataOf(KEY_PUSH to true, "afterSession" to true)).build())
+            }
             override fun onStart(owner: LifecycleOwner) {
                 val s = _settings.value
                 if (s.account == null || s.needsDevice || s.needsSignIn) return
@@ -212,7 +222,7 @@ object DriveBackup {
      * already granted one, or the consent sheet for the screen to show.
      */
     suspend fun beginSignIn(context: Context): DriveAuth.Outcome =
-        DriveAuth.authorize(context, _settings.value.account)
+        DriveAuth.authorize(context, null)
 
     /** The second half, once the sheet has been answered. */
     suspend fun finishSignIn(context: Context, data: Intent?) {
@@ -228,20 +238,32 @@ object DriveBackup {
      * screen asks which it is.
      */
     suspend fun signedIn(context: Context, token: String) {
+        val owner = ListeningStats.owner
+        val previous = _settings.value
         val profile = DriveApi.profile(token)
-        val email = profile.email ?: error("Couldn't tell which Google account that was")
+        val email = profile.email?.trim()?.takeIf { it.isNotEmpty() } ?: error("Couldn't tell which Google account that was")
+        require(previous.account == null || previous.matchesProfile(owner)) {
+            "Disconnect Drive before linking a different OCHORD profile."
+        }
+        // Finish discovery with the grant we just received. A second silent
+        // authorization can still ask for consent on a freshly connected phone.
+        require(_settings.value.account?.equals(email, true) != false) {
+            "Disconnect the previous Google Drive account before changing accounts."
+        }
+        val found = ReplaySync.devices(token)
+        require(owner == ListeningStats.owner && previous.account == _settings.value.account) { "Your OCHORD account changed. Connect again." }
+        _devices.value = Devices.Loaded(found)
         save {
             it.copy(
                 account = email,
                 accountName = profile.name,
+                replayProfile = owner,
                 needsSignIn = false,
                 // An error that was only the lost grant is answered by this.
                 lastError = if (it.needsSignIn) null else it.lastError,
             )
         }
-        refreshDevices(context)
-        val found = (_devices.value as? Devices.Loaded)?.list.orEmpty()
-        if (_settings.value.needsDevice && found.isEmpty()) chooseNewDevice(context)
+        if (_settings.value.needsDevice && found.isEmpty()) assignDevice(context, token)
     }
 
     /** Forgets the account and withdraws the grant. Everything in Drive stays. */
@@ -282,7 +304,9 @@ object DriveBackup {
      * Backs this phone up as a device of its own. Its listening stays its own;
      * every other device's is added to the Replay alongside it.
      */
-    fun chooseNewDevice(context: Context) {
+    fun chooseNewDevice(context: Context) = assignDevice(context, null)
+
+    private fun assignDevice(context: Context, grant: String?) {
         if (_settings.value.identity.deviceId != null) return
         save {
             it.copy(
@@ -295,7 +319,7 @@ object DriveBackup {
         }
         // First upload, and every other device's listening down, straight
         // away rather than whenever the schedule next comes round.
-        syncNow(context)
+        requestSync(context, grant)
     }
 
     /** Makes this phone [device]: see [ReplaySync.restoreAs]. */
@@ -309,7 +333,7 @@ object DriveBackup {
                 // device yet, so it is kept and added to what comes down.
                 val keepLocal = _settings.value.identity.deviceId == null || !ReplaySync.hasSynced(app)
                 val (identity, summary) = withToken(app) { token ->
-                    ReplaySync.restoreAs(app, token, _settings.value.identity, device, keepLocal) { step ->
+                    ReplaySync.restoreAs(app, token, _settings.value.identity, device, keepLocal, requireNotNull(_settings.value.account)) { step ->
                         _progress.value = Progress.Running(step)
                     }
                 }
@@ -378,13 +402,18 @@ object DriveBackup {
     // ---- Running ------------------------------------------------------------
 
     /** Syncs now, on this object's scope so leaving the screen doesn't stop it. */
-    fun syncNow(context: Context) {
+    fun syncNow(context: Context) = requestSync(context, null)
+
+    private fun requestSync(context: Context, grant: String?) {
         val app = context.applicationContext
         scope.launch {
-            _result.value = when (val outcome = runSync(app, push = true)) {
+            _result.value = when (val outcome = runSync(app, push = true, grant = grant)) {
                 is RunOutcome.Done -> Result.Synced(outcome.uploaded, outcome.downloaded)
                 is RunOutcome.Failed -> Result.Failed(outcome.message, restoring = false)
-                RunOutcome.Busy, RunOutcome.NeedsSignIn, RunOutcome.NotReady -> null
+                RunOutcome.Busy -> null
+                RunOutcome.NeedsSignIn -> Result.Failed("Reconnect your Google Drive account and try again.", restoring = false)
+                RunOutcome.NotReady -> Result.Failed(if (_settings.value.needsDevice) "Choose a backup device first."
+                    else "Switch to the OCHORD profile linked to Drive or disconnect and reconnect.", restoring = false)
             }
         }
     }
@@ -398,14 +427,14 @@ object DriveBackup {
     }
 
     /** One sync; with [push] false, only other devices' listening comes down. */
-    internal suspend fun runSync(context: Context, push: Boolean): RunOutcome {
+    internal suspend fun runSync(context: Context, push: Boolean, grant: String? = null): RunOutcome {
         val s = _settings.value
         if (s.account == null) return RunOutcome.NeedsSignIn
-        if (s.needsDevice) return RunOutcome.NotReady
+        if (s.needsDevice || !s.matchesProfile(ListeningStats.owner)) return RunOutcome.NotReady
         if (!running.tryLock()) return RunOutcome.Busy
         return try {
-            val report = withToken(context) { token ->
-                ReplaySync.sync(context, token, _settings.value.identity, push) { step ->
+            val report = withToken(context, grant) { token ->
+                ReplaySync.sync(context, token, _settings.value.identity, push, s.account) { step ->
                     _progress.value = Progress.Running(step)
                 }
             }
@@ -455,19 +484,31 @@ object DriveBackup {
      * one if Drive refuses the first — tokens last an hour, and Play services
      * will hand back a cached one that has just run out.
      */
-    private suspend fun <T> withToken(context: Context, block: suspend (String) -> T): T {
-        val first = token(context)
+    private suspend fun <T> withToken(context: Context, grant: String? = null, block: suspend (String) -> T): T {
+        val expected = requireNotNull(_settings.value.account)
+        ListeningStats.requireDriveOwner(expected)
+        val first = grant ?: token(context)
+        ListeningStats.requireDriveOwner(expected)
         return try {
             block(first)
         } catch (e: DriveApi.Unauthorized) {
             DriveAuth.clearToken(context, first)
-            block(token(context))
+            val fresh = token(context)
+            ListeningStats.requireDriveOwner(expected)
+            block(fresh)
         }
     }
 
     private suspend fun token(context: Context): String {
         val account = _settings.value.account ?: throw NeedsSignIn()
-        return when (val outcome = DriveAuth.authorize(context, account)) {
+        val authorization = try {
+            DriveAuth.authorize(context, account)
+        } catch (e: com.google.android.gms.common.api.ApiException) {
+            if (e.statusCode !in listOf(4, 16)) throw e
+            save { it.copy(needsSignIn = true) }
+            throw NeedsSignIn()
+        }
+        return when (val outcome = authorization) {
             is DriveAuth.Outcome.Granted -> outcome.accessToken
             is DriveAuth.Outcome.NeedsConsent -> {
                 save { it.copy(needsSignIn = true) }
@@ -513,6 +554,7 @@ object DriveBackup {
     private fun read(): Settings = Settings(
         account = prefs.getString(KEY_ACCOUNT, null),
         accountName = prefs.getString(KEY_ACCOUNT_NAME, null),
+        replayProfile = prefs.getString("drive_replay_profile", null),
         frequency = prefs.getString(KEY_FREQUENCY, null)
             ?.let { name -> BackupFrequency.entries.firstOrNull { it.name == name } }
             ?: BackupFrequency.DAILY,
@@ -536,6 +578,7 @@ object DriveBackup {
         prefs.edit {
             putString(KEY_ACCOUNT, s.account)
             putString(KEY_ACCOUNT_NAME, s.accountName)
+            putString("drive_replay_profile", s.replayProfile)
             putString(KEY_FREQUENCY, s.frequency.name)
             putBoolean(KEY_CELLULAR, s.overCellular)
             putLong(KEY_LAST_SYNC, s.lastSyncAt)
@@ -557,7 +600,10 @@ object DriveBackup {
 class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val push = inputData.getBoolean(DriveBackup.KEY_PUSH, true)
-        if (push && !DriveBackup.scheduledRunDue()) return Result.success()
+        if (inputData.getBoolean("afterSession",false)) {
+            val s = DriveBackup.settings.value
+            if (s.frequency != BackupFrequency.DAILY || System.currentTimeMillis() - s.lastSyncAt < TimeUnit.MINUTES.toMillis(15)) return Result.success()
+        } else if (push && !DriveBackup.scheduledRunDue()) return Result.success()
         return when (val outcome = DriveBackup.runSync(applicationContext, push)) {
             is DriveBackup.RunOutcome.Failed ->
                 if (outcome.retryable && runAttemptCount < MAX_ATTEMPTS) Result.retry() else Result.success()
@@ -571,3 +617,6 @@ class DriveBackupWorker(context: Context, params: WorkerParameters) : CoroutineW
         const val MAX_ATTEMPTS = 3
     }
 }
+
+internal fun DriveBackup.Settings.matchesProfile(owner: String): Boolean =
+    !account.isNullOrBlank() && (replayProfile ?: account).equals(owner, ignoreCase = true)

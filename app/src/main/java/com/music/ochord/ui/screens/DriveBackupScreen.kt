@@ -93,6 +93,7 @@ fun DriveBackupScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val settings by DriveBackup.settings.collectAsStateWithLifecycle()
     val progress by DriveBackup.progress.collectAsStateWithLifecycle()
@@ -100,6 +101,13 @@ fun DriveBackupScreen(
     val result by DriveBackup.result.collectAsStateWithLifecycle()
     val available = remember { DriveAuth.available(context) }
 
+    fun connectionMessage(e: Exception): String = when {
+        e is com.google.android.gms.common.api.ApiException && e.statusCode == 10 ->
+            "Google rejected this build. Check the Android OAuth client for this package and signing certificate."
+        e is com.google.android.gms.common.api.ApiException && e.statusCode == 16 ->
+            "Google Drive authorization was cancelled or unavailable. Try again with your OCHORD account."
+        else -> e.message ?: uiResources.getString(R.string.unknown_error)
+    }
     var connectError by remember { mutableStateOf<String?>(null) }
     // What to do once the consent sheet is answered: connecting is its own
     // errand, but "Sync now" on a lost grant should carry on afterwards.
@@ -131,19 +139,25 @@ fun DriveBackupScreen(
                 throw e
             } catch (e: ApiException) {
                 if (e.statusCode != CommonStatusCodes.CANCELED) {
-                    connectError = e.message ?: context.getString(R.string.unknown_error)
+                    connectError = connectionMessage(e)
                 }
             } catch (e: Exception) {
-                connectError = e.message ?: context.getString(R.string.unknown_error)
+                connectError = connectionMessage(e)
             }
         }
     }
 
-    fun signIn(then: () -> Unit) {
+    fun signInWithAccount(account: String?, then: () -> Unit) {
         connectError = null
         scope.launch {
             try {
-                when (val outcome = DriveBackup.beginSignIn(context)) {
+                val outcome = try {
+                    if (account == null) DriveBackup.beginSignIn(context) else DriveAuth.authorize(context, account)
+                } catch (failure: com.google.android.gms.common.api.ApiException) {
+                    if (account == null || failure.statusCode != 16) throw failure
+                    DriveBackup.beginSignIn(context)
+                }
+                when (outcome) {
                     is DriveAuth.Outcome.Granted -> {
                         DriveBackup.signedIn(context, outcome.accessToken)
                         then()
@@ -156,14 +170,32 @@ fun DriveBackupScreen(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                connectError = e.message ?: context.getString(R.string.unknown_error)
+                connectError = e.message ?: uiResources.getString(R.string.unknown_error)
             }
+        }
+    }
+
+    val accountPicker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { response ->
+        val action = afterSignIn
+        afterSignIn = null
+        val email = response.data?.getStringExtra(android.accounts.AccountManager.KEY_ACCOUNT_NAME)
+        if (action != null && !email.isNullOrBlank()) signInWithAccount(email, action)
+    }
+    fun signIn(then: () -> Unit) {
+        afterSignIn = then
+        try {
+            accountPicker.launch(android.accounts.AccountManager.newChooseAccountIntent(
+                null, null, arrayOf("com.google"), null, null, null, null
+            ))
+        } catch (_: android.content.ActivityNotFoundException) {
+            afterSignIn = null
+            signInWithAccount(null, then)
         }
     }
 
     // The device list is looked up each time the page opens, so it never
     // describes a phone that has since been removed or renamed.
-    LaunchedEffect(settings.account) {
+    LaunchedEffect(Unit) {
         if (settings.account != null && !settings.needsSignIn) DriveBackup.refreshDevices(context)
     }
 

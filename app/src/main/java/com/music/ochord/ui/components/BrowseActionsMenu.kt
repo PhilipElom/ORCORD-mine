@@ -137,6 +137,7 @@ fun BrowseActionsMenu(
     /** Shown for imported playlists that haven't fully synced to YouTube Music yet. */
     syncActionLabel: String? = null,
     onSyncToAccount: (() -> Unit)? = null,
+    editAsCopy: Boolean = false,
     onEditPlaylist: (() -> Unit)? = null,
     onRename: ((String) -> Unit)? = null,
     /**
@@ -253,7 +254,11 @@ fun BrowseActionsMenu(
                         downloaded -> SfIcons.Downloaded
                         else -> SfIcons.Download
                     },
-                    label = stringResource(R.string.download_all),
+                    label = when (target.type) {
+                        BrowseType.ALBUM -> stringResource(R.string.download) + " " + stringResource(R.string.album)
+                        BrowseType.PLAYLIST -> stringResource(R.string.download) + " " + stringResource(R.string.playlist)
+                        else -> stringResource(R.string.download_all)
+                    },
                     value = when {
                         waiting -> stringResource(R.string.downloading)
                         downloaded -> "Saved"
@@ -287,7 +292,7 @@ fun BrowseActionsMenu(
                 )
             }
             if (onEditPlaylist != null) {
-                ActionRow(SfIcons.Pencil, "Edit Playlist", onClick = onEditPlaylist)
+                ActionRow(SfIcons.Pencil, if (editAsCopy) "Create editable copy" else "Edit Playlist", onClick = onEditPlaylist)
             } else if (onRename != null) {
                 ActionRow(SfIcons.Pencil, stringResource(R.string.rename)) {
                     if (onRenameInSheet != null) {
@@ -304,7 +309,7 @@ fun BrowseActionsMenu(
                 if (confirmingRemoveFromLibrary) {
                     ActionRow(
                         icon = SfIcons.Trash,
-                        label = stringResource(R.string.delete_playlist_confirmation, target.title),
+                        label = stringResource(R.string.remove_from_library) + "?",
                         tint = MaterialTheme.colorScheme.error,
                         onClick = onRemoveFromLibrary,
                     )

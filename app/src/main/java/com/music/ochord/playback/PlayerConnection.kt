@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.playback
 
 import android.content.ComponentName
@@ -634,6 +636,7 @@ fun MediaItem.toSong() = Song(
     artistId = mediaMetadata.extras?.getString(EXTRA_ARTIST_ID),
     artists = mediaMetadata.extras?.artistsFromBundle() ?: emptyList(),
     albumId = mediaMetadata.extras?.getString(EXTRA_ALBUM_ID),
+    trackNumber = mediaMetadata.trackNumber,
     albumName = mediaMetadata.albumTitle?.toString(),
     isExplicit = mediaMetadata.extras?.takeIf { it.containsKey(EXTRA_EXPLICIT) }
         ?.getBoolean(EXTRA_EXPLICIT),
@@ -684,13 +687,13 @@ val MediaItem.queueEntryId: String?
     get() = mediaMetadata.extras?.getString(EXTRA_QUEUE_ENTRY_ID) ?: mediaItemEntryIds[this]
 
 /** Public metadata keys for queue categorization and immutable queue entry identity. */
-const val EXTRA_QUEUE_TIER = "bitchord.queueTier"
-const val EXTRA_QUEUE_ENTRY_ID = "bitchord.queueEntryId"
-const val EXTRA_CANONICAL_INDEX = "bitchord.canonicalIndex"
-const val EXTRA_QUEUE_REFRESH_REVISION = "bitchord.queueRefresh.revision"
-const val EXTRA_QUEUE_REFRESH_ENTRY_ID = "bitchord.queueRefresh.entryId"
-const val EXTRA_QUEUE_REFRESH_MEDIA_ID = "bitchord.queueRefresh.mediaId"
-const val EXTRA_QUEUE_REFRESH_TIER = "bitchord.queueRefresh.tier"
+const val EXTRA_QUEUE_TIER = "ochord.queueTier"
+const val EXTRA_QUEUE_ENTRY_ID = "ochord.queueEntryId"
+const val EXTRA_CANONICAL_INDEX = "ochord.canonicalIndex"
+const val EXTRA_QUEUE_REFRESH_REVISION = "ochord.queueRefresh.revision"
+const val EXTRA_QUEUE_REFRESH_ENTRY_ID = "ochord.queueRefresh.entryId"
+const val EXTRA_QUEUE_REFRESH_MEDIA_ID = "ochord.queueRefresh.mediaId"
+const val EXTRA_QUEUE_REFRESH_TIER = "ochord.queueRefresh.tier"
 
 /** Provenance index within the canonical collection (0-based). */
 val MediaItem.canonicalIndex: Int?
@@ -708,15 +711,15 @@ val MediaItem.canonicalIndex: Int?
  * MediaItem so it survives the trip through the session — the queue belongs to
  * the player, and the UI only ever sees it back through a MediaController.
  */
-private const val EXTRA_FROM_AUTOPLAY = "bitchord.fromAutoplay"
+private const val EXTRA_FROM_AUTOPLAY = "ochord.fromAutoplay"
 
 /** @see Song.radioName */
-private const val EXTRA_RADIO_NAME = "bitchord.radioName"
+private const val EXTRA_RADIO_NAME = "ochord.radioName"
 
 /** @see Song.playbackSource */
-private const val EXTRA_PLAYBACK_SOURCE = "bitchord.playbackSource"
-private const val EXTRA_PLAYBACK_SOURCE_TYPE = "bitchord.playbackSourceType"
-private const val EXTRA_PLAYBACK_SOURCE_ID = "bitchord.playbackSourceId"
+private const val EXTRA_PLAYBACK_SOURCE = "ochord.playbackSource"
+private const val EXTRA_PLAYBACK_SOURCE_TYPE = "ochord.playbackSourceType"
+private const val EXTRA_PLAYBACK_SOURCE_ID = "ochord.playbackSourceId"
 
 /**
  * The artist and album pages this track hangs under, when they are known.
@@ -726,17 +729,17 @@ private const val EXTRA_PLAYBACK_SOURCE_ID = "bitchord.playbackSourceId"
  * `links`), but a queue restored after a restart, or a track read back by the
  * service, has only what the item carries.
  */
-private const val EXTRA_ARTIST_ID = "bitchord.artistId"
-private const val EXTRA_ALBUM_ID = "bitchord.albumId"
+private const val EXTRA_ARTIST_ID = "ochord.artistId"
+private const val EXTRA_ALBUM_ID = "ochord.albumId"
 
 /** @see Song.setVideoId */
-private const val EXTRA_SET_VIDEO_ID = "bitchord.setVideoId"
+private const val EXTRA_SET_VIDEO_ID = "ochord.setVideoId"
 
 /** @see Song.localUri */
-internal const val EXTRA_LOCAL_URI = "bitchord.localUri"
+internal const val EXTRA_LOCAL_URI = "ochord.localUri"
 
 /** @see Song.localPath */
-internal const val EXTRA_LOCAL_PATH = "bitchord.localPath"
+internal const val EXTRA_LOCAL_PATH = "ochord.localPath"
 
 /**
  * How long the track runs, as the row that queued it said.
@@ -748,22 +751,22 @@ internal const val EXTRA_LOCAL_PATH = "bitchord.localPath"
  * with the other loses information. Carried so that [toSong] can give it back
  * to the live queue and matching code.
  */
-private const val EXTRA_DURATION = "bitchord.durationText"
-internal const val EXTRA_EXPLICIT = "bitchord.explicit"
+private const val EXTRA_DURATION = "ochord.durationText"
+internal const val EXTRA_EXPLICIT = "ochord.explicit"
 
 /**
  * @see Song.sourceQuality — carried so an addon row rebuilt from the queue
  * (a restore, a reorder) keeps the `&mix=` its first item had; see
  * [SourceResolver.MIX_PARAM].
  */
-private const val EXTRA_SOURCE_QUALITY = "bitchord.sourceQuality"
-private const val EXTRA_SOURCE_HI_RES = "bitchord.sourceHiRes"
-private const val EXTRA_IS_VIDEO = "bitchord.isVideo"
-private const val EXTRA_VIDEO_ORIGIN = "bitchord.isVideoOrigin"
-private const val EXTRA_IS_PODCAST = "bitchord.isPodcast"
+private const val EXTRA_SOURCE_QUALITY = "ochord.sourceQuality"
+private const val EXTRA_SOURCE_HI_RES = "ochord.sourceHiRes"
+private const val EXTRA_IS_VIDEO = "ochord.isVideo"
+private const val EXTRA_VIDEO_ORIGIN = "ochord.isVideoOrigin"
+private const val EXTRA_IS_PODCAST = "ochord.isPodcast"
 
 /** Set only on the replacement item produced by [QualityUpgrade]. */
-const val EXTRA_QUALITY_UPGRADED = "bitchord.qualityUpgraded"
+const val EXTRA_QUALITY_UPGRADED = "ochord.qualityUpgraded"
 
 /** Whether this item was selected from a music-video row, even after conversion. */
 val MediaItem.isVideoOrigin: Boolean
@@ -886,7 +889,7 @@ fun Song.toMediaItem(): MediaItem {
         // resolves it — see [SourceResolver.substituteForYouTube] — and that
         // match is made on them, which the loader thread has no other way to
         // reach.
-        else -> "bitchord://watch?v=$videoId${matchQuery()}"
+        else -> "ochord://watch?v=$videoId${matchQuery()}"
     }
     return MediaItem.Builder()
         .setMediaId(videoId)
@@ -936,6 +939,7 @@ fun Song.toMediaItem(): MediaItem {
             // back a null duration and later matching loses the `&d=` it
             // depends on.
             .apply {
+                trackNumber?.let { setTrackNumber(it) }
                 if (queueTier != QueueTier.CONTEXT || queueEntryId != null || fromAutoplay ||
                     offlineUri != null || durationText != null ||
                     artistId != null || albumId != null || setVideoId != null ||
@@ -989,7 +993,7 @@ fun Song.toDirectYouTubeMediaItem(): MediaItem =
         .build()
 
 private fun Song.directYouTubeUri(): String =
-    "bitchord://watch?v=$videoId${matchQuery()}&$DIRECT_YOUTUBE_PARAMETER=1&q=original"
+    "ochord://watch?v=$videoId${matchQuery()}&$DIRECT_YOUTUBE_PARAMETER=1&q=original"
 
 /**
  * Whether there is a YouTube upload behind this song to go back *to* — the
@@ -1063,7 +1067,10 @@ fun mediaIdIn(uri: Uri): String? = if (uri.authority == "source") {
  * starts. Built off the main thread and handed to the player back on it, which
  * is where Media3 requires the call to be made.
  */
-suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
+suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) =
+    installSongs(songs, startIndex, null)
+
+suspend fun MediaController.installSongs(songs: List<Song>, startIndex: Int, resumeMs: Long?) {
     if (songs.isEmpty()) return
     sendCustomCommand(
         SessionCommand(ACTION_CLEAR_BOUNDED_CONTEXT, Bundle.EMPTY),
@@ -1072,7 +1079,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
     // A queue started while shuffle is on goes in shuffled rather than being
     // played out of order — see [QueueShuffle]. The track the user picked still
     // leads, so it ends up at the top instead of at [startIndex].
-    val shuffled = QueueShuffle.enabled.value
+    val shuffled = resumeMs == null && QueueShuffle.enabled.value
     val items = withContext(Dispatchers.Default) {
         val songsWithIds = songs.map { song ->
             if (song.queueEntryId == null) song.copy(queueEntryId = java.util.UUID.randomUUID().toString()) else song
@@ -1100,7 +1107,7 @@ suspend fun MediaController.playSongs(songs: List<Song>, startIndex: Int) {
 
         mediaItems
     }
-    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), 0L)
+    setMediaItems(items, queueStartIndex(startIndex, items.size, shuffled), resumeMs?.coerceAtLeast(0L) ?: 0L)
     prepare()
     play()
 }

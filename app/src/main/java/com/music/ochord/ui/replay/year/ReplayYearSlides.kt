@@ -358,7 +358,7 @@ private fun ColumnScope.Minutes(year: ReplayYear, accent: Color, confetti: List<
                 format = ::grouped,
             )
             Text(
-                pluralStringResource(R.plurals.replay_year_minutes_word, summary.minutes.toInt().coerceAtLeast(0)),
+                replayUnit(R.plurals.replay_year_minutes_word, summary.minutes.toInt().coerceAtLeast(0)),
                 style = huge(40.sp),
                 color = accent,
                 modifier = Modifier.enter(clock, reveal + 250),
@@ -898,7 +898,7 @@ private fun ColumnScope.Discovery(year: ReplayYear, accent: Color) {
             )
             Spacer(Modifier.width(10.dp))
             Text(
-                pluralStringResource(word, count),
+                replayUnit(word, count),
                 style = huge(28.sp).copy(letterSpacing = (-0.5).sp),
                 modifier = Modifier.padding(bottom = 12.dp),
             )
@@ -906,6 +906,12 @@ private fun ColumnScope.Discovery(year: ReplayYear, accent: Color) {
     }
     Spacer(Modifier.weight(1f))
 }
+
+// The animated number occupies its own text node. Resolve the unit for the
+// actual count, leaving the number slot empty in locales with a count prefix.
+@Composable
+private fun replayUnit(@androidx.annotation.PluralsRes unit: Int, count: Int): String =
+    pluralStringResource(unit, count, "").trimStart()
 
 @Composable
 private fun ColumnScope.Summary(year: ReplayYear, accent: Color) {

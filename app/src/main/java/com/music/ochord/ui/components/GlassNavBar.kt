@@ -12,13 +12,10 @@ package com.music.ochord.ui.components
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import com.music.ochord.ui.player.miniControlsAlpha
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -96,6 +93,8 @@ import androidx.compose.foundation.layout.fillMaxSize
  */
 @Composable
 fun GlassNavBar(
+    position: com.music.ochord.playback.PlaybackPosition? = null,
+    durationMs: Long = 0L,
     tabs: List<BottomTab>,
     selectedIndex: Int,
     onTabSelected: (Int) -> Unit,
@@ -145,7 +144,7 @@ fun GlassNavBar(
     val pillShape = remember { RoundedCornerShape(percent = 50) }
     val contentColor = glassContentColor()
     val selectedColor = com.music.ochord.ui.theme.LocalAccentColor.current
-    val unselectedColor = contentColor.copy(alpha = 0.78f)
+    val unselectedColor = contentColor.copy(alpha = 0.86f)
     val haptics = rememberHaptics()
 
     // The tab content lambdas below are captured once per contentKey and held
@@ -154,6 +153,7 @@ fun GlassNavBar(
     // Held through a state that is always current instead, which also keeps the
     // handler out of the key.
     val currentOnTabSelected by rememberUpdatedState(onTabSelected)
+    val currentActiveTap by rememberUpdatedState(onActiveTabTap)
 
     // Search is the odd one out when collapsed: a circle of its own at the end
     // of the row. It is the last tab in BitChord's order, which is where the
@@ -173,7 +173,6 @@ fun GlassNavBar(
     val miniWidthDp by AppSettings.miniPlayerWidthDp.collectAsStateWithLifecycle()
     val navVerticalPadding = if (tabletMode) 0.dp else (TAB_VERTICAL_PADDING + (navHeightDeltaDp / 2f).dp).coerceAtLeast(2.dp)
     val density = androidx.compose.ui.platform.LocalDensity.current
-    val accessorySlideUpPx = with(density) { 56.dp.toPx() }
     val navSlidePx = with(density) { 76.dp.toPx() }
     BoxWithConstraints(
         contentAlignment = if (navBarAtTop) Alignment.TopCenter else Alignment.BottomCenter,
@@ -236,7 +235,7 @@ fun GlassNavBar(
         inlineMaxWidth = inlineMaxWidth,
         navReveal = navReveal,
         navBarAtTop = navBarAtTop,
-        accessorySlideUpPx = accessorySlideUpPx,
+        accessoryReveal = { if (dock == null) navReveal() else miniControlsAlpha(dock.openFraction()) },
         navSlidePx = navSlidePx,
         hideTabs = hideTabs,
         hideAccessory = hideAccessory,
@@ -244,6 +243,8 @@ fun GlassNavBar(
             { accessoryModifier, _ ->
                 GlassNowPlaying(
                     song = current,
+                    position = position,
+                    durationMs = durationMs,
                     isInline = true,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -267,6 +268,8 @@ fun GlassNavBar(
             { accessoryModifier, _ ->
                 GlassNowPlaying(
                     song = current,
+                    position = position,
+                    durationMs = durationMs,
                     isInline = false,
                     isPlaying = isPlaying,
                     isLoading = isLoading,
@@ -280,7 +283,7 @@ fun GlassNavBar(
                     onBlockedControl = onBlockedControl,
                     dock = dock,
                     pull = pull,
-                    tabletState = tabletState,
+                    tabletState = tabletState.takeIf { miniTargetWidth >= 520.dp },
                     modifier = accessoryModifier.fillMaxWidth().then(glassSurface()),
                     autoMixArtwork = autoMixArtwork,
                 )
@@ -336,7 +339,7 @@ fun GlassNavBar(
             val tint = if (isSelected) selectedColor else unselectedColor
             val onClick = {
                 if (isSelected) {
-                    onActiveTabTap()
+                    currentActiveTap()
                 } else {
                     haptics.play(Haptic.Select)
                 }
@@ -407,6 +410,8 @@ fun GlassNavBar(
  */
 @Composable
 private fun GlassNowPlaying(
+    position: com.music.ochord.playback.PlaybackPosition?,
+    durationMs: Long,
     song: Song,
     isInline: Boolean,
     isPlaying: Boolean,
@@ -434,14 +439,6 @@ private fun GlassNowPlaying(
         active = animationsActive && !isLoading,
         reduceMotion = false,
     )
-    val liquidGlassAnimation by AppSettings.liquidGlassAnimation.collectAsStateWithLifecycle()
-    val isPressed by pressSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (liquidGlassAnimation && isPressed) 1.04f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
-        label = "accessoryPressScale",
-    )
-
     val titleStyle = MaterialTheme.typography.titleMedium.copy(
         fontSize = ACCESSORY_TITLE_SIZE,
         fontWeight = ACCESSORY_TITLE_WEIGHT,
@@ -501,10 +498,7 @@ private fun GlassNowPlaying(
                 locked = controlsLocked,
                 onBlocked = onBlockedControl,
             )
-            .graphicsLayer {
-                scaleX = pressScale
-                scaleY = pressScale
-            }
+            .playerDockPill(dock)
             .then(modifier)
             .clickable(
                 interactionSource = pressSource,
@@ -512,6 +506,7 @@ private fun GlassNowPlaying(
                 onClick = onExpand,
             ),
     ) {
+        PlaybackProgress(position, durationMs, animationsActive)
         if (useTabletLayout && tabletState != null) {
             TabletMiniPlayerContent(
                 song = song,
@@ -561,8 +556,7 @@ private fun GlassNowPlaying(
                 Box(
                     modifier = Modifier
                         .size(artSize)
-                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
-                        .clip(artShape)
+                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize), Modifier.clip(artShape))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     MiniPlayerArtwork(

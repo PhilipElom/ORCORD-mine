@@ -70,6 +70,7 @@ import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.ochord.R
 import com.music.ochord.data.proxy.ProxyMode
+import com.music.ochord.data.listentogether.ListenTogether
 import com.music.ochord.data.settings.AppSettings
 import com.music.ochord.data.settings.permits
 import com.music.ochord.data.smb.SmbRepository
@@ -315,6 +316,59 @@ fun SourcesScreen(
             )
         }
 
+        val directSourceStream by AppSettings.directSourceStream.collectAsStateWithLifecycle()
+        val seamlessQualityUpgrade by AppSettings.seamlessQualityUpgrade.collectAsStateWithLifecycle()
+        val directSourceDownload by AppSettings.directSourceDownload.collectAsStateWithLifecycle()
+        val preferInstantEnabled by AppSettings.preferInstant.collectAsStateWithLifecycle()
+        val party by ListenTogether.state.collectAsStateWithLifecycle()
+        SettingsGroup(header = stringResource(R.string.addon_features)) {
+            val directSourceTitle = stringResource(R.string.direct_source_stream)
+            SettingsRow(
+                icon = SfIcons.Cloud,
+                title = directSourceTitle,
+                subtitle = if (party.inParty) {
+                    stringResource(R.string.direct_source_stream_in_party)
+                } else {
+                    stringResource(R.string.direct_source_stream_subtitle)
+                },
+                enabled = !party.inParty,
+                trailing = {
+                    IosSwitch(
+                        checked = directSourceStream && !party.inParty,
+                        onCheckedChange = AppSettings::setDirectSourceStream,
+                        enabled = !party.inParty,
+                    )
+                },
+                onClick = { AppSettings.setDirectSourceStream(!directSourceStream) },
+            )
+            RowDivider()
+            val seamlessUpgradeTitle = stringResource(R.string.seamless_quality_upgrade)
+            SettingsRow(
+                icon = SfIcons.AutoAwesome,
+                title = seamlessUpgradeTitle,
+                subtitle = stringResource(R.string.seamless_quality_upgrade_subtitle),
+                trailing = {
+                    IosSwitch(
+                        checked = seamlessQualityUpgrade,
+                        onCheckedChange = AppSettings::setSeamlessQualityUpgrade,
+                    )
+                },
+                onClick = { AppSettings.setSeamlessQualityUpgrade(!seamlessQualityUpgrade) },
+            )
+            RowDivider()
+            SettingsRow(icon = SfIcons.Gradient, title = stringResource(R.string.ochord_pref_10), subtitle = stringResource(R.string.ochord_pref_11),
+                trailing = { IosSwitch(checked = preferInstantEnabled, onCheckedChange = { AppSettings.setOption("preferInstant",AppSettings.preferInstant,it) }) },
+                onClick = { AppSettings.setOption("preferInstant",AppSettings.preferInstant,!preferInstantEnabled) })
+            RowDivider()
+            val directSourceDownloadTitle = stringResource(R.string.direct_source_download)
+            SettingsSubRow(
+                title = directSourceDownloadTitle,
+                checked = directSourceDownload,
+                onCheckedChange = AppSettings::setDirectSourceDownload,
+                subtitle = stringResource(R.string.direct_source_download_subtitle),
+            )
+        }
+
         // A personal library rather than a catalogue in the order above: it
         // holds the listener's own files instead of answering for YouTube's,
         // so it takes no part in the ranking and gets its own group. The
@@ -420,6 +474,7 @@ private fun RemoteLibrarySection(
     onDisconnect: () -> Unit,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     var testing by remember { mutableStateOf(false) }
     var testResult by remember { mutableStateOf<String?>(null) }
@@ -442,12 +497,12 @@ private fun RemoteLibrarySection(
                     scope.launch {
                         onTest().fold(
                             onSuccess = {
-                                testResult = context.getString(R.string.connected)
+                                testResult = uiResources.getString(R.string.connected)
                             },
                             onFailure = {
-                                testResult = context.getString(
+                                testResult = uiResources.getString(
                                     testFailedRes,
-                                    it.message ?: context.getString(R.string.failed),
+                                    it.message ?: uiResources.getString(R.string.failed),
                                 )
                             },
                         )

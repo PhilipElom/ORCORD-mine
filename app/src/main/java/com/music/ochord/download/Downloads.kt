@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.download
 
 import android.os.SystemClock
@@ -86,7 +88,7 @@ sealed interface DownloadState {
  */
 object Downloads {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
     private const val KEY_SAVED_METADATA = "downloaded_tracks_metadata"
     private const val KEY_SAVED_COLLECTIONS = "downloaded_collections"
     private const val KEY_PENDING_JOBS = "pending_download_jobs_v1"
@@ -193,8 +195,9 @@ object Downloads {
         get() = enqueueScope.coroutineContext[ContinuationInterceptor] as CoroutineDispatcher
 
     fun init(context: Context) {
+        com.music.ochord.data.canvas.OfflineMotion.init(context)
         appContext = context.applicationContext
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        prefs = context.getSharedPreferences("ochord_settings", Context.MODE_PRIVATE)
         _saved.value = runCatching {
             json.decodeFromString(serializer, prefs.getString(KEY_SAVED, null) ?: "{}")
         }.getOrDefault(emptyMap())
@@ -321,6 +324,37 @@ object Downloads {
         enqueueScope.launch { enqueueNow(app, song, from) }
     }
 
+    private const val AUTO_SAVE = "OCHORD • Smart Downloads"
+
+    private val smartScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1))
+    // Serialize budget reservations. Never evict manual downloads.
+    fun saveFrequent(context: Context, candidates: List<Song>) {
+        val app = context.applicationContext
+        smartScope.launch {
+            val ledger = app.getSharedPreferences("smart_offline", Context.MODE_PRIVATE)
+            val jobs = synchronized(lock) { pendingJobs.keys.toSet() }
+            var remaining = 100_000_000L
+            val history = ledger.all
+            for ((id, size) in history) {
+                if (id in _saved.value || id in jobs) remaining -= size as? Long ?: 0L
+            }
+            var added = 0
+            for (song in candidates.take(30)) {
+                if (!AppSettings.smartDownloads.value || added >= 3 || remaining <= 0) break
+                val id = song.videoId
+                if (id in history || id in jobs || id in _saved.value || id in _active.value) continue
+                val copy = AudioCache.completeCopyOf(id) ?: continue
+                if (copy.length !in 1L..remaining || cachedRoute(copy) == null) continue
+                if (app.filesDir.usableSpace < copy.length + 250_000_000L) break
+                if (!ledger.edit().putLong(id, copy.length).commit()) continue
+                remaining -= copy.length
+                fromCache.add(id)
+                enqueueNow(app, song, AUTO_SAVE)
+                added++
+            }
+        }
+    }
+
     private fun enqueueNow(app: Context, song: Song, from: String?) {
         val id = song.videoId
         // A track already on disk is never re-queued: re-tapping Download is a
@@ -425,6 +459,25 @@ object Downloads {
         // check on, so it leaves the manager rather than sitting in it as a
         // permanent "cancelled" row.
         DownloadSession.forget(videoId)
+    }
+
+    fun cancelAll() {
+        synchronized(lock) {
+            val ids = pending.keys + running.keys + pausedSongs.keys + pendingJobs.keys +
+                _active.value.filterValues { it !is DownloadState.Failed }.keys +
+                DownloadSession.state.value.items.filterNot { it.progress.settled }.map { it.videoId }
+            val jobs = running.values.filterNotNull()
+            running.clear()
+            pending.clear()
+            pendingJobs.clear()
+            pausedSongs.clear()
+            _pausedIds.value = emptySet()
+            _allPaused.value = false
+            persistPendingLocked()
+            jobs.forEach { it.cancel() }
+            _active.update { it - ids }
+            DownloadSession.forget(ids)
+        }
     }
 
     /** Pauses all queued and active downloads until [resumeAll] or [resumeOne] is tapped. */
@@ -681,12 +734,13 @@ object Downloads {
     suspend fun delete(context: Context, videoId: String): Boolean = withContext(Dispatchers.IO) {
         val uri = _saved.value[videoId]?.toUri() ?: return@withContext false
         val deleted = DownloadStore.delete(context, uri)
-        forget(videoId)
+        if (deleted || isMissingLocalFile(uri.toString())) forget(videoId)
         deleted
     }
 
     private fun forget(videoId: String) {
         record(saved = { it - videoId }, meta = { it - videoId })
+        com.music.ochord.data.canvas.OfflineMotion.remove(videoId)
     }
 
     /**
@@ -1413,6 +1467,8 @@ object Downloads {
             // the notification and with the Downloads page afterwards.
             DownloadSession.retitle(id, plan.track)
             transfer(context, song, plan)
+            if (id in _saved.value) try { com.music.ochord.data.canvas.OfflineMotion.save(song, plan.track) }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { Log.w(TAG, "Motion cover unavailable") }
         } catch (e: CancellationException) {
             if (!_allPaused.value && id !in _pausedIds.value) {
                 clear(id)
@@ -1450,6 +1506,14 @@ object Downloads {
         // matching is a manual playback action and must not silently change a
         // download or its filename.
         val track = song
+        if (synchronized(lock) { pendingJobs[song.videoId]?.from == AUTO_SAVE }) {
+            fromCache.remove(song.videoId)
+            val budget = context.getSharedPreferences("smart_offline", Context.MODE_PRIVATE)
+                .getLong(song.videoId, 0L)
+            val cached = AudioCache.completeCopyOf(song.videoId)?.takeIf { it.length in 1L..budget }
+                ?.let(::cachedRoute) ?: throw java.io.IOException("Offline copy no longer available")
+            return@withContext Prepared(song.videoId, track, route = cached, alreadyAt = null)
+        }
         // Read once, here, for the whole of this track. Both routes below
         // and the re-resolve inside [Downloader.fetch] have to agree on
         // which rung they are fetching, and re-reading the setting per call

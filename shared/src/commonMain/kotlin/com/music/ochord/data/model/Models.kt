@@ -315,10 +315,11 @@ fun String?.durationMillis(): Long {
 /** As [Song.artworkAt], for artwork that isn't a track's. */
 fun String?.artworkAt(px: Int): String? {
     if (this == null) return null
-    val sized = this.replace(SIZE_HINT, "w$px-h$px")
+    val pixels = px
+    val sized = this.replace(SIZE_HINT, "w$pixels-h$pixels")
     return when {
-        isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$px")
-        isYouTubeThumbnailHost(this) -> upgradeYouTubeThumbnail(sized, px)
+        isGoogleImageHost(this) -> sized.replace(PARAM_SIZE_HINT, "=s$pixels")
+        isYouTubeThumbnailHost(this) -> upgradeYouTubeThumbnail(sized, pixels)
         else -> sized
     }
 }
@@ -426,7 +427,7 @@ const val NOTIFICATION_ART_PX = 544
 const val PLAYER_ART_PX = 1200
 
 /** Memory-cache namespace shared by the player and same-resolution widgets. */
-const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "bitchord_player_art_px"
+const val PLAYER_ART_MEMORY_CACHE_KEY_EXTRA = "ochord_player_art_px"
 
 enum class BrowseType { ALBUM, ARTIST, PLAYLIST, OTHER }
 
@@ -486,6 +487,8 @@ data class ShelfItem(
      * picture the player can show. Drawn as a 16:9 card, as the web player does.
      */
     val isVideo: Boolean = false,
+    /** First linked credit, before display separators are flattened into the subtitle. */
+    val libraryArtist: String? = null,
 )
 
 /**

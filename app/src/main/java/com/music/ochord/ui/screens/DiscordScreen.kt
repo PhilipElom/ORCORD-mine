@@ -417,8 +417,7 @@ private fun DiscordAccountCard(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = GROUP_INSET)
-            .clip(GroupShape)
-            .background(cardColor)
+            .then(com.music.ochord.ui.components.settingsGlass(GroupShape, cardColor))
             .then(if (connected) Modifier else Modifier.clickable(onClick = onConnect))
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -510,8 +509,7 @@ private fun NoticeCard(text: String, onDismiss: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(GroupShape)
-                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .then(com.music.ochord.ui.components.settingsGlass(GroupShape, MaterialTheme.colorScheme.surfaceVariant))
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         ) {
             Text(
@@ -658,19 +656,12 @@ private fun RichPresencePreview(
 /** Discord's flat, full-width secondary button. */
 @Composable
 private fun PresenceButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.outline.copy(alpha = if (enabled) 0.9f else 0.4f))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 9.dp),
-        contentAlignment = Alignment.Center,
+    com.music.ochord.ui.components.OchordTextButton(
+        modifier = Modifier.fillMaxWidth(), enabled = enabled, onClick = onClick,
     ) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 13.sp),
-            color = MaterialTheme.colorScheme.onBackground.copy(alpha = if (enabled) 1f else 0.5f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -805,7 +796,7 @@ fun DiscordDialogHost(
             val current by AppSettings.discordActivityType.collectAsStateWithLifecycle()
             // Read out here: `detail` is a plain lambda, so the composable
             // lookup can't happen inside it.
-            val name = AppSettings.discordActivityName.value.ifEmpty { appName() }
+            val name = AppSettings.discordActivityName.collectAsStateWithLifecycle().value.ifEmpty { appName() }
             val copy = localizedActivityCopy()
             ChoiceAlert(
                 hazeState = hazeState,
@@ -871,4 +862,4 @@ fun DiscordDialogHost(
 /** The app's own label, minus the dev flavor's suffix. Matches [DiscordRPC]. */
 @Composable
 private fun appName(): String =
-    LocalContext.current.getString(R.string.app_name).removeSuffix(" Dev")
+    stringResource(R.string.app_name).removeSuffix(" Dev")

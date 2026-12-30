@@ -57,15 +57,15 @@ class QualityUpgradeSeamlessTest {
 
     @Test
     fun upgradedUriIncrementsGenerationAndStripsDirectYoutube() {
-        val base = "bitchord://watch?v=abc&n=Song&a=Artist&direct_youtube=1"
+        val base = "ochord://watch?v=abc&n=Song&a=Artist&direct_youtube=1"
         val first = QualityUpgrade.upgradedUri(base)
-        assertEquals("bitchord://watch?v=abc&n=Song&a=Artist&q=hifi", first)
+        assertEquals("ochord://watch?v=abc&n=Song&a=Artist&q=hifi", first)
 
         val second = QualityUpgrade.upgradedUri(first)
-        assertEquals("bitchord://watch?v=abc&n=Song&a=Artist&q=hifi-2", second)
+        assertEquals("ochord://watch?v=abc&n=Song&a=Artist&q=hifi-2", second)
 
-        val fromOriginal = QualityUpgrade.upgradedUri("bitchord://watch?v=abc&direct_youtube=1&q=original")
-        assertEquals("bitchord://watch?v=abc&q=hifi", fromOriginal)
+        val fromOriginal = QualityUpgrade.upgradedUri("ochord://watch?v=abc&direct_youtube=1&q=original")
+        assertEquals("ochord://watch?v=abc&q=hifi", fromOriginal)
     }
 
     @Test

@@ -47,6 +47,7 @@ object SearchHistory {
     val addonRecent: StateFlow<List<String>> = _addonRecent.asStateFlow()
 
     fun recordAddonQuery(query: String) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) return
         val text = query.trim()
         if (text.isEmpty()) return
         saveAddon((listOf(text) + _addonRecent.value.filterNot { it.equals(text, ignoreCase = true) }).take(MAX_ENTRIES))
@@ -62,7 +63,7 @@ object SearchHistory {
     }
 
     fun init(context: Context) {
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        prefs = context.getSharedPreferences("ochord_settings", Context.MODE_PRIVATE)
         reload()
     }
 
@@ -89,6 +90,7 @@ object SearchHistory {
      * Matching is by id so re-tapping an existing entity updates its timestamp.
      */
     fun record(entity: SearchHistoryEntity) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) return
         val deduped = _recent.value.filterNot { it.id.equals(entity.id, ignoreCase = true) }
         save((listOf(entity) + deduped).take(MAX_ENTRIES))
     }

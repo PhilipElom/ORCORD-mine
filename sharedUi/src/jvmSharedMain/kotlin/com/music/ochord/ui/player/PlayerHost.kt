@@ -83,34 +83,6 @@ interface PlayerHost {
     @Composable
     fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit)
 
-    /** Casting to a network receiver. Absent, and so never drawn, where the platform has none. */
-    val castState: StateFlow<CastUi> get() = NoCast
-
-    /**
-     * The BitChord watch app as an output: the watch plays the queue the way a
-     * Cast receiver does. Absent, and so never drawn, where there is no watch.
-     */
-    val watchOutput: StateFlow<WatchOutputUi> get() = NoWatch
-
-    /** The output drawer opening: look for a watch in reach again. */
-    fun refreshWatchOutput() = Unit
-
-    /** Make the watch the speaker. */
-    fun selectWatchOutput() = Unit
-
-    /**
-     * BitChord on a PC on the same network (BitChord Connect): each paired one
-     * that is connected right now, to send the music to. Empty where there is
-     * no such thing.
-     */
-    val connectOutputs: StateFlow<List<ConnectOutputUi>> get() = NoConnect
-
-    /** Make that PC the speaker. */
-    fun selectConnectOutput(id: String) = Unit
-
-    /** The device picker the output drawer's Cast row opens, in the pipeline dialog's card. */
-    @Composable
-    fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) = Unit
 
     /**
      * The ⋯ menu's frost for the player's drawers and popups — see
@@ -134,42 +106,6 @@ interface PlayerHost {
     fun LyricsShareSheet(hazeState: HazeState, request: LyricsShareRequest, onDismiss: () -> Unit) = Unit
 }
 
-private val NoCast = MutableStateFlow(CastUi())
-
-private val NoWatch = MutableStateFlow(WatchOutputUi())
-private val NoConnect = MutableStateFlow(emptyList<ConnectOutputUi>())
-
-/** A PC running BitChord, as the output drawer draws it. */
-data class ConnectOutputUi(
-    val id: String,
-    /** What the PC calls itself: "MY-LAPTOP". */
-    val name: String,
-    /** laptop or desktop, for the icon. */
-    val form: String,
-    /** The music is on it now. */
-    val active: Boolean,
-    /** What it is playing by itself, when it is: shown under its name. */
-    val playing: String? = null,
-)
-
-/** What the output drawer needs to draw the watch's row. */
-data class WatchOutputUi(
-    /** A watch with BitChord on it is in reach. False (and not [active]) hides the row. */
-    val available: Boolean = false,
-    /** What the watch calls itself; the drawer has a generic name for when it says nothing. */
-    val name: String? = null,
-    /** The watch is the speaker. */
-    val active: Boolean = false,
-)
-
-/** What the output drawer needs to know about casting to draw its row. */
-data class CastUi(
-    /** Whether this device can cast at all. False hides the row. */
-    val supported: Boolean = false,
-    /** The receiver the music is on now, or null when it is on this device. */
-    val connectedName: String? = null,
-    val connecting: Boolean = false,
-)
 
 /** Where the installed [PlayerHost] lives. */
 object PlayerPlatform {
@@ -196,6 +132,11 @@ interface PlayerSettingsSource {
     val showTotalDuration: StateFlow<Boolean>
     val hideSongStatus: StateFlow<Boolean>
     val showQueueHistory: StateFlow<Boolean>
+    val sleeveMotion: StateFlow<Boolean>
+    val readingMode: StateFlow<Boolean>
+    val wordGuide: StateFlow<Boolean>
+    val artworkGestures: StateFlow<Boolean>
+    fun toggleVolumeBar()
     val hideVolumeBar: StateFlow<Boolean>
     /** Hides the drag handle at the top of the main player. */
     val hidePlayerHandle: StateFlow<Boolean>
@@ -207,8 +148,6 @@ interface PlayerSettingsSource {
     val lyricsOffsetMs: StateFlow<Int>
     val lyricsSourceOrder: StateFlow<List<LyricsSource>>
     val meteredConnection: StateFlow<Boolean?>
-    /** A temporary cap over both ceilings, null when none applies — the watch's, on the phone. */
-    val streamCeilingOverride: StateFlow<AudioQuality?>
     val preferUsbDac: StateFlow<Boolean>
     val disableSpotifyCanvas: StateFlow<Boolean>
     val prioritizeSpotifyCanvas: StateFlow<Boolean>
@@ -222,8 +161,6 @@ interface PlayerSettingsSource {
     val showListenTogetherButton: StateFlow<Boolean>
     /** Whether the center audio output icon sits between lyrics and queue. */
     val showAudioOutputButton: StateFlow<Boolean>
-    /** Whether the center Cast icon sits between lyrics and queue. */
-    val showCastButton: StateFlow<Boolean>
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val versionAlignmentInProgress: StateFlow<Boolean>

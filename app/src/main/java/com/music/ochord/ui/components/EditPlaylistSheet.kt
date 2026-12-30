@@ -57,13 +57,14 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
@@ -133,7 +134,6 @@ fun EditPlaylistSheet(
     var isPublic by remember(target.browseId) { mutableStateOf(target.privacy == PlaylistPrivacy.PUBLIC) }
     var pickedCoverUri by remember(target.browseId) { mutableStateOf<Uri?>(null) }
     var selectedPresetUrl by remember(target.browseId) { mutableStateOf<String?>(null) }
-
     val order = remember(target.browseId) {
         mutableStateListOf<Song>().apply { addAll(liveSongs.ifEmpty { target.songs }) }
     }
@@ -161,16 +161,13 @@ fun EditPlaylistSheet(
     }
 
     // Build preset artwork options from the playlist's current cover and unique track covers.
-    val presetCovers = remember(target.thumbnailUrl, order.size) {
-        buildList {
-            target.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { add(it) }
-            order.mapNotNull { it.thumbnailUrl?.takeIf { u -> u.isNotBlank() } }
-                .distinct()
-                .take(6)
-                .forEach { if (it !in this) add(it) }
-        }
+    val trackArt = remember(order.toList(), markedForRemoval) {
+        order.asSequence().filterNot { it.rowKey() in markedForRemoval }
+            .mapNotNull { it.thumbnailUrl?.takeIf(String::isNotBlank) }.distinct().take(6).toList()
     }
-    val coverCardCount = (1 + presetCovers.size).coerceAtLeast(2)
+    val presetCovers = (listOfNotNull(target.thumbnailUrl?.takeIf(String::isNotBlank)) + trackArt).distinct()
+    val coversState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     val listState = rememberLazyListState()
     var heldKey by remember { mutableStateOf<String?>(null) }
@@ -269,7 +266,7 @@ fun EditPlaylistSheet(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Cancel",
                         tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(38.dp).ochordButtonFace(MaterialTheme.colorScheme.surfaceVariant, accent).padding(7.dp),
                     )
                 }
                 Text(
@@ -309,7 +306,7 @@ fun EditPlaylistSheet(
                             imageVector = Icons.Rounded.Check,
                             contentDescription = "Done",
                             tint = if (canSave) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(26.dp),
+                            modifier = Modifier.size(38.dp).ochordButtonFace(MaterialTheme.colorScheme.surfaceVariant, accent).padding(7.dp),
                         )
                     }
                 }
@@ -330,7 +327,9 @@ fun EditPlaylistSheet(
                         Spacer(Modifier.height(6.dp))
                         // Cover art picker carousel (camera tile + current/preset covers)
                         LazyRow(
-                            contentPadding = PaddingValues(horizontal = 72.dp),
+                            state = coversState,
+                            modifier = if (presetCovers.isEmpty()) Modifier else Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = if (presetCovers.isEmpty()) 0.dp else 72.dp),
                             horizontalArrangement = Arrangement.spacedBy(14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
@@ -377,101 +376,43 @@ fun EditPlaylistSheet(
                                     }
                                 }
                             }
-                            if (presetCovers.isEmpty()) {
-                                item(key = "cover-gradient-fallback") {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(188.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .background(
-                                                Brush.linearGradient(
-                                                    listOf(Color(0xFF1F1F23), Color(0xFF5A5A62)),
-                                                ),
-                                            )
-                                            .padding(16.dp),
-                                        contentAlignment = Alignment.TopStart,
-                                    ) {
-                                        Text(
-                                            text = title.ifBlank { target.title },
-                                            style = MaterialTheme.typography.titleLarge.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                            ),
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
+                            itemsIndexed(presetCovers, key = { idx, url -> "preset-$idx-$url" }) { _, url ->
+                                val selected = pickedCoverUri == null && selectedPresetUrl == url
+                                Box(
+                                    modifier = Modifier
+                                        .size(188.dp)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .border(
+                                            width = if (selected) 3.dp else 0.dp,
+                                            color = if (selected) accent else Color.Transparent,
+                                            shape = RoundedCornerShape(16.dp),
                                         )
-                                    }
-                                }
-                            } else {
-                                itemsIndexed(presetCovers, key = { idx, url -> "preset-$idx-$url" }) { _, url ->
-                                    val selected = pickedCoverUri == null && selectedPresetUrl == url
-                                    Box(
-                                        modifier = Modifier
-                                            .size(188.dp)
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .border(
-                                                width = if (selected) 3.dp else 0.dp,
-                                                color = if (selected) accent else Color.Transparent,
-                                                shape = RoundedCornerShape(16.dp),
-                                            )
-                                            .clickable(enabled = !saving) {
-                                                selectedPresetUrl = url
-                                                pickedCoverUri = null
-                                            },
-                                    ) {
-                                        AsyncImage(
-                                            model = url,
-                                            contentDescription = "Preset cover",
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize(),
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxSize()
-                                                .background(
-                                                    Brush.verticalGradient(
-                                                        listOf(
-                                                            Color.Black.copy(alpha = 0.55f),
-                                                            Color.Transparent,
-                                                            Color.Black.copy(alpha = 0.25f),
-                                                        ),
-                                                    ),
-                                                ),
-                                        )
-                                        Text(
-                                            text = title.ifBlank { target.title },
-                                            style = MaterialTheme.typography.titleMedium.copy(
-                                                fontWeight = FontWeight.Bold,
-                                                color = Color.White,
-                                            ),
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(14.dp),
-                                        )
-                                    }
+                                        .clickable(enabled = !saving) {
+                                            selectedPresetUrl = url
+                                            pickedCoverUri = null
+                                        },
+                                ) {
+                                    AsyncImage(
+                                        model = url,
+                                        contentDescription = "Preset cover",
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
                                 }
                             }
                         }
                         Spacer(Modifier.height(12.dp))
                         // Pagination indicator row (camera glyph + preset dots)
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.CameraAlt,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.size(11.dp),
-                            )
-                            repeat((coverCardCount - 1).coerceIn(1, 6)) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)),
-                                )
-                            }
+                        CoverStudio(
+                            title = title.ifBlank { target.title },
+                            art = trackArt,
+                            single = pickedCoverUri?.toString() ?: selectedPresetUrl
+                                ?: target.thumbnailUrl?.takeIf(String::isNotBlank) ?: trackArt.firstOrNull(),
+                            enabled = !saving,
+                        ) { uri ->
+                            pickedCoverUri = uri
+                            selectedPresetUrl = null
+                            scope.launch { coversState.animateScrollToItem(0) }
                         }
 
                         Spacer(Modifier.height(22.dp))

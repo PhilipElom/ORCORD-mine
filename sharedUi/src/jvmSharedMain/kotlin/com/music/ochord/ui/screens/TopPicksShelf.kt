@@ -141,12 +141,12 @@ import kotlin.math.sin
 private const val TOP_PICK_RATIO = 0.75f
 
 /** Share of the row a card takes, so the next one shows past it. */
-private const val TOP_PICK_FRACTION = 0.60f
+private const val TOP_PICK_FRACTION = 0.68f
 
 /** Held back on a tablet, so a card doesn't blow up into a poster. */
-private val TOP_PICK_MAX_WIDTH = 280.dp
+private val TOP_PICK_MAX_WIDTH = 304.dp
 
-private val TopPickShape = RoundedCornerShape(12.dp)
+private val TopPickShape = RoundedCornerShape(18.dp)
 
 private fun topPickWidth(available: Dp): Dp = minOf(available * TOP_PICK_FRACTION, TOP_PICK_MAX_WIDTH)
 
@@ -361,6 +361,9 @@ private fun TopPickCard(
             }
         }
         if (branded) {
+            Box(Modifier.fillMaxSize().background(remember {
+                Brush.verticalGradient(0.52f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.42f))
+            }))
             Image(
                 painter = painterResource(Res.drawable.ochord_silver_logo),
                 contentDescription = null,
@@ -392,9 +395,9 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
         Text(
             text = text.title,
             style = MaterialTheme.typography.titleMedium.copy(
-                fontSize = 17.sp,
-                lineHeight = 21.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 20.sp,
+                lineHeight = 23.sp,
+                fontWeight = FontWeight.Bold,
             ),
             color = Color.White,
             maxLines = 2,
@@ -413,7 +416,7 @@ private fun CardCaption(text: CardText, eyebrowColor: Color, modifier: Modifier)
 }
 
 /** The line above the title on a photo card: white, let through, as on Apple Music's phone app. */
-private val PhotoEyebrow = Color.White.copy(alpha = 0.62f)
+private val PhotoEyebrow = Color.White.copy(alpha = 0.84f)
 
 /**
  * A release's card, as Apple Music draws one: the cover whole, as a square at

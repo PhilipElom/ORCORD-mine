@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -85,7 +84,7 @@ fun QueueActionNoticeHost(
                         modifier = Modifier.weight(1f).padding(vertical = 16.dp),
                     )
                     if (actionLabel != null && onAction != null) {
-                        TextButton(onClick = onAction) {
+                        OchordTextButton(colors = com.music.ochord.ui.components.artworkButtonColors(), onClick = onAction) {
                             Text(actionLabel, color = Color.White)
                         }
                     }

@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -47,7 +48,7 @@ import androidx.compose.ui.unit.dp
 import com.music.ochord.data.model.QueueEntryIdentity
 import com.music.ochord.data.model.Song
 import com.music.ochord.sharedui.resources.*
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.launch
@@ -135,6 +136,7 @@ internal fun QueueSelectionBar(
     onAction: suspend (List<Song>, QueueBulkAction) -> Boolean,
     onRemoveSelected: suspend (List<QueueEntryIdentity>) -> Unit,
     hazeState: HazeState,
+    allowDownloads: Boolean = false,
 ) {
     val scope = rememberCoroutineScope()
     AnimatedVisibility(
@@ -172,8 +174,14 @@ internal fun QueueSelectionBar(
         ) {
             // Capped so the three actions stay grouped on tablets and unfolded foldables.
             Row(Modifier.widthIn(max = 520.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BulkActionButton(BitChordIcons.Plus, stringResource(Res.string.queue_add_to_playlist), enabled) {
+                BulkActionButton(OchordIcons.Plus, stringResource(Res.string.queue_add_to_playlist), enabled) {
                     run { onAction(songs, QueueBulkAction.PLAYLIST) }
+                }
+                if (allowDownloads) {
+                    val canDownload = enabled && songs.any { it.localUri == null && it.videoId.isNotBlank() }
+                    BulkActionButton(Icons.Rounded.Download, "Download", canDownload) {
+                        run { onAction(songs, QueueBulkAction.DOWNLOAD) }
+                    }
                 }
                 BulkActionButton(Icons.Rounded.Delete, stringResource(Res.string.queue_selection_remove), enabled) {
                     val identities = selectedQueueEntryIdentities(selected, timeline)

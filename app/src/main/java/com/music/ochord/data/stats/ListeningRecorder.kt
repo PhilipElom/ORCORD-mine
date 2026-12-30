@@ -43,6 +43,7 @@ import kotlin.math.min
  */
 object ListeningRecorder {
 
+    private var sampledOwner = ""
     private var currentId: String? = null
     private var lastSampleAt: Long = 0L
     private var playedThisTrack: Long = 0L
@@ -58,6 +59,8 @@ object ListeningRecorder {
      */
     @Synchronized
     fun onSample(song: Song, durationMs: Long) {
+        if (sampledOwner != ListeningStats.owner) { onStopped(); sampledOwner = ListeningStats.owner }
+        if (PrivateListening.active.value) { if (currentId != null) onStopped(); return }
         val now = System.currentTimeMillis()
         if (song.videoId != currentId) {
             // A new track anchors the clock and contributes nothing yet — see

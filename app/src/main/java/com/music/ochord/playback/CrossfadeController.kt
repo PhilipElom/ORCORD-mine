@@ -21,11 +21,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Fixed-duration equal-power crossfade controller (0–12 s) driving the
- * service's active/standby ExoPlayer pair.
- *
- * Automix, SmartFade, LoopMix, Karaoke and SkipSilence have been removed; this
- * class only handles the user's manual crossfade duration slider.
+ * Equal-power handoff with a fixed or rhythm-dependent overlap.
  */
 @OptIn(UnstableApi::class)
 class CrossfadeController(
@@ -50,6 +46,7 @@ class CrossfadeController(
     private var incomingPlayer: ExoPlayer? = null
     private var fadeStartMs: Long = 0L
     private var fadeDurationMs: Long = 0L
+    private var fadeBias = 0f
     private var armedMediaId: String? = null
     private var armedNextIndex: Int = C.INDEX_UNSET
 
@@ -101,6 +98,17 @@ class CrossfadeController(
         standby().setPlaybackSpeed(speed)
     }
 
+    private fun overlap(player: ExoPlayer, maximum: Long): Long {
+        val next = player.nextMediaItemIndex
+        if (AppSettings.albumAwareFade.value && next != C.INDEX_UNSET && next == player.currentMediaItemIndex + 1) {
+            val first = player.currentMediaItem?.toSong()
+            if (first != null && albumSequence(first, player.getMediaItemAt(next).toSong())) return 0
+        }
+        if (!AppSettings.smartFade.value || player.duration <= 0L) return maximum
+        return SmartFade.duration(maximum, player.duration, player.currentMediaItem?.mediaId,
+            if (next == C.INDEX_UNSET) null else player.getMediaItemAt(next).mediaId)
+    }
+
     /** When the current track is scheduled to begin its manual crossfade, or null if off. */
     fun plannedTransitionFor(mediaId: String): Long? {
         val crossfadeMs = AppSettings.crossfadeSeconds.value * 1_000L
@@ -108,11 +116,13 @@ class CrossfadeController(
         val player = runCatching { active() }.getOrNull() ?: return null
         if (player.currentMediaItem?.mediaId != mediaId) return null
         val duration = player.duration
-        if (duration == C.TIME_UNSET || duration <= crossfadeMs) return null
-        return duration - crossfadeMs
+        val actual = if (phase == Phase.ARMING) fadeDurationMs else overlap(player, crossfadeMs)
+        if (duration == C.TIME_UNSET || duration <= actual || actual <= 0) return null
+        return duration - actual
     }
 
     fun release() {
+        SmartFade.observe(null)
         pollJob?.cancel()
         pollJob = null
         watchedPlayer?.removeListener(listener)
@@ -132,6 +142,9 @@ class CrossfadeController(
 
     private fun tick() {
         val current = runCatching { active() }.getOrNull() ?: return
+        SmartFade.observe(if (AppSettings.smartFade.value && current.isPlaying &&
+            !BitPerfectOutput.ready.value && !ListenTogether.state.value.inParty)
+            current.currentMediaItem?.mediaId else null)
         when (phase) {
             Phase.IDLE -> considerCrossfade(current)
             Phase.ARMING -> tickArming(current)
@@ -152,7 +165,9 @@ class CrossfadeController(
         if (!nextStreamReady(nextItem)) return
 
         val durationMs = current.duration
-        val crossfadeMs = seconds * 1_000L
+        if (durationMs == C.TIME_UNSET || durationMs - current.currentPosition > seconds * 1000L + ARM_LEAD_MS) return
+        val crossfadeMs = overlap(current, seconds * 1_000L)
+        if (crossfadeMs <= 0) return
         if (durationMs == C.TIME_UNSET || durationMs <= crossfadeMs + 1_000L) return
         val remainingMs = durationMs - current.currentPosition
         if (remainingMs > crossfadeMs + ARM_LEAD_MS || remainingMs <= 0L) return
@@ -172,6 +187,7 @@ class CrossfadeController(
         armedMediaId = nextItem.mediaId
         armedNextIndex = nextIndex
         fadeDurationMs = durationMs
+        fadeBias = if (AppSettings.smartFade.value) SmartFade.bias(outgoing.currentMediaItem?.mediaId, nextItem.mediaId) else 0f
         phase = Phase.ARMING
 
         onArmIncoming(nextItem, afterNextId)
@@ -198,6 +214,10 @@ class CrossfadeController(
             return cancelTransition()
         }
         if (remainingMs <= fadeDurationMs && incoming.playbackState == Player.STATE_READY) {
+            if (AppSettings.smartFade.value) {
+                fadeDurationMs = (remainingMs / outgoing.playbackParameters.speed.coerceAtLeast(0.1f))
+                    .toLong().coerceIn(1L, AppSettings.crossfadeSeconds.value * 1000L)
+            }
             fadeStartMs = SystemClock.elapsedRealtime()
             phase = Phase.FADING
             incoming.volume = 0f
@@ -215,7 +235,7 @@ class CrossfadeController(
         }
         val elapsed = (SystemClock.elapsedRealtime() - fadeStartMs).coerceAtLeast(0L)
         val t = (elapsed.toFloat() / fadeDurationMs.coerceAtLeast(1L)).coerceIn(0f, 1f)
-        val angle = t * (PI / 2.0)
+        val angle = crossfadeAngle(t, fadeBias)
         val inGain = sin(angle).toFloat()
         val outGain = cos(angle).toFloat()
         incoming.volume = inGain
@@ -282,3 +302,6 @@ class CrossfadeController(
         const val ARM_LEAD_MS = 2_500L
     }
 }
+
+internal fun crossfadeAngle(t: Float, bias: Float): Double =
+    SmartFade.progress(t.coerceIn(0f, 1f), bias) * (PI / 2.0)

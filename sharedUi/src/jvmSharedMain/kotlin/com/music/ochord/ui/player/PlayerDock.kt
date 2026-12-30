@@ -9,147 +9,132 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.layer.GraphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
+import kotlin.math.sqrt
 
-/**
- * The mini player the expanded player docks into, for a host that has one.
- *
- * Opening and closing the player is one movement on screen: the sheet's
- * artwork travels between its own place and the mini player's cover while the
- * rest of the player fades — see the sleeve in [NowPlayingScreen]. The two are
- * in different windows on a phone (the player is a modal sheet over the page),
- * so nothing here is shared layout; it is the two ends of the movement, each
- * reported by the side that owns it, and met in screen coordinates.
- *
- * Read in layout and draw only. Nothing in it is worth a recomposition: a
- * frame of the sheet's travel moves the artwork and re-tints a layer, and that
- * is all it does.
- */
+/** Both ends live in the activity's root. Only placement can change the destination. */
 @Stable
 class PlayerDock {
-    /**
-     * The mini player's cover, as last laid out. Held as coordinates rather than
-     * as a rect, and only turned into one when the player asks: the bar moves
-     * on every scroll that folds it, and working out a screen position for each
-     * of those frames would be paid for by a player that isn't open.
-     */
-    private var miniArt: LayoutCoordinates? = null
-    private var miniArtCorner: Dp = 8.dp
-    /**
-     * Last resting screen rect of the mini player's cover (sampled while the
-     * player sheet is closed), so the artwork morph flies straight to the
-     * final stationary slot instead of chasing the bar's slide-in animation.
-     */
-    private var restingMiniArtRect: Rect? = null
-
-    /**
-     * How far the player sheet sits below fully open, in pixels. Set by the
-     * host while the sheet is up, null while it is not. `NaN` before the sheet
-     * has been laid out.
-     */
-    var sheetOffset: (() -> Float)? by mutableStateOf(null)
-
-    /** How far the sheet travels from fully open to gone, in pixels. */
-    var sheetTravel by mutableFloatStateOf(0f)
-
-    /**
-     * Whether the player on screen takes part. Only its portrait shape does —
-     * a landscape player has no sleeve that could become a cover, and keeps
-     * the plain slide.
-     */
+    var progress by mutableFloatStateOf(0f)
     var attached by mutableStateOf(false)
         internal set
 
-    /** Reported by the mini player's cover whenever it is placed. */
-    fun reportMiniArt(coordinates: LayoutCoordinates, corner: Dp) {
-        miniArt = coordinates
-        miniArtCorner = corner
-        if (openFraction() <= 0.005f && coordinates.isAttached) {
-            val size = coordinates.size.toSize()
-            if (size.width > 0f && size.height > 0f) {
-                restingMiniArtRect = Rect(
-                    coordinates.localToScreen(Offset.Zero),
-                    coordinates.localToScreen(Offset(size.width, size.height)),
-                )
-            }
+    private var pillOwner: LayoutCoordinates? = null
+    private var artOwner: LayoutCoordinates? = null
+    internal var pill by mutableStateOf<Rect?>(null)
+        private set
+    private var slot by mutableStateOf<Rect?>(null)
+    internal var cornerPx by mutableFloatStateOf(0f)
+        private set
+    internal val thumbnail by derivedStateOf {
+        val bar = pill
+        val rect = slot
+        if (bar == null || rect == null) null else fitThumbnail(bar, rect, cornerPx)
+    }
+
+    val thumbnailShift: Offset
+        get() {
+            val measured = slot ?: return Offset.Zero
+            val target = thumbnail ?: return Offset.Zero
+            return target.topLeft - measured.topLeft
+        }
+
+    internal var preview: GraphicsLayer? = null
+        private set
+
+    private fun LayoutCoordinates.rootRect() = Rect(localToRoot(Offset.Zero), size.toSize())
+
+    fun reportPill(coordinates: LayoutCoordinates) {
+        pillOwner = coordinates
+        pill = coordinates.rootRect()
+    }
+
+    fun releasePill(coordinates: LayoutCoordinates) {
+        if (pillOwner === coordinates) {
+            pillOwner = null
+            pill = null
         }
     }
 
-    /** From the cover leaving composition, so a stale rect is never flown to. */
+    fun reportMiniArt(coordinates: LayoutCoordinates, radiusPx: Float, layer: GraphicsLayer) {
+        artOwner = coordinates
+        slot = coordinates.rootRect()
+        cornerPx = radiusPx
+        preview = layer
+    }
+
     fun releaseMiniArt(coordinates: LayoutCoordinates) {
-        if (miniArt === coordinates) {
-            miniArt = null
-            restingMiniArtRect = null
+        if (artOwner === coordinates) {
+            artOwner = null
+            slot = null
+            preview = null
         }
     }
 
-    internal fun hasMiniArt(): Boolean = miniArt?.isAttached == true || restingMiniArtRect != null
+    // Mapping a delta to the actual top-edge travel keeps the sheet under the finger.
+    fun travelPx(viewportHeight: Float): Float =
+        pill?.top?.takeIf { it > 0f } ?: viewportHeight.coerceAtLeast(1f)
 
-    /**
-     * Returns the stationary resting screen rect of the mini player's cover so
-     * expand/collapse morphing never chases the bar's simultaneous vertical
-     * slide-out / slide-in transform. Falls back to live coordinates if no
-     * resting sample has been captured yet.
-     */
-    internal fun miniArtOnScreen(): Rect? {
-        val open = openFraction()
-        val coordinates = miniArt?.takeIf { it.isAttached }
-        if (open <= 0.005f && coordinates != null) {
-            val size = coordinates.size.toSize()
-            if (size.width > 0f && size.height > 0f) {
-                val rect = Rect(
-                    coordinates.localToScreen(Offset.Zero),
-                    coordinates.localToScreen(Offset(size.width, size.height)),
-                )
-                restingMiniArtRect = rect
-                return rect
-            }
-        }
-        restingMiniArtRect?.let { return it }
-        coordinates ?: return null
-        val size = coordinates.size.toSize()
-        return Rect(
-            coordinates.localToScreen(Offset.Zero),
-            coordinates.localToScreen(Offset(size.width, size.height)),
-        )
-    }
+    fun openFraction() = if (attached) progress else 0f
 
-    internal fun miniArtCorner(): Dp = miniArtCorner
-
-    /** The sheet's offset this frame, or null with no sheet laid out. */
-    internal fun offset(): Float? = sheetOffset?.invoke()?.takeUnless { it.isNaN() }
-
-    /**
-     * 1 with the player fully open, 0 down on the mini player. 0 too while
-     * there is no sheet yet, which is where an opening player starts.
-     */
-    fun openFraction(): Float {
-        val travel = sheetTravel
-        val offset = offset() ?: return 0f
-        if (travel <= 0f) return 0f
-        return (1f - offset / travel).coerceIn(0f, 1f)
-    }
-
-    /**
-     * Whether the mini player's own cover should stand aside, because the
-     * player's is on its way to or from it. Not before the sheet has moved at
-     * all: the sheet's window can land a frame after the page's, and a cover
-     * hidden in that frame is a hole in the bar.
-     */
-    val coversMiniArt: Boolean
-        get() = coversMiniArtState.value
-
-    // Derived, so a reader hears about it twice a transition — when it flips
-    // — rather than on every frame of the sheet's travel. Read straight off
-    // the fraction, the cover's layer re-ran every frame of an open or a close,
-    // and every one of those invalidated the page's whole window behind the
-    // player: a full redraw, liquid glass and all, for a cover that hadn't
-    // changed.
-    private val coversMiniArtState = derivedStateOf { attached && openFraction() > 0f }
+    private val inFlight = derivedStateOf { openFraction() > 0f }
+    val coversMiniArt: Boolean get() = inFlight.value
 }
 
-/** The [PlayerDock] around the player, if its host has a mini player to dock into. */
 val LocalPlayerDock = staticCompositionLocalOf<PlayerDock?> { null }
+
+// The optional content-position slider can put a thumbnail inside a pill's
+// curved end. Move only invalid placements to the closest fully visible point.
+// Apply the same correction to the idle cover and the moving endpoint.
+internal fun fitThumbnail(pill: Rect, slot: Rect, corner: Float): Rect {
+    val y = slot.top.coerceIn(pill.top, maxOf(pill.top, pill.bottom - slot.height))
+    val radius = minOf(pill.height, pill.width) * .5f
+    val inner = (radius - corner).coerceAtLeast(0f)
+    val gap = minOf(y - pill.top, pill.bottom - y - slot.height)
+    val dy = (inner - gap).coerceAtLeast(0f)
+    val inset = inner - sqrt((inner*inner - dy*dy).coerceAtLeast(0f))
+    val left = pill.left + inset
+    val right = pill.right - inset - slot.width
+    val x = slot.left.coerceIn(left, maxOf(left, right))
+    return if (x == slot.left && y == slot.top) slot else Rect(Offset(x, y), slot.size)
+}
+
+/** A single viewport-space transform. Never round the sheet and sleeve independently. */
+internal class DockGeometry {
+    var sheet = Rect.Zero
+        private set
+    var art = Rect.Zero
+        private set
+    var sheetRadius = 0f
+        private set
+    var artRadius = 0f
+        private set
+
+    fun update(
+        p: Float, viewport: Size, pill: Rect, thumb: Rect, expanded: Rect,
+        thumbCorner: Float, expandedCorner: Float,
+    ) {
+        sheet = lerp(pill, Rect(Offset.Zero, viewport), p)
+        art = lerp(thumb, expanded, p)
+        sheetRadius = minOf(pill.width, pill.height) * .5f * (1f - p)
+        artRadius = (thumbCorner + (expandedCorner - thumbCorner) * p)
+            .coerceIn(0f, minOf(art.width, art.height) * .5f)
+    }
+}
+
+internal fun dockSmoothStep(x: Float): Float {
+    val t = x.coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+internal fun dockOverlayAlpha(p: Float) = p * (2f - p)
+internal fun dockControlsAlpha(p: Float) = dockSmoothStep((p - .35f) / .5f)
+fun miniControlsAlpha(p: Float) = dockSmoothStep(1f - p / .35f)
+
+// Draw from above the resting position. The artwork always uses the unshifted slot.
+fun miniBarOffset(reveal: Float, height: Float) = -.5f * height * (1f - reveal.coerceIn(0f, 1f))
+fun barReveal(open: Float) = 1f - open.coerceIn(0f, 1f)

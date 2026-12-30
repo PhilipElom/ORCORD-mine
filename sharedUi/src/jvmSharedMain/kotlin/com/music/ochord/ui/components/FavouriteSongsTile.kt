@@ -2,7 +2,6 @@ package com.music.ochord.ui.components
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,7 +15,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Fill
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -51,9 +49,8 @@ fun displayFavouriteSongsTitle(browseId: String?, title: String): String =
         title
     }
 
-private val FavouriteStarRed = Color(0xFFFA2D48)
-private val FavouriteLightSurface = Color(0xFFF2F2F7)
-private val FavouriteDarkSurface = Color(0xFF2C2C2E)
+val FavouriteStarRed = Color(0xFFFA2D48)
+private val FavouriteLightSurface = Color(0xFFE7E9EF)
 
 /**
  * Rounded-square light surface (dark-adapted in dark mode) containing a
@@ -65,9 +62,8 @@ fun FavouriteSongsTile(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(12.dp),
     starFraction: Float = 0.56f,
-    darkTheme: Boolean = MaterialTheme.colorScheme.background.luminance() < 0.5f,
 ) {
-    val surface = if (darkTheme) FavouriteDarkSurface else FavouriteLightSurface
+    val surface = FavouriteLightSurface
     Box(
         modifier = modifier
             .clip(shape)

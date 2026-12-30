@@ -102,6 +102,7 @@ fun rememberArtworkPalette(
      */
     artPx: Int = CARD_ART_PX,
     keyColors: ArtworkKeyColors? = null,
+    album: Boolean = false,
 ): ArtworkPalette {
     val scheme = MaterialTheme.colorScheme
     // Always asked, so the composable call is unconditional; handed nothing to
@@ -113,7 +114,10 @@ fun rememberArtworkPalette(
     // front of a surface that could already be right.
     val knownUpFront = remember(imageUrl) { decoded != null }
 
-    val target = seed?.toPalette(dark) ?: ArtworkPalette(
+    val target = remember(seed, dark, album) {
+        if (album && seed != null) albumPalette(seed.dominant, seed.edge)
+        else seed?.toPalette(dark)
+    } ?: ArtworkPalette(
         background = scheme.background,
         wash = scheme.background,
         elevated = scheme.surfaceVariant,
@@ -123,7 +127,7 @@ fun rememberArtworkPalette(
         divider = scheme.outline,
     )
 
-    val spec: AnimationSpec<Color> = if (knownUpFront) {
+    val spec: AnimationSpec<Color> = if (album || knownUpFront) {
         snap()
     } else {
         tween(TINT_FADE_MS)
@@ -139,6 +143,16 @@ fun rememberArtworkPalette(
         ).value,
         divider = animateColorAsState(target.divider, spec, label = "tintDivider").value,
     )
+}
+
+/** The app theme needs a single stable accent per track. Animating the whole
+ * palette here would invalidate every themed screen on every transition frame. */
+@Composable
+fun rememberTrackAccent(imageUrl: String?): Color? {
+    if (imageUrl == null) return null
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val seed = rememberArtworkSeed(imageUrl, CARD_ART_PX)
+    return remember(seed, dark) { seed?.toPalette(dark)?.accent }
 }
 
 /**
@@ -419,3 +433,17 @@ private fun Color.withHsl(
 
 /** Perceived brightness, used only to tell a dark theme from a light one. */
 private fun Color.luminance(): Float = ColorUtils.calculateLuminance(toArgb()).toFloat()
+
+// The lower band joins the image to the list. Keep pale covers pale and dark
+// covers dark even when the app theme is the opposite.
+internal fun albumPalette(dominant: Color, edge: Color): ArtworkPalette {
+    val base = androidx.compose.ui.graphics.lerp(dominant, edge, .65f)
+    val dark = relativeLuminance(base.toArgb()) < .179f
+    val paper = if (dark) Color.Black else Color.White
+    val ink = if (dark) Color.White else Color.Black
+    val bg = androidx.compose.ui.graphics.lerp(base, paper, if (dark) .16f else .19f)
+    fun tone(amount: Float) = androidx.compose.ui.graphics.lerp(bg, ink, amount)
+    return ArtworkPalette(background = bg, wash = bg, elevated = tone(.10f),
+        accent = tone(.91f), onBackground = ink, onBackgroundVariant = tone(.81f),
+        divider = ink.copy(alpha = .12f))
+}

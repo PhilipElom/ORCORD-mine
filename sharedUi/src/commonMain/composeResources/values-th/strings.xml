@@ -18,10 +18,6 @@
     <string name="autoplay_queue_description">เพลงที่คล้ายกัน เลือกไว้ให้เล่นต่อไป</string>
     <string name="bit_depth">%1$d บิต</string>
     <string name="cancel">ยกเลิก</string>
-    <string name="cast">Cast</string>
-    <string name="cast_casting">Casting</string>
-    <string name="cast_connecting">Connecting…</string>
-    <string name="cast_row_subtitle">Chromecast and Google Cast speakers</string>
     <string name="channel_count">%1$d ช่อง</string>
     <string name="choose_lyrics_provider">เลือกผู้ให้บริการเนื้อเพลง</string>
     <string name="clear">ล้าง</string>
@@ -183,7 +179,6 @@
     <string name="shelf_from_your_library">From your library</string>
     <string name="shelf_hits_today">Hits today</string>
     <string name="shelf_listen_again">Listen again</string>
-    <string name="speed_dial">สปีดไดอัล</string>
     <string name="shelf_mixed_for_you">Mixed for you</string>
     <string name="shelf_new_releases">New releases</string>
     <string name="shelf_quick_picks">Quick picks</string>
@@ -223,4 +218,12 @@
     <string name="mixes_yours">มิกซ์ของคุณ</string>
     <string name="mixes_none">ยังไม่มีมิกซ์ ฟังต่อไปแล้ว YouTube Music จะสร้างมิกซ์ให้คุณ</string>
     <string name="home_chip_empty">ตอนนี้ยังไม่มีอะไรที่นี่</string>
+    <string name="music_all">ทั้งหมด</string>
+    <string name="music_top_result">ผลลัพธ์ยอดนิยม</string>
+    <string name="music_songs">เพลง</string>
+    <string name="music_videos">วิดีโอ</string>
+    <string name="music_recently_added">เพิ่มล่าสุด</string>
+    <string name="music_find_collection">ค้นหาอัลบั้มหรือเพลย์ลิสต์</string>
+    <string name="music_find_playlist">ค้นหาเพลย์ลิสต์</string>
+    <string name="music_no_matches">ไม่พบผลลัพธ์สำหรับ “%1$s”</string>
 </resources>

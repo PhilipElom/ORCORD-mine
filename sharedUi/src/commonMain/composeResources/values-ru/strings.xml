@@ -18,10 +18,6 @@
     <string name="autoplay_queue_description">Похожая музыка, выбранная для воспроизведения следующей</string>
     <string name="bit_depth">%1$d-бит</string>
     <string name="cancel">Отмена</string>
-    <string name="cast">Cast</string>
-    <string name="cast_casting">Casting</string>
-    <string name="cast_connecting">Connecting…</string>
-    <string name="cast_row_subtitle">Chromecast and Google Cast speakers</string>
     <string name="channel_count">%1$d кан.</string>
     <string name="choose_lyrics_provider">Выбрать источник текстов</string>
     <string name="clear">Очистить</string>
@@ -183,7 +179,6 @@
     <string name="shelf_from_your_library">Из вашей медиатеки</string>
     <string name="shelf_hits_today">Хиты сегодняшнего дня</string>
     <string name="shelf_listen_again">Послушайте снова</string>
-    <string name="speed_dial">Быстрый набор</string>
     <string name="shelf_mixed_for_you">Миксы для вас</string>
     <string name="shelf_new_releases">Новинки</string>
     <string name="shelf_quick_picks">Быстрый выбор</string>
@@ -223,4 +218,12 @@
     <string name="mixes_yours">Ваши миксы</string>
     <string name="mixes_none">Миксов пока нет. Продолжайте слушать, и YouTube Music создаст их для вас.</string>
     <string name="home_chip_empty">Здесь пока ничего нет.</string>
+    <string name="music_all">Все</string>
+    <string name="music_top_result">Лучший результат</string>
+    <string name="music_songs">Песни</string>
+    <string name="music_videos">Видео</string>
+    <string name="music_recently_added">Недавно добавленные</string>
+    <string name="music_find_collection">Найти альбом или плейлист</string>
+    <string name="music_find_playlist">Найти плейлист</string>
+    <string name="music_no_matches">По запросу «%1$s» ничего не найдено</string>
 </resources>

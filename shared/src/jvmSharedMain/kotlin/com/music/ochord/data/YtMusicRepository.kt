@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap
 /** Suspend API over Innertube. Every call returns a Result so the UI can show a real error. */
 object YtMusicRepository {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
     private val moodGenreShelfCache = ConcurrentHashMap<String, List<HomeShelf>>()
     // Includes unchanged video fallbacks as well as successful matches. The
     // queue prefetcher asks before a track becomes current; remembering its
@@ -1015,10 +1015,11 @@ object YtMusicRepository {
      * turns those features off.
      */
     const val PLAYLISTS_SHELF = "Playlists"
+    const val ALBUMS_SHELF = "Albums"
 
     private val LIBRARY_FEEDS = listOf(
         PLAYLISTS_SHELF to LIBRARY_PLAYLISTS,
-        "Albums" to "FEmusic_liked_albums",
+        ALBUMS_SHELF to "FEmusic_liked_albums",
         "Artists" to "FEmusic_library_corpus_track_artists",
         "Subscriptions" to "FEmusic_library_corpus_artists",
         "Podcasts" to "FEmusic_library_non_music_audio_list",
@@ -1059,6 +1060,14 @@ object YtMusicRepository {
      */
     suspend fun releaseLibraryState(browseId: String): Result<LibraryState?> =
         call("library-state:$browseId") { InnertubeParser.parseLibraryState(Innertube.browse(browseId)) }
+
+    /** Some album headers expose the playlist only on Play or in the canonical URL. */
+    suspend fun albumLibraryId(browseId: String): Result<String?> =
+        call("album-library-id:$browseId") {
+            val response = Innertube.browse(browseId)
+            InnertubeParser.parseLibraryState(response)?.playlistId
+                ?: InnertubeParser.parseAlbumPlaylistId(response)
+        }
 
     suspend fun setSaved(playlistId: String, saved: Boolean): Result<Unit> =
         call("library:$playlistId") { Innertube.ratePlaylist(playlistId, saved) }

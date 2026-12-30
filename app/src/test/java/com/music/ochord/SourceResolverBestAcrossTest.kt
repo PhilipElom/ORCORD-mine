@@ -73,6 +73,20 @@ class SourceResolverBestAcrossTest {
     }
 
     @Test
+    fun directLosslessSkipsHigherRankWaitForVerifiedAnswer() = runBlocking {
+        val slow = FakeSource("p1", "Primary", 3000, StreamFormat(codec = "flac", bitDepth = 24, sampleRateHz = 96000))
+        val quick = FakeSource("p2", "Alternate", 20, StreamFormat(codec = "flac", bitDepth = 16, sampleRateHz = 44100))
+        val elapsed = measureTimeMillis {
+            val result = SourceResolver.bestAcross(
+                sources = listOf(slow, quick), target = target, request = StreamRequest.Lossless,
+                firstVerifiedLossless = true, higherRankGraceMs = 1800L,
+            )
+            assertEquals("p2", result?.first?.configId)
+        }
+        assertTrue("Unexpected wait of " + elapsed + "ms", elapsed < 1200L)
+    }
+
+    @Test
     fun directPathReturnsImmediatelyOnHighestRankedLossless() = runBlocking {
         val rank0 = FakeSource("r0", "Primary", delayMs = 30, format = StreamFormat(codec = "flac", bitDepth = 16, sampleRateHz = 44100))
         val rank1 = FakeSource("r1", "Slow", delayMs = 4_000, format = StreamFormat(codec = "flac", bitDepth = 24, sampleRateHz = 96000))

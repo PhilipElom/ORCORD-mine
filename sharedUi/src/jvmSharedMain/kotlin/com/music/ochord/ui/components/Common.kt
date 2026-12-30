@@ -77,7 +77,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -130,12 +129,15 @@ val LocalHomeGutter = compositionLocalOf { PAGE_GUTTER }
 fun homePageGutter(screenWidth: Dp): Dp =
     if (screenWidth >= WIDE_LAYOUT_WIDTH) HOME_TABLET_GUTTER else PAGE_GUTTER
 
-/**
- * Universal responsive grid column count across the app:
- * 3 columns on portrait/phone widths, 6 columns on landscape/tablet widths.
- */
-fun adaptiveGridColumns(availableWidth: Dp): Int =
-    if (availableWidth >= WIDE_LAYOUT_WIDTH) 6 else 3
+/** Keep 3 and 6 columns at typical phone and tablet sizes. Let narrow
+ * windows and square foldables step through intermediate sizes. */
+fun adaptiveGridColumns(availableWidth: Dp): Int = when {
+    availableWidth < 258.dp -> 2
+    availableWidth < 450.dp -> 3
+    availableWidth < 550.dp -> 4
+    availableWidth < 640.dp -> 5
+    else -> 6
+}
 
 /**
  * The inset the floating chrome sits at: the mini player, the tab bar and the
@@ -903,6 +905,7 @@ fun SignInBanner(
      * under a scroll, or under the player where nobody sees it.
      */
     motion: Boolean = true,
+    home: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -920,7 +923,21 @@ fun SignInBanner(
     ) {
         // A card is a few hundred dp the reader is looking straight at, which
         // is the case the mesh lets keep moving — see its `continuous` note.
-        MeshGradientBackground(
+        if (home) Canvas(Modifier.matchParentSize()) {
+            drawRect(androidx.compose.ui.graphics.Brush.linearGradient(
+                listOf(Color(0xFF15152F), Color(0xFF48347B), Color(0xFFE97785))))
+            val center = Offset(size.width * .97f, size.height * .44f)
+            val radius = minOf(size.height * .74f, size.width * .33f)
+            drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(
+                listOf(Color(0xFF151529), Color(0xFF626080), Color(0xFF151529),
+                    Color(0xFF302542), Color(0xFF81739A), Color(0xFF151529)),center),radius,center)
+            repeat(32) { i ->
+                drawCircle(Color.White.copy(alpha=.14f),radius*(.31f+.021f*i),center,
+                    style=androidx.compose.ui.graphics.drawscope.Stroke(.45.dp.toPx()))
+            }
+            drawCircle(Color(0xFFFFAA91),radius*.278f,center)
+            drawCircle(Color(0xFF241B39),radius*.038f,center)
+        } else MeshGradientBackground(
             palette = cyclingMeshPalette(WelcomeMeshPalettes, running = motion),
             modifier = Modifier.matchParentSize(),
             continuous = true,
@@ -930,7 +947,13 @@ fun SignInBanner(
             colorFadeMillis = MESH_CYCLE_MILLIS,
         )
         Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 18.dp)) {
+            if (home) {
+                Text("OCHORD", color=Color.White.copy(alpha=.82f),fontSize=11.sp,
+                    letterSpacing=2.sp,fontWeight=FontWeight.Bold)
+                Spacer(Modifier.height(6.dp))
+            }
             Text(
+                modifier = if (home) Modifier.fillMaxWidth(.68f) else Modifier,
                 text = stringResource(Res.string.sign_in_youtube_music),
                 style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.W800,
@@ -983,7 +1006,7 @@ fun MessageState(
             textAlign = TextAlign.Center,
         )
         if (actionLabel != null && onAction != null) {
-            Button(onClick = onAction) { Text(actionLabel) }
+            OchordButton(onClick = onAction) { Text(actionLabel) }
         }
     }
 }

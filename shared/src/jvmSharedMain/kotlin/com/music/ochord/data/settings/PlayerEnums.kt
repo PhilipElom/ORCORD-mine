@@ -37,67 +37,41 @@ enum class MiniPlayerArtStyle(val label: String) {
     SOFT_PILL("Capsule"),
 }
 
-/** What the phone's main player stands on, below the artwork (20 distinct themes). */
-enum class PlayerTheme {
-    /** Original seam-anchored artwork mesh, smooth bilinear blending. */
-    DEFAULT,
+/**
+ * The 10 player backdrop themes:
+ * - 3 kept from OCHORD v2.0: Cinematic, Powerful, Spectrum.
+ * - 7 pulled from OCHORD v1.1: Artwork Mesh, Ambient Blobs, Blurred Cover,
+ *   Apple Dynamic, Dominant Wash, Light Adaptive, Vibrant Vivid.
+ */
+enum class PlayerTheme(
+    val title: String,
+    val detail: String,
+    val light: Float,
+    val chroma: Float,
+    val depth: Float,
+    val blend: Float,
+    val tilt: Float? = null,
+) {
+    DEFAULT("Artwork Mesh", "Classic smooth seam-anchored mesh from the cover art", .55f, 1f, .33f, .45f),
+    LEGACY("Ambient Blobs", "Classic four soft drifting colour blobs behind the player", .55f, 1f, .33f, .45f),
+    SIMPLE("Blurred Cover", "Classic blurred cover art with a clean dark scrim", .55f, 1f, .33f, .45f),
+    APPLE_DYNAMIC("Apple Dynamic", "Clean multi-angle dynamic colour gradient matching the cover", .55f, 1f, .33f, .45f),
+    DOMINANT_WASH("Dominant Wash", "Smooth plain-colour gradient from the cover's dominant colour", .55f, 1f, .33f, .45f),
+    LIGHT_ADAPTIVE("Light Adaptive", "Soft luminous gradient adapted from the cover's lighter tones", .79f, .68f, .40f, .25f),
+    VIBRANT_VIVID("Vibrant Vivid", "Richer, brighter smooth gradient keeping natural colour balance", .58f, 1.27f, .37f, .15f),
+    CINEMA_VIGNETTE("Cinematic", "Wide tonal range fading into shadow", .50f, 1.12f, .13f, .70f),
+    RADIAL_SPOTLIGHT("Powerful", "Strong contrast and rich midtones", .46f, 1.32f, .19f, .18f),
+    SPECTRUM("Spectrum", "The most colourful parts against quieter shades", .71f, 2.1f, .32f, .6f, 0.31f);
 
-    /** Original four soft drifting colour blobs behind the player. */
-    LEGACY,
-
-    /** Original gently blurred cover across the whole screen. */
-    SIMPLE,
-
-    /** Apple Music–style multi-angle smooth dynamic gradient adapting to the cover. */
-    APPLE_DYNAMIC,
-
-    /** Clean vertical gradient from the cover's dominant colour into a deeper shade. */
-    DOMINANT_WASH,
-
-    /** Deep dark backdrop subtly tinted by the cover's overall/dominant colour. */
-    DARK_ADAPTIVE,
-
-    /** Soft, airy light-toned plain gradient from the cover's lighter hue. */
-    LIGHT_ADAPTIVE,
-
-    /** Angled diagonal two-tone blend from primary dominant to secondary colour. */
-    DUAL_ANGLE,
-
-    /** Smooth left-to-right horizontal blend across cover colours. */
-    HORIZONTAL_SWEEP,
-
-    /** Opposite diagonal blend from bottom-left secondary to top-right dominant. */
-    OPPOSITE_DIAGONAL,
-
-    /** Soft radial halo centered behind the artwork fading outward. */
-    RADIAL_SPOTLIGHT,
-
-    /** Dual opposing corner glows over a balanced mid-tone cover base. */
-    DUAL_CORNER_GLOW,
-
-    /** Bright cover bloom anchored at the top edge easing downward. */
-    TOP_BLOOM,
-
-    /** Lifted colour bloom rising softly from the bottom edge. */
-    BOTTOM_BLOOM,
-
-    /** Silky three-colour transition across top, dominant, and bottom tones. */
-    SOFT_TRI_TONE,
-
-    /** Balanced mid-screen horizon shift between upper and lower cover tones. */
-    HORIZON_SPLIT,
-
-    /** Brighter, richer adaptive gradient with balanced saturation. */
-    VIBRANT_VIVID,
-
-    /** Softly warmed golden-shifted sunset wash derived from the cover. */
-    WARM_SUNSET,
-
-    /** Calm, subtly cooled deep fade from mid cover tones. */
-    COOL_DEEP_FADE,
-
-    /** Clean luminous center surrounded by a soft cinematic vignette. */
-    CINEMA_VIGNETTE,
+    companion object {
+        fun restore(name: String?) = entries.firstOrNull { it.name == name } ?: when (name) {
+            "SOFT_TRI_TONE", "SKY", "DAWN" -> LIGHT_ADAPTIVE
+            "DUAL_CORNER_GLOW", "TOP_BLOOM", "BOTTOM_BLOOM", "WARM_SUNSET" -> RADIAL_SPOTLIGHT
+            "DARK_ADAPTIVE", "MONO", "COOL_DEEP_FADE" -> CINEMA_VIGNETTE
+            "AURORA", "PRISM", "FLARE", "SUNBURST", "BLOOM", "HALO", "TIDE", "HORIZON_SPLIT" -> SPECTRUM
+            else -> APPLE_DYNAMIC
+        }
+    }
 }
 
 /** The surface that was last open inside the expanded player. */

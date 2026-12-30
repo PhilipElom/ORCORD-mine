@@ -18,10 +18,6 @@
     <string name="autoplay_queue_description">Nhạc tương tự, được chọn để phát tiếp theo</string>
     <string name="bit_depth">%1$d-bit</string>
     <string name="cancel">Hủy</string>
-    <string name="cast">Cast</string>
-    <string name="cast_casting">Casting</string>
-    <string name="cast_connecting">Connecting…</string>
-    <string name="cast_row_subtitle">Chromecast and Google Cast speakers</string>
     <string name="channel_count">%1$d kênh</string>
     <string name="choose_lyrics_provider">Chọn nguồn lời bài hát</string>
     <string name="clear">Xóa</string>
@@ -183,7 +179,6 @@
     <string name="shelf_from_your_library">Từ thư viện của bạn</string>
     <string name="shelf_hits_today">Bản hit hôm nay</string>
     <string name="shelf_listen_again">Nghe lại</string>
-    <string name="speed_dial">Quay số nhanh</string>
     <string name="shelf_mixed_for_you">Dành riêng cho bạn</string>
     <string name="shelf_new_releases">Bản phát hành mới</string>
     <string name="shelf_quick_picks">Lựa chọn nhanh</string>
@@ -223,4 +218,12 @@
     <string name="mixes_yours">Mix của bạn</string>
     <string name="mixes_none">Chưa có mix nào. Hãy tiếp tục nghe và YouTube Music sẽ tạo mix cho bạn.</string>
     <string name="home_chip_empty">Hiện chưa có gì ở đây.</string>
+    <string name="music_all">Tất cả</string>
+    <string name="music_top_result">Kết quả hàng đầu</string>
+    <string name="music_songs">Bài hát</string>
+    <string name="music_videos">Video</string>
+    <string name="music_recently_added">Đã thêm gần đây</string>
+    <string name="music_find_collection">Tìm album hoặc danh sách phát</string>
+    <string name="music_find_playlist">Tìm danh sách phát</string>
+    <string name="music_no_matches">Không có kết quả cho “%1$s”</string>
 </resources>

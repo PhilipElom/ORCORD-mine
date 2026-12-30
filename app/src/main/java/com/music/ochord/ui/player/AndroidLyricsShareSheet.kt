@@ -97,6 +97,7 @@ internal fun AndroidLyricsShareSheet(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val scope = rememberCoroutineScope()
     val haptics = rememberHaptics()
 
@@ -398,7 +399,7 @@ internal fun AndroidLyricsShareSheet(
                                     saved = false
                                 } else {
                                     context.startActivity(
-                                        Intent.createChooser(send, context.getString(R.string.share_your_lyrics)),
+                                        Intent.createChooser(send, uiResources.getString(R.string.share_your_lyrics)),
                                     )
                                 }
                             }
@@ -521,4 +522,4 @@ private val PREVIEW_BLUR = 10.dp
 
 /** One fill for the sheet's plain controls: the story button, Save and the logo row. */
 private val PlainFill = Color.White.copy(alpha = 0.10f)
-private const val LYRICS_FILE_PREFIX = "bitchord-lyrics"
+private const val LYRICS_FILE_PREFIX = "ochord-lyrics"

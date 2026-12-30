@@ -1,5 +1,7 @@
 package com.music.ochord.ui.screens
 
+import com.music.ochord.ui.components.OchordTextButton
+
 import com.music.ochord.ui.icons.SfIcons
 import android.content.Intent
 import android.text.format.DateFormat
@@ -32,6 +34,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
@@ -51,7 +54,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.music.ochord.ui.components.IosSwitch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -142,6 +144,7 @@ fun ListenTogetherScreen(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val uiResources = androidx.compose.ui.platform.LocalResources.current
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
@@ -161,7 +164,7 @@ fun ListenTogetherScreen(
     // Hoisted so a sheet can be *animated* away rather than dropped out of the
     // composition, which is the only way one sheet can hand over to another:
     // see the invite that follows a create.
-    val sheetState = rememberModalBottomSheetState()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     /**
      * Hands the create sheet over to the invite sheet, with the party page
@@ -194,7 +197,7 @@ fun ListenTogetherScreen(
         state.code?.let { partyCode ->
             val message = inviteLinkFor(partyCode) +
                 System.lineSeparator() + System.lineSeparator() +
-                context.getString(R.string.listen_together_share_text, partyCode)
+                uiResources.getString(R.string.listen_together_share_text, partyCode)
             context.startActivity(
                 Intent.createChooser(
                     Intent(Intent.ACTION_SEND).apply {
@@ -301,7 +304,7 @@ fun ListenTogetherScreen(
                 )
             },
             confirmButton = {
-                TextButton(
+                OchordTextButton(
                     onClick = {
                         val toJoin = codeToJoin
                         val toSet = serverToSet
@@ -321,7 +324,7 @@ fun ListenTogetherScreen(
                 }
             },
             dismissButton = {
-                TextButton(
+                OchordTextButton(
                     onClick = {
                         pendingServerSwitchInvite = null
                         onInviteHandled()
@@ -330,7 +333,7 @@ fun ListenTogetherScreen(
                     Text(stringResource(R.string.cancel))
                 }
             },
-            containerColor = MaterialTheme.colorScheme.surface,
+            modifier = com.music.ochord.ui.components.modalGlass(), containerColor = androidx.compose.ui.graphics.Color.Transparent,
         )
     }
 
@@ -344,120 +347,132 @@ fun ListenTogetherScreen(
                 failure = null
             },
             sheetState = sheetState,
-            containerColor = MaterialTheme.colorScheme.background,
+            // Keep the outer sheet unclipped. Material translates it from the top
+            // of the window, so a clip here can mask all of the translated body.
+            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = .95f),
+            dragHandle = null,
         ) {
-            when (open) {
-                PartySheet.Create -> CreatePartySheet(
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
-                        nickname = it.take(80)
-                        ListenTogether.setNickname(nickname)
-                    },
-                    maxMembers = maxMembers,
-                    onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onCreate = {
-                        busy = true
-                        failure = null
-                        scope.launch {
-                            failure = ListenTogether.createParty(nickname, maxMembers)
-                                .exceptionOrNull()?.message
-                            busy = false
-                            if (failure == null) showInviteAfterCreate()
-                        }
-                    },
-                )
-
-                PartySheet.JoinCode -> JoinPartySheet(
-                    code = codeInput,
-                    onCodeChange = { typed ->
-                        codeInput = typed.filter(Char::isLetterOrDigit)
-                            .uppercase()
-                            .take(ListenTogether.CODE_LENGTH)
-                        // Typing is the retry. Keeping "no party with that
-                        // code" on screen while the code is being corrected
-                        // makes it read as a verdict on what is there now.
-                        failure = null
-                    },
-                    busy = busy,
-                    enabled = signedIn && ListenTogether.hasServer,
-                    error = failure,
-                    onSubmit = { openPartyPreview(codeInput, null) },
-                )
-
-                is PartySheet.Confirm -> JoinConfirmSheet(
-                    preview = open.preview,
-                    avatarUrl = ListenTogether.myAvatarUrl(),
-                    nickname = nickname,
-                    onNicknameChange = {
-                        nickname = it.take(80)
-                        ListenTogether.setNickname(nickname)
-                    },
-                    busy = busy,
-                    error = failure,
-                    onDismiss = {
-                        sheet = null
-                        failure = null
-                    },
-                    onJoin = {
-                        busy = true
-                        failure = null
-                        scope.launch {
-                            // A server named on the invite itself always wins,
-                            // whether this device is idle or already live: it
-                            // is the one place the target the preview came
-                            // from is actually known. Otherwise, already being
-                            // in a party means a switch, which keeps this
-                            // device where it is if the new party turns it
-                            // away.
-                            val problem = if (open.server != null || state.inParty) {
-                                val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
-                                when (
-                                    val switched = ListenTogether.switchPartyWithRecovery(
-                                        target,
-                                        open.preview.code,
-                                        nickname,
-                                    )
-                                ) {
-                                    is ListenTogether.SwitchPartyResult.Success -> null
-                                    is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
-                                        switched.targetError
-                                    is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
-                                        switched.targetError
-                                }
-                            } else {
-                                ListenTogether.joinParty(open.preview.code, nickname)
+            Column(
+                modifier = com.music.ochord.ui.components.modalGlass(true)
+                    .fillMaxWidth()
+                    .then(Modifier.imePadding())
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                androidx.compose.material3.BottomSheetDefaults.DragHandle()
+                when (open) {
+                    PartySheet.Create -> CreatePartySheet(
+                        avatarUrl = ListenTogether.myAvatarUrl(),
+                        nickname = nickname,
+                        onNicknameChange = {
+                            nickname = it.take(80)
+                            ListenTogether.setNickname(nickname)
+                        },
+                        maxMembers = maxMembers,
+                        onMaxMembersChange = { maxMembers = it.coerceIn(2, 10) },
+                        busy = busy,
+                        enabled = signedIn && ListenTogether.hasServer,
+                        error = failure,
+                        onCreate = {
+                            busy = true
+                            failure = null
+                            scope.launch {
+                                failure = ListenTogether.createParty(nickname, maxMembers)
                                     .exceptionOrNull()?.message
+                                busy = false
+                                if (failure == null) showInviteAfterCreate()
                             }
-                            failure = problem
-                            busy = false
-                            if (problem == null) {
-                                codeInput = ""
-                                sheet = null
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
 
-                PartySheet.Invite -> InviteSheet(
-                    code = state.code.orEmpty(),
-                    link = inviteLinkFor(state.code.orEmpty()),
-                    onShareLink = {
-                        sheet = null
-                        shareInvite()
-                    },
-                    onCopyCode = {
-                        clipboard.setText(AnnotatedString(state.code.orEmpty()))
-                        Toast.makeText(
-                            context,
-                            context.getString(R.string.copy_code),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                )
+                    PartySheet.JoinCode -> JoinPartySheet(
+                        code = codeInput,
+                        onCodeChange = { typed ->
+                            codeInput = typed.filter(Char::isLetterOrDigit)
+                                .uppercase()
+                                .take(ListenTogether.CODE_LENGTH)
+                            // Typing is the retry. Keeping "no party with that
+                            // code" on screen while the code is being corrected
+                            // makes it read as a verdict on what is there now.
+                            failure = null
+                        },
+                        busy = busy,
+                        enabled = signedIn && ListenTogether.hasServer,
+                        error = failure,
+                        onSubmit = { openPartyPreview(codeInput, null) },
+                    )
+
+                    is PartySheet.Confirm -> JoinConfirmSheet(
+                        preview = open.preview,
+                        avatarUrl = ListenTogether.myAvatarUrl(),
+                        nickname = nickname,
+                        onNicknameChange = {
+                            nickname = it.take(80)
+                            ListenTogether.setNickname(nickname)
+                        },
+                        busy = busy,
+                        error = failure,
+                        onDismiss = {
+                            sheet = null
+                            failure = null
+                        },
+                        onJoin = {
+                            busy = true
+                            failure = null
+                            scope.launch {
+                                // A server named on the invite itself always wins,
+                                // whether this device is idle or already live: it
+                                // is the one place the target the preview came
+                                // from is actually known. Otherwise, already being
+                                // in a party means a switch, which keeps this
+                                // device where it is if the new party turns it
+                                // away.
+                                val problem = if (open.server != null || state.inParty) {
+                                    val target = ListenTogether.resolveSwitchTarget(open.server, customServer)
+                                    when (
+                                        val switched = ListenTogether.switchPartyWithRecovery(
+                                            target,
+                                            open.preview.code,
+                                            nickname,
+                                        )
+                                    ) {
+                                        is ListenTogether.SwitchPartyResult.Success -> null
+                                        is ListenTogether.SwitchPartyResult.TargetFailedRecovered ->
+                                            switched.targetError
+                                        is ListenTogether.SwitchPartyResult.TargetFailedNoParty ->
+                                            switched.targetError
+                                    }
+                                } else {
+                                    ListenTogether.joinParty(open.preview.code, nickname)
+                                        .exceptionOrNull()?.message
+                                }
+                                failure = problem
+                                busy = false
+                                if (problem == null) {
+                                    codeInput = ""
+                                    sheet = null
+                                }
+                            }
+                        },
+                    )
+
+                    PartySheet.Invite -> InviteSheet(
+                        code = state.code.orEmpty(),
+                        link = inviteLinkFor(state.code.orEmpty()),
+                        onShareLink = {
+                            sheet = null
+                            shareInvite()
+                        },
+                        onCopyCode = {
+                            clipboard.setText(AnnotatedString(state.code.orEmpty()))
+                            Toast.makeText(
+                                context,
+                                uiResources.getString(R.string.copy_code),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        },
+                    )
+                }
             }
         }
     }
@@ -886,9 +901,9 @@ private fun InAParty(
                     )
                     Text(stringResource(R.string.listen_together_host_controls), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
+                OchordTextButton(onClick = { onSetCapacity(state.maxMembers - 1) }, enabled = state.maxMembers > maxOf(2, state.members.size)) { Text("−", color = MaterialTheme.colorScheme.onSurface) }
                 Text("${state.maxMembers}", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(28.dp), textAlign = TextAlign.Center)
-                TextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
+                OchordTextButton(onClick = { onSetCapacity(state.maxMembers + 1) }, enabled = state.maxMembers < 10) { Text("+", color = MaterialTheme.colorScheme.onSurface) }
             }
             RowDivider()
             SettingsRow(
@@ -1069,7 +1084,7 @@ private fun MemberRow(member: PartyMember, isYou: Boolean, canKick: Boolean = fa
             Spacer(Modifier.width(8.dp))
             Badge(stringResource(R.string.listen_together_host))
         } else if (canKick) {
-            TextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
+            OchordTextButton(onClick = onKick) { Text(stringResource(R.string.listen_together_remove)) }
         }
     }
 }

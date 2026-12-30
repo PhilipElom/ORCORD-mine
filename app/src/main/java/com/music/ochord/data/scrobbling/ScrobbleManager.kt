@@ -115,6 +115,7 @@ class ScrobbleManager(
     }
 
     private fun scrobbleSong(song: Song, durationSeconds: Int) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) return
         val scrobbleArtist = song.artist.forScrobble()
         scope.launch {
             // The listen is written to a durable queue before anything is sent:
@@ -137,6 +138,7 @@ class ScrobbleManager(
     }
 
     private fun updateNowPlaying(song: Song) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) return
         val scrobbleArtist = song.artist.forScrobble()
         scope.launch {
             LastFM

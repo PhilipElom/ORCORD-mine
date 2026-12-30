@@ -13,18 +13,18 @@ class UpdateAssetSelectionTest {
     private val release = Json.parseToJsonElement(
         """
         {"assets":[
-          {"name":"BitChord-v1.9.1.apk","browser_download_url":"https://x/universal","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
-          {"name":"BitChord-v1.9.1_arm64-v8a.apk","browser_download_url":"https://x/arm64","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70},
-          {"name":"BitChord-v1.9.1_armeabi-v7a.apk","browser_download_url":"https://x/arm","state":"uploaded","digest":"sha256:${"c".repeat(64)}","size":60},
-          {"name":"BitChordTV-v1.9.1.apk","browser_download_url":"https://x/tv","state":"uploaded","digest":"sha256:${"d".repeat(64)}","size":90}
+          {"name":"OCHORD-v1.9.1.apk","browser_download_url":"https://x/universal","state":"uploaded","digest":"sha256:${"a".repeat(64)}","size":100},
+          {"name":"OCHORD-v1.9.1_arm64-v8a.apk","browser_download_url":"https://x/arm64","state":"uploaded","digest":"sha256:${"b".repeat(64)}","size":70},
+          {"name":"OCHORD-v1.9.1_armeabi-v7a.apk","browser_download_url":"https://x/arm","state":"uploaded","digest":"sha256:${"c".repeat(64)}","size":60},
+          {"name":"OCHORDTV-v1.9.1.apk","browser_download_url":"https://x/tv","state":"uploaded","digest":"sha256:${"d".repeat(64)}","size":90}
         ]}
         """.trimIndent(),
     ).jsonObject
 
     @Test
     fun `the device ABI split wins over the universal APK`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a", "armeabi-v7a"), "BitChord-")
-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
+        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a", "armeabi-v7a"), "OCHORD-")
+        assertEquals("OCHORD-v1.9.1_arm64-v8a.apk", asset?.name)
         assertEquals("https://x/arm64", asset?.url)
         assertEquals("b".repeat(64), asset?.sha256)
         assertEquals(70L, asset?.size)
@@ -32,14 +32,14 @@ class UpdateAssetSelectionTest {
 
     @Test
     fun `the universal APK is the fallback when no ABI matches`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("x86_64"), "BitChord-")
-        assertEquals("BitChord-v1.9.1.apk", asset?.name)
+        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("x86_64"), "OCHORD-")
+        assertEquals("OCHORD-v1.9.1.apk", asset?.name)
     }
 
     @Test
     fun `the TV APK is never selected by the phone prefix`() {
-        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "BitChord-")
-        assertEquals("BitChord-v1.9.1_arm64-v8a.apk", asset?.name)
+        val asset = AppUpdateChecker.selectUpdateApk(release, listOf("arm64-v8a"), "OCHORD-")
+        assertEquals("OCHORD-v1.9.1_arm64-v8a.apk", asset?.name)
         assertNull(AppUpdateChecker.selectUpdateApk(release, emptyList(), "NoSuchPrefix-"))
     }
 
@@ -49,6 +49,19 @@ class UpdateAssetSelectionTest {
         // A dev build offered the release APK.
         assertEquals(false, AppUpdateChecker.isExpectedPackage("com.music.ochord", "com.dev.bitchord"))
         assertEquals(false, AppUpdateChecker.isExpectedPackage(null, "com.music.ochord"))
+    }
+
+    @Test
+    fun currentReleaseSplitsAndUniversal() {
+        val arm = "OCHORD-2.0-arm64-v8a.apk"
+        val intel = "OCHORD-2.0-x86_64.apk"
+        val universal = "OCHORD-2.0-universal.apk"
+        val assets = releases(listOf(arm, universal, intel)).first().jsonObject
+        fun select(abi: String) = AppUpdateChecker.selectUpdateApk(assets, listOf(abi), "OCHORD-")?.name
+        assertEquals(intel, select("x86_64"))
+        assertEquals(arm, select("arm64-v8a"))
+        assertEquals(universal, select("armeabi-v7a"))
+        assertNull(AppUpdateChecker.selectUpdateApk(releases(listOf(arm)).first().jsonObject, listOf("x86_64"), "OCHORD-"))
     }
 
     private fun apk(name: String) =
@@ -61,26 +74,26 @@ class UpdateAssetSelectionTest {
     @Test
     fun `TV skips a newer release that has no TV APK`() {
         val update = AppUpdateChecker.findTvUpdate(
-            releases(listOf("BitChord-v1.12.apk"), listOf("BitChord-v1.11.apk", "BitChordTV-v1.11.apk")),
+            releases(listOf("OCHORD-v1.12.apk"), listOf("OCHORD-v1.11.apk", "OCHORDTV-v1.11.apk")),
             listOf("arm64-v8a"),
-            "BitChordTV-",
+            "OCHORDTV-",
         )
         assertEquals("1.11", update?.version)
-        assertEquals("BitChordTV-v1.11.apk", update?.asset?.name)
+        assertEquals("OCHORDTV-v1.11.apk", update?.asset?.name)
     }
 
     @Test
     fun `TV version comes from the file name, not the release order`() {
         val update = AppUpdateChecker.findTvUpdate(
-            releases(listOf("BitChordTV-v1.9.apk"), listOf("BitChordTV-v1.10.1_arm64-v8a.apk")),
+            releases(listOf("OCHORDTV-v1.9.apk"), listOf("OCHORDTV-v1.10.1_arm64-v8a.apk")),
             listOf("arm64-v8a"),
-            "BitChordTV-",
+            "OCHORDTV-",
         )
         assertEquals("1.10.1", update?.version)
     }
 
     @Test
     fun `TV has nothing to offer when no release has a TV APK`() {
-        assertNull(AppUpdateChecker.findTvUpdate(releases(listOf("BitChord-v1.12.apk")), emptyList(), "BitChordTV-"))
+        assertNull(AppUpdateChecker.findTvUpdate(releases(listOf("OCHORD-v1.12.apk")), emptyList(), "OCHORDTV-"))
     }
 }

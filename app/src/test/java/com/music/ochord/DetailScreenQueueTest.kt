@@ -12,6 +12,22 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class DetailScreenQueueTest {
+    @Test fun blankSearchDoesNotReadTenThousandSongs() {
+        var reads = 0
+        val source = object : AbstractList<Song>() {
+            override val size = 10000
+            override fun get(index: Int): Song {
+                reads++
+                return testSong(index.toString())
+            }
+        }
+        val rows = source.matching(" ")
+        assertEquals(10000, rows.size)
+        assertEquals(0, reads)
+        assertEquals("9999", rows.last().value.videoId)
+        assertEquals(1, reads)
+    }
+
 
     private fun testSong(
         id: String,

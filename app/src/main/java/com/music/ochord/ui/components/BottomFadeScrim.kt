@@ -21,20 +21,6 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 
 /**
- * The strip the tab bar alone needs, above the gesture inset. Generous on
- * purpose: the ramp below spends most of its run at an alpha too low to see,
- * and that long invisible lead-in is what hides where the layer begins.
- */
-private val FADE_HEIGHT = 180.dp
-
-/**
- * Taller once the mini player is stacked on top of the tab bar — by the 56dp
- * the pill-shaped bar now stands, plus the 8dp gap above it and the run the
- * ramp wants over both.
- */
-private val FADE_HEIGHT_WITH_MINI_PLAYER = 254.dp
-
-/**
  * How many colour stops the ramp is cut into.
  *
  * A two-stop gradient is interpolated linearly in the shader, which is both the
@@ -67,7 +53,7 @@ private const val STOPS = 16
 @Composable
 fun BottomFadeScrim(
     modifier: Modifier = Modifier,
-    withMiniPlayer: Boolean = false,
+    controlsHeight: androidx.compose.ui.unit.Dp = 110.dp,
     /**
      * The colour to fade in — whatever the page is painting at the foot of the
      * screen. The theme's background on a tab, and on a detail page the tint
@@ -79,7 +65,7 @@ fun BottomFadeScrim(
     // added on rather than being part of the fade's own run.
     val inset = floatingBarInsets.asPaddingValues().calculateBottomPadding()
     val height by animateDpAsState(
-        targetValue = inset + if (withMiniPlayer) FADE_HEIGHT_WITH_MINI_PLAYER else FADE_HEIGHT,
+        targetValue = inset + controlsHeight + if (controlsHeight > 0.dp) 70.dp else 24.dp,
         // Matches the beat the mini player takes to appear, so the floor grows
         // with it instead of snapping ahead of it.
         animationSpec = tween(220),

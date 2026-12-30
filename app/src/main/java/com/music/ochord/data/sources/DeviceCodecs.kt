@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.data.sources
 
 import android.media.MediaCodecList
@@ -68,7 +70,7 @@ import java.util.Locale
  */
 object DeviceCodecs {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
 
     /**
      * E-AC-3 JOC, and the plain E-AC-3 core it degrades to. Either decoder is

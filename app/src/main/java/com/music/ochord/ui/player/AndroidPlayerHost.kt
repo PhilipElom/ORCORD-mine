@@ -1,7 +1,5 @@
 package com.music.ochord.ui.player
 
-import com.music.ochord.wear.WearBridge
-import com.music.ochord.connect.LanConnect
 import android.content.Context
 import android.database.ContentObserver
 import android.media.AudioManager
@@ -27,7 +25,6 @@ import com.music.ochord.playback.AudioOutputStatus
 import com.music.ochord.playback.AudioRouting
 import com.music.ochord.playback.audio.bitperfect.BitPerfectOutput
 import com.music.ochord.playback.audio.bitperfect.DacVolume
-import com.music.ochord.playback.cast.CastController
 import com.music.ochord.ui.components.backdrop.backdrops.SnapshotBackdrop
 import com.music.ochord.ui.components.backdrop.backdrops.rememberSnapshotBackdrop
 import com.music.ochord.ui.components.backdrop.backdrops.snapshotBackdropSource
@@ -68,6 +65,11 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showTotalDuration get() = AppSettings.showTotalDuration
         override val hideSongStatus get() = AppSettings.hideSongStatus
         override val showQueueHistory get() = AppSettings.showQueueHistory
+        override val sleeveMotion get() = AppSettings.sleeveMotion
+        override val readingMode get() = AppSettings.readingMode
+        override val wordGuide get() = AppSettings.wordGuide
+        override val artworkGestures get() = AppSettings.artworkGestures
+        override fun toggleVolumeBar() = AppSettings.setVolumeBarVisible(AppSettings.hideVolumeBar.value)
         override val hideVolumeBar get() = AppSettings.hideVolumeBar
         override val hidePlayerHandle get() = AppSettings.hidePlayerHandle
         override val hideStatusBar get() = AppSettings.hideStatusBarInPlayer
@@ -77,7 +79,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val lyricsOffsetMs get() = AppSettings.lyricsOffsetMs
         override val lyricsSourceOrder get() = AppSettings.lyricsSourceOrder
         override val meteredConnection get() = AppSettings.meteredConnection
-        override val streamCeilingOverride get() = AppSettings.streamCeilingOverride
         override val preferUsbDac get() = AppSettings.preferUsbDac
         override val disableSpotifyCanvas get() = AppSettings.disableSpotifyCanvas
         override val prioritizeSpotifyCanvas get() = AppSettings.effectivePrioritizeSpotifyCanvas
@@ -87,7 +88,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
         override val showBestPart get() = AppSettings.showBestPart
         override val showListenTogetherButton get() = AppSettings.showListenTogetherButton
         override val showAudioOutputButton get() = AppSettings.showAudioOutputButton
-        override val showCastButton get() = AppSettings.showCastButton
         override val spotifyCanvasAutoHide get() = AppSettings.effectiveSpotifyCanvasAutoHide
         override val syncedLyrics get() = AppSettings.syncedLyrics
         override val versionAlignmentInProgress get() = AppSettings.versionAlignmentInProgress
@@ -116,61 +116,18 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     // Lazy, all three: the player is not the first thing the process does, and
     // none of these objects should be woken for a launch that never opens it.
-    override val volume: SystemVolume by lazy { CastAwareVolume(MusicStreamVolume(app), scope) }
+    override val volume: SystemVolume by lazy { LocalOutputVolume(MusicStreamVolume(app), scope) }
 
     @Composable
     override fun rememberAudioOutputs(): List<AudioOutputDevice> {
-        val outputs = rememberAndroidAudioOutputs()
-        val cast by CastController.state.collectAsStateWithLifecycle()
-        val watch by WearBridge.watchOutput.collectAsStateWithLifecycle()
-        val pc by LanConnect.speakerPeer.collectAsStateWithLifecycle()
-        // While a receiver is the speaker no output of this phone is the one
-        // playing, so none of them is lit; the Cast, watch or PC row is.
-        return if (cast.casting || watch.active || pc != null) outputs.map { it.copy(isActive = false) } else outputs
+        return rememberAndroidAudioOutputs()
     }
 
     @Composable
     override fun rememberOutputPicker(onOpen: () -> Unit): () -> Unit = rememberAndroidOutputPicker(onOpen)
 
     override fun selectAudioOutput(id: Int?) {
-        // Picking an output of this phone is picking this phone: the receiver
-        // is let go of, and the music carries on here if it was playing.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = true)
         AudioRouting.select(id)
-        WearBridge.leaveWatchOutput()
-        LanConnect.leavePeer(resumeHere = true)
-    }
-
-    override val connectOutputs: StateFlow<List<ConnectOutputUi>> by lazy {
-        combine(LanConnect.peers, LanConnect.speakerPeer) { peers, speaker ->
-            peers.map { peer ->
-                ConnectOutputUi(
-                    id = peer.id,
-                    name = peer.name,
-                    form = peer.form,
-                    active = peer.id == speaker,
-                    playing = peer.state?.takeIf { it.active && it.playing && peer.id != speaker }?.track?.title,
-                )
-            }
-        }.stateIn(scope, SharingStarted.Eagerly, emptyList())
-    }
-
-    override fun selectConnectOutput(id: String) = LanConnect.selectPeer(id)
-
-    override val watchOutput: StateFlow<WatchOutputUi> by lazy {
-        WearBridge.watchOutput
-            .map { WatchOutputUi(available = it.available, name = it.name, active = it.active) }
-            .stateIn(scope, SharingStarted.Eagerly, WatchOutputUi())
-    }
-
-    override fun refreshWatchOutput() = WearBridge.refreshWatchOutput(app)
-
-    override fun selectWatchOutput() {
-        // One speaker at a time: a receiver lets go first, quietly, and the
-        // watch picks the queue up from where the phone's player is.
-        if (CastController.state.value.casting) CastController.disconnect(resumeHere = false)
-        LanConnect.leavePeer(resumeHere = false)
-        WearBridge.selectWatchOutput()
     }
 
     override val outputFormat: StateFlow<OutputFormatUi> by lazy {
@@ -192,17 +149,6 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
     override fun showMessage(message: String) {
         main.post { Toast.makeText(app, message, Toast.LENGTH_SHORT).show() }
     }
-
-    override val castState: StateFlow<CastUi> by lazy {
-        CastController.ensureStarted(app)
-        CastController.state
-            .map { CastUi(supported = it.supported, connectedName = it.connectedName, connecting = it.connecting) }
-            .stateIn(scope, SharingStarted.Eagerly, CastUi())
-    }
-
-    @Composable
-    override fun CastDialog(hazeState: HazeState, onDismiss: () -> Unit) =
-        com.music.ochord.ui.components.CastDialog(hazeState = hazeState, onDismiss = onDismiss)
 
     @Composable
     override fun AudioPipelineDialog(hazeState: HazeState, isPlaying: Boolean, onDismiss: () -> Unit) =
@@ -264,46 +210,18 @@ private fun ListenTogether.State.toPartyUi() = PartyUi(
     code = code,
 )
 
-/**
- * The volume bar's level: the receiver's while the music is on one, the DAC's
- * own while direct USB output drives it, the music stream's otherwise. The two are different numbers on different devices, and
- * the bar must never show one while moving the other.
- */
-private class CastAwareVolume(
+private class LocalOutputVolume(
     private val system: SystemVolume,
     scope: CoroutineScope,
 ) : SystemVolume {
     override val level: StateFlow<Float> = combine(
         system.level,
-        CastController.volume,
-        CastController.state.map { it.casting },
-        WearBridge.watchOutput,
         DacVolume.level,
-        LanConnect.speakerVolume,
-    ) { values ->
-        val phone = values[0] as Float
-        val receiver = values[1] as Float
-        val casting = values[2] as Boolean
-        val watch = values[3] as com.music.ochord.wear.WatchOutputState
-        val dac = values[4] as Float?
-        val pc = values[5] as Float?
-        when {
-            casting -> receiver
-            pc != null -> pc
-            watch.active -> watch.volume
-            // Direct USB: the music stream no longer reaches the DAC, so its
-            // own hardware volume is the only one that means anything.
-            dac != null -> dac
-            else -> phone
-        }
-    }
+    ) { phone, dac -> dac ?: phone }
         .stateIn(scope, SharingStarted.Eagerly, system.level.value)
 
     override fun set(level: Float) {
         when {
-            CastController.state.value.casting -> CastController.setVolume(level)
-            LanConnect.speakerPeer.value != null -> LanConnect.setPeerVolume(level)
-            WearBridge.watchOutput.value.active -> WearBridge.setWatchVolume(level)
             DacVolume.level.value != null -> DacVolume.set(level)
             else -> system.set(level)
         }

@@ -1,5 +1,7 @@
 package com.music.ochord.ui.screens
 
+import com.music.ochord.ui.components.OchordTextButton
+
 import com.music.ochord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.ochord.data.model.toSong
@@ -50,7 +52,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -198,8 +199,11 @@ fun SearchScreen(
     // appear as a dropdown beneath the text completions rather than floating
     // after the search has committed.
     val showTypeahead = typeaheadResults.isNotEmpty() && suggesting
-    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons) {
-        if (results !is UiState.Success || searchingLibrary || searchingAddons) return@LaunchedEffect
+    val grouped = remember(results, filter) {
+        groupMusicResults((results as? UiState.Success)?.data.orEmpty(), filter)
+    }
+    LaunchedEffect(listState, results, loadingMore, searchingLibrary, searchingAddons, suggesting) {
+        if (results !is UiState.Success || searchingLibrary || searchingAddons || suggesting) return@LaunchedEffect
         snapshotFlow {
             val layout = listState.layoutInfo
             (layout.visibleItemsInfo.lastOrNull()?.index ?: -1) to layout.totalItemsCount
@@ -250,7 +254,7 @@ fun SearchScreen(
             // the app has one look for "pick one of these".
             if (results != null && !suggesting && !searchingLibrary && !searchingAddons) {
                 PillSegmentedControl(
-                    options = SearchFilter.entries.map { it.label },
+                    options = SearchFilter.entries.map { stringResource(it.musicLabel()) },
                     selectedIndex = filter.ordinal,
                     onSelect = { onFilterChange(SearchFilter.entries[it]) },
                     modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 6.dp),
@@ -306,7 +310,7 @@ fun SearchScreen(
                     }
                 }
                 results == null -> if (history.isEmpty()) {
-                    item { MessageState(stringResource(Res.string.search_empty)) }
+                    item(key = "Search-single-1", contentType = "Search-single-1") { MessageState(stringResource(Res.string.search_empty)) }
                 } else {
                     recentSearches(
                         history = history,
@@ -320,19 +324,13 @@ fun SearchScreen(
                     )
                 }
                 results is UiState.Loading -> songListSkeleton(circular = filter == SearchFilter.ARTISTS)
-                results is UiState.Error -> item { MessageState(results.message) }
+                results is UiState.Error -> item(key = "Search-single-2", contentType = "Search-single-2") { MessageState(results.message) }
                 results is UiState.Success -> {
-                    val tracks = results.data
-                        .mapNotNull { row -> when (row) {
-                            is SearchResult.TopTrack -> row.song
-                            is SearchResult.Track -> row.song
-                            is SearchResult.Browse -> null
-                            else -> null
-                        } }
+                    val tracks = grouped.tracks
                     val isCurrentRow = playingRowMatcher(tracks, currentSong)
-                    val topResult = results.data.filterIsInstance<SearchResult.TopTrack>().firstOrNull()
+                    val topResult = grouped.top
                     if (filter == SearchFilter.ALL && topResult != null) {
-                        item(key = "search:top-result:${topResult.song.videoId}") {
+                        item(key = "search:top-result:${topResult.song.videoId}", contentType = "search:top-result") {
                             SwipeToQueueBox(
                                 onSwipeToQueue = { onSongSwipe(topResult.song) },
                                 modifier = Modifier.fillMaxWidth(),
@@ -346,26 +344,23 @@ fun SearchScreen(
                             }
                         }
                     }
-                    searchSections(results.data, filter).forEach { section ->
-                        section.title?.let { title ->
-                            item(key = "search-section:$title") {
-                                Text(
-                                    text = title,
-                                    modifier = Modifier.padding(
-                                        start = PAGE_GUTTER,
-                                        end = PAGE_GUTTER,
-                                        top = 16.dp,
-                                        bottom = 6.dp,
-                                    ),
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.onSurface,
+                    grouped.sections.forEachIndexed { groupIndex, section ->
+                        if (filter == SearchFilter.ALL) {
+                            item(key = "search-section:$groupIndex", contentType = "search-section") {
+                                val target = section.filter
+                                val title = stringResource(target?.musicLabel() ?: Res.string.more)
+                                SectionHeader(
+                                    title = title,
+                                    large = true,
+                                    onShowAll = target?.let { { onFilterChange(it) } },
                                 )
                             }
                         }
                         itemsIndexed(
                             items = section.rows,
+                            contentType = { _, row -> row::class },
                             key = { index, row ->
-                                when (row) {
+                                "group:$groupIndex:" + when (row) {
                                     is SearchResult.TopTrack -> "top_${row.song.videoId}_$index"
                                     is SearchResult.Track -> "track_${row.song.videoId}_$index"
                                     is SearchResult.Browse -> "browse_${row.item.browseId}_$index"
@@ -413,18 +408,52 @@ fun SearchScreen(
     }
 }
 
-private data class SearchSection(val title: String?, val rows: List<SearchResult>)
+internal data class SearchSection(val filter: SearchFilter?, val rows: List<SearchResult>)
+internal data class MusicResults(
+    val top: SearchResult.TopTrack?,
+    val tracks: List<Song>,
+    val sections: List<SearchSection>,
+)
 
-/** The unfiltered page is useful only when its mixed result types are readable at a glance. */
-private fun searchSections(rows: List<SearchResult>, filter: SearchFilter): List<SearchSection> {
-    if (filter != SearchFilter.ALL) return listOf(SearchSection(null, rows))
-    return listOf(
-        SearchSection("Songs", rows.filterIsInstance<SearchResult.Track>()),
-        SearchSection("Artists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ARTIST }),
-        SearchSection("Albums", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.ALBUM }),
-        SearchSection("Playlists", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.PLAYLIST }),
-        SearchSection("More", rows.filterIsInstance<SearchResult.Browse>().filter { it.item.type == BrowseType.OTHER }),
-    ).filter { it.rows.isNotEmpty() }
+private fun SearchFilter.musicLabel() = when (this) {
+    SearchFilter.ALL -> Res.string.music_all
+    SearchFilter.SONGS -> Res.string.music_songs
+    SearchFilter.VIDEOS -> Res.string.music_videos
+    SearchFilter.ARTISTS -> Res.string.artists
+    SearchFilter.ALBUMS -> Res.string.albums
+    SearchFilter.PLAYLISTS -> Res.string.playlists
+    SearchFilter.LIBRARY -> Res.string.library
+}
+
+// Partition once per response. Keep the original track order for playback.
+internal fun groupMusicResults(rows: List<SearchResult>, filter: SearchFilter): MusicResults {
+    val tracks = ArrayList<Song>()
+    var top: SearchResult.TopTrack? = null
+    val buckets = mutableMapOf<SearchFilter?, MutableList<SearchResult>>()
+    for (row in rows) {
+        val group = when (row) {
+            is SearchResult.TopTrack -> {
+                if (top == null) top = row
+                tracks.add(row.song)
+                continue
+            }
+            is SearchResult.Track -> {
+                tracks.add(row.song)
+                SearchFilter.SONGS
+            }
+            is SearchResult.Browse -> when (row.item.type) {
+                BrowseType.ARTIST -> SearchFilter.ARTISTS
+                BrowseType.ALBUM -> SearchFilter.ALBUMS
+                BrowseType.PLAYLIST -> SearchFilter.PLAYLISTS
+                BrowseType.OTHER -> null
+            }
+        }
+        buckets.getOrPut(if (filter == SearchFilter.ALL) group else filter) { ArrayList() }.add(row)
+    }
+    val order = if (filter == SearchFilter.ALL) listOf(
+        SearchFilter.SONGS, SearchFilter.ARTISTS, SearchFilter.ALBUMS, SearchFilter.PLAYLISTS, null,
+    ) else listOf(filter)
+    return MusicResults(top, tracks, order.mapNotNull { key -> buckets[key]?.let { SearchSection(key, it) } })
 }
 
 /**
@@ -451,15 +480,15 @@ private fun LazyListScope.librarySearchResults(
     when (results) {
         null -> if (addons && query.isEmpty() && addonHistory.isNotEmpty()) {
             recentAddonSearches(addonHistory, onAddonHistoryClick, onAddonHistoryRemove, onAddonHistoryClear)
-        } else item(key = "library:empty") {
+        } else item(key = "library:empty", contentType = "library:empty") {
             MessageState(
                 stringResource(if (addons) Res.string.search_addons_empty else Res.string.search_library_empty),
             )
         }
         UiState.Loading -> songListSkeleton(keyPrefix = "skeleton:search:library")
-        is UiState.Error -> item(key = "library:error") { MessageState(results.message) }
+        is UiState.Error -> item(key = "library:error", contentType = "library:error") { MessageState(results.message) }
         is UiState.Success -> if (results.data.isEmpty()) {
-            item(key = "library:no-match") {
+            item(key = "library:no-match", contentType = "library:no-match") {
                 MessageState(
                     if (addons) {
                         stringResource(Res.string.search_addons_no_results, query)
@@ -471,7 +500,7 @@ private fun LazyListScope.librarySearchResults(
         } else {
             val tracks = results.data
             val isCurrentRow = playingRowMatcher(tracks, currentSong)
-            itemsIndexed(tracks, key = { index, song -> "${if (addons) "addon" else "library"}_${song.videoId}_$index" }) { index, song ->
+            itemsIndexed(tracks, contentType = { _, _ -> "Search-3" }, key = { index, song -> "${if (addons) "addon" else "library"}_${song.videoId}_$index" }) { index, song ->
                 val blocked = isBlocked(song)
                 SongRow(
                     song = song,
@@ -520,15 +549,17 @@ private fun TopResultCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(start = PAGE_GUTTER, end = PAGE_GUTTER, top = 18.dp, bottom = 8.dp)
+            .padding(horizontal = PAGE_GUTTER, vertical = 12.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f))
             .longPressMenuClickable(onClick = onPlay, onLongClick = onLongPress)
-            .contextClick(onLongPress),
+            .contextClick(onLongPress)
+            .padding(16.dp),
     ) {
         Text(
-            text = "Top result",
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = stringResource(Res.string.music_top_result),
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.secondary,
         )
         Spacer(Modifier.height(10.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -536,7 +567,7 @@ private fun TopResultCard(
                 model = song.thumbnailUrl?.artworkAt(ROW_ART_PX),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.trackArtSize(72.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
+                modifier = Modifier.trackArtSize(if (song.isVideo) 56.dp else 80.dp, song.isVideo).clip(RoundedCornerShape(10.dp)),
             )
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
@@ -564,17 +595,27 @@ private fun TopResultCard(
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
+            OchordTextButton(
                 onClick = onPlay,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.secondary,
+                ),
             ) {
                 Icon(Icons.Rounded.PlayArrow, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(Res.string.play))
             }
-            OutlinedButton(
+            OchordTextButton(
                 onClick = onPlaylist,
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(horizontal = 6.dp),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                ),
             ) {
                 Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
@@ -601,11 +642,11 @@ private fun LazyListScope.searchSuggestions(
     // This is a list-level inset rather than padding hidden inside the first
     // row. It keeps the gap under the field stable even when that row changes
     // its text or icon treatment.
-    item(key = "suggestions:top-inset") { Spacer(Modifier.height(8.dp)) }
+    item(key = "suggestions:top-inset", contentType = "suggestions:top-inset") { Spacer(Modifier.height(8.dp)) }
     // Skip the echo of the typed text (element 0) — it's already visible in
     // the search field itself — and cap at N so the list stays compact above
     // the playable-media cards.
-    itemsIndexed(suggestions.drop(1).take(3), key = { _, term -> "suggest:$term" }) { _, term ->
+    itemsIndexed(suggestions.drop(1).take(3), contentType = { _, _ -> "Search-4" }, key = { _, term -> "suggest:$term" }) { _, term ->
         SuggestionRow(
             term = term,
             isQueryAction = false,
@@ -700,14 +741,14 @@ private fun LazyListScope.searchTypeaheadDropdown(
         typeaheadResults.mapNotNull { (it as? SearchResult.Track)?.song ?: (it as? SearchResult.TopTrack)?.song },
         currentSong,
     )
-    item(key = "typeahead:divider") {
+    item(key = "typeahead:divider", contentType = "typeahead:divider") {
         HorizontalDivider(
             modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER),
             thickness = 0.5.dp,
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.4f),
         )
     }
-    items(typeaheadResults, key = { result ->
+    items(typeaheadResults, contentType = { "Search-5" }, key = { result ->
         when (result) {
             is SearchResult.Track -> "ta:track:${result.song.videoId}"
             is SearchResult.Browse -> "ta:browse:${result.item.browseId}"
@@ -816,7 +857,7 @@ private fun LazyListScope.recentSearches(
     onClear: () -> Unit,
     onSongSwipe: (Song) -> Unit,
 ) {
-    item(key = "recent:header") {
+    item(key = "recent:header", contentType = "recent:header") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -840,7 +881,7 @@ private fun LazyListScope.recentSearches(
             )
         }
     }
-    items(history, key = { "recent:${it.id}" }) { entity ->
+    items(history, contentType = { "Search-6" }, key = { "recent:${it.id}" }) { entity ->
         // A recent track gets the same menu and swipe as a result row, so it can
         // be queued without interrupting what's playing. The ids an old build
         // saved as raw queries ("q:…") have no track behind them.
@@ -864,7 +905,7 @@ private fun LazyListScope.recentAddonSearches(
     onRemove: (String) -> Unit,
     onClear: () -> Unit,
 ) {
-    item(key = "addon-recent:header") {
+    item(key = "addon-recent:header", contentType = "addon-recent:header") {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -888,7 +929,7 @@ private fun LazyListScope.recentAddonSearches(
             )
         }
     }
-    items(history, key = { "addon-recent:$it" }) { term ->
+    items(history, contentType = { "Search-7" }, key = { "addon-recent:$it" }) { term ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()

@@ -1,6 +1,12 @@
 package com.music.ochord.ui.onboarding
 
+import com.music.ochord.ui.components.ochordButtonFace
+
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -74,12 +80,9 @@ import com.music.ochord.sharedui.resources.Res
 import com.music.ochord.sharedui.resources.ic_google_g
 import com.music.ochord.sharedui.resources.ochord_silver_logo
 import org.jetbrains.compose.resources.painterResource
-import com.music.ochord.ui.icons.BitChordIcons
-import com.music.ochord.ui.player.MeshGradientBackground
-import com.music.ochord.ui.player.MESH_CYCLE_MILLIS
-import com.music.ochord.ui.player.MeshPalette
-import com.music.ochord.ui.player.WelcomeMeshPalettes
-import com.music.ochord.ui.player.cyclingMeshPalette
+import com.music.ochord.ui.icons.OchordIcons
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /**
  * The two welcome pages: a name for Listen Together, then the YouTube sign-in.
@@ -90,7 +93,7 @@ import com.music.ochord.ui.player.cyclingMeshPalette
  * reads as the app having forgotten them.
  *
  * Always drawn dark, whatever the theme, for the same reason Replay is: the
- * mesh is colour, and white type is what sits on colour.
+ * particle field sits behind white type.
  */
 @Composable
 fun OnboardingScreen(
@@ -103,20 +106,16 @@ fun OnboardingScreen(
     onFinish: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var page by rememberSaveable { mutableIntStateOf(PAGE_NAME) }
+    var page by rememberSaveable { mutableIntStateOf(PAGE_WELCOME) }
     var name by rememberSaveable { mutableStateOf(initialName) }
     val focusManager = LocalFocusManager.current
 
-    BackHandler(enabled = page == PAGE_CONNECT) { page = PAGE_NAME }
+    BackHandler(enabled = page > PAGE_WELCOME) { focusManager.clearFocus(); page-- }
     // "Sign in with Google" goes through the app's own sign-in WebView, raised
     // over this page; the account landing is what ends the welcome.
     LaunchedEffect(signedIn, page) {
         if (signedIn && page == PAGE_CONNECT) onFinish()
     }
-
-    // The mesh never settles on one palette: each crossfade is as long as the
-    // hold, so one runs straight into the next.
-    val palette = cyclingMeshPalette(if (page == PAGE_NAME) WelcomeMeshPalettes else ConnectPalettes)
 
     Box(
         modifier
@@ -127,27 +126,7 @@ fun OnboardingScreen(
             // away, which is where a thumb goes to dismiss one.
             .pointerInput(Unit) { detectTapGestures { focusManager.clearFocus() } },
     ) {
-        MeshGradientBackground(
-            palette = palette,
-            trackKey = page,
-            continuous = true,
-            driftMillis = 6_000,
-            colorFadeMillis = MESH_CYCLE_MILLIS,
-        )
-        // The mesh carries its own light scrim for a player's controls; two
-        // full-width buttons and a paragraph want the foot of it a shade deeper.
-        Box(
-            Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0f to Color.Black.copy(alpha = 0.05f),
-                        0.55f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.45f),
-                    ),
-                ),
-        )
-
+        WelcomeParticleStage(page == PAGE_WELCOME) { page = PAGE_NAME }
         AnimatedContent(
             targetState = page,
             transitionSpec = {
@@ -164,7 +143,11 @@ fun OnboardingScreen(
                 .systemBarsPadding()
                 .imePadding(),
         ) { shown ->
-            OnboardingPage {
+            if (shown != PAGE_WELCOME) OnboardingPage {
+                StepHeader(shown) {
+                    focusManager.clearFocus()
+                    page = shown - 1
+                }
                 when (shown) {
                     PAGE_NAME -> NamePage(
                         name = name,
@@ -178,7 +161,6 @@ fun OnboardingScreen(
                         },
                     )
                     else -> ConnectPage(
-                        onBack = { page = PAGE_NAME },
                         onSignIn = onSignIn,
                         onSkip = onFinish,
                     )
@@ -191,11 +173,13 @@ fun OnboardingScreen(
 /** The column every page is laid out in, capped so a tablet doesn't stretch it. */
 @Composable
 private fun OnboardingPage(content: @Composable ColumnScope.() -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+    BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         Column(
             Modifier
-                .fillMaxSize()
                 .widthIn(max = 520.dp)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = maxHeight)
                 .padding(horizontal = 28.dp),
             content = content,
         )
@@ -259,12 +243,10 @@ private fun ColumnScope.NamePage(
 
 @Composable
 private fun ColumnScope.ConnectPage(
-    onBack: () -> Unit,
     onSignIn: () -> Unit,
     onSkip: () -> Unit,
 ) {
     Spacer(Modifier.height(16.dp))
-    BackButton(onBack)
     Spacer(Modifier.height(20.dp))
     Title(stringResource(R.string.onboarding_connect_title))
     Spacer(Modifier.height(14.dp))
@@ -330,7 +312,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, onDone: ()
             .fillMaxWidth()
             .height(64.dp)
             .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.14f))
+            .ochordButtonFace(Color.White.copy(.10f), Color.White, CircleShape)
             .padding(horizontal = 24.dp),
         contentAlignment = Alignment.CenterStart,
     ) {
@@ -385,8 +367,8 @@ private fun PillButton(
                 scaleY = scale
                 this.alpha = alpha
             }
-            .clip(CircleShape)
-            .background(if (primary) Color.White else Color.White.copy(alpha = 0.16f))
+            .ochordButtonFace(if (primary) Color.White else Color.White.copy(alpha = .16f),
+                if (primary) Color.Black else Color.White)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
@@ -417,13 +399,12 @@ private fun BackButton(onClick: () -> Unit) {
     Box(
         Modifier
             .size(40.dp)
-            .clip(CircleShape)
-            .background(Color.White.copy(alpha = 0.16f))
+            .ochordButtonFace(Color.White.copy(alpha = .16f), Color.White)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = BitChordIcons.ChevronRight,
+            imageVector = OchordIcons.ChevronRight,
             contentDescription = stringResource(R.string.onboarding_back),
             tint = Color.White,
             modifier = Modifier
@@ -433,16 +414,25 @@ private fun BackButton(onClick: () -> Unit) {
     }
 }
 
-private const val PAGE_NAME = 0
-private const val PAGE_CONNECT = 1
+private const val PAGE_WELCOME = 0
+private const val PAGE_NAME = 1
+private const val PAGE_CONNECT = 2
 
 /** Long enough for a full name; the party server keeps the first 80. */
 private const val NAME_LIMIT = 40
 
-/** The account page keeps leaning into YouTube's red while it moves. */
-private val ConnectPalettes = listOf(
-    MeshPalette(listOf(Color(0xFFFF1E3C), Color(0xFFC2185B), Color(0xFFFF8F3D), Color(0xFF4A1C8C))),
-    MeshPalette(listOf(Color(0xFFE53935), Color(0xFFFF6E40), Color(0xFFAD1457), Color(0xFF311B92))),
-    MeshPalette(listOf(Color(0xFFFF3D00), Color(0xFFD81B60), Color(0xFF8E24AA), Color(0xFFB71C1C))),
-    MeshPalette(listOf(Color(0xFFF50057), Color(0xFFFF9100), Color(0xFFC51162), Color(0xFF4527A0))),
-)
+@Composable
+private fun StepHeader(step: Int, back: () -> Unit) {
+    val description = stringResource(R.string.onboarding_step_of, step, 2)
+    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+        BackButton(back)
+        Row(Modifier.align(Alignment.Center).semantics { contentDescription = description },
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (index in 1..2) {
+                val active = index == step
+                Spacer(Modifier.width(if (active) 22.dp else 6.dp).height(6.dp)
+                    .background(Color.White.copy(if (active) 1f else .32f), CircleShape))
+            }
+        }
+    }
+}

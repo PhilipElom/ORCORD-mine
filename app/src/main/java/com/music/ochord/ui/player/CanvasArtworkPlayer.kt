@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.ui.player
 
 import android.content.Context
@@ -1029,7 +1031,7 @@ internal fun mimeTypeOf(url: String): String? {
 internal fun newCanvasDecoder(context: Context): ExoPlayer {
     val player = ExoPlayer.Builder(context)
         .setMediaSourceFactory(
-            DefaultMediaSourceFactory(CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client))),
+            DefaultMediaSourceFactory(androidx.media3.datasource.DefaultDataSource.Factory(context, CanvasCache.dataSourceFactory(OkHttpDataSource.Factory(Http.client)))),
         )
         .build()
     try {

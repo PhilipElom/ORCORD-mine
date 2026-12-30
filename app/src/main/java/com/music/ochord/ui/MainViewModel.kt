@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.ui
 
 import android.app.Application
@@ -292,11 +294,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * places never disagree about what is on the device. Null while the field
      * is empty — there is nothing asked yet.
      */
+    @Volatile private var localIndex: com.music.ochord.data.LibraryIndex? = null
     val libraryResults: StateFlow<UiState<List<Song>>?> = combine(_librarySongs, _query) { state, query ->
         val term = query.trim()
         when {
             term.isEmpty() -> null
-            state is UiState.Success -> UiState.Success(state.data.filter { it.matchesSearch(term) })
+            state is UiState.Success -> {
+                val index = localIndex?.takeIf { it.songs === state.data }
+                    ?: com.music.ochord.data.LibraryIndex(state.data).also { localIndex = it }
+                UiState.Success(index.find(term))
+            }
             else -> state
         }
     }.flowOn(Dispatchers.Default)
@@ -683,38 +690,28 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _releaseLibrary = MutableStateFlow<Map<String, LibraryState>>(emptyMap())
 
-    /**
-     * Library state of releases that are only a card on some page — the artist
-     * page's top release — keyed by browse id. They have no page of their own on
-     * the stack to carry it, so it is read off the release and kept here.
-     */
+    private val changingReleases = mutableSetOf<String>()
+
+    /** Latest membership shared by release pages, artist cards and their menus. */
     val releaseLibrary: StateFlow<Map<String, LibraryState>> = _releaseLibrary.asStateFlow()
 
     /** Reads whether the release [browseId] is saved, once; a no-op if already known. */
     fun loadReleaseLibrary(browseId: String) {
         if (browseId in _releaseLibrary.value) return
+        val owner = listenerKey()
         viewModelScope.launch {
             YtMusicRepository.releaseLibraryState(browseId).getOrNull()?.let { state ->
-                _releaseLibrary.value += (browseId to state)
+                if (owner == listenerKey() && _signedIn.value && browseId !in _releaseLibrary.value) {
+                    _releaseLibrary.value += (browseId to state)
+                }
             }
         }
     }
 
-    /** Saves the release [browseId] to the library or takes it out, as [toggleLibrary] does for a page. */
+    /** Save or remove the top release on an artist page. */
     fun toggleReleaseLibrary(browseId: String) {
-        if (!requireSignIn()) return
-        viewModelScope.launch {
-            val current = _releaseLibrary.value[browseId]
-                ?: YtMusicRepository.releaseLibraryState(browseId).getOrNull()
-                ?: return@launch
-            val target = !current.saved
-            _releaseLibrary.value += (browseId to current.copy(saved = target))
-            if (YtMusicRepository.setSaved(current.playlistId, target).isSuccess) {
-                libraryStale = true
-            } else {
-                _releaseLibrary.value += (browseId to current)
-            }
-        }
+        val current = _releaseLibrary.value[browseId] ?: return
+        setReleaseSaved(browseId, BrowseType.ALBUM, !current.saved)
     }
 
 
@@ -758,7 +755,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val previous = likeStatusOf(videoId)
         if (previous == status) return
         LikeState.set(videoId, status)
-        com.music.ochord.connect.LanConnect.announceLike(videoId, status)
         viewModelScope.launch {
             val resolvedId = if (
                 status == LikeStatus.LIKE &&
@@ -768,7 +764,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 val yt = song?.let { resolveToYoutubeSong(it) }
                 if (yt == null) {
                     LikeState.set(videoId, previous)
-                    com.music.ochord.connect.LanConnect.announceLike(videoId, previous)
                     return@launch
                 }
                 yt.videoId
@@ -777,7 +772,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             }
             if (resolvedId != videoId) {
                 LikeState.set(resolvedId, status)
-                com.music.ochord.connect.LanConnect.announceLike(resolvedId, status)
             }
             YtMusicRepository.rate(resolvedId, status).fold(
                 onSuccess = {
@@ -792,7 +786,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 },
                 onFailure = {
                     LikeState.set(videoId, previous)
-                    com.music.ochord.connect.LanConnect.announceLike(videoId, previous)
                     if (resolvedId != videoId) {
                         LikeState.set(resolvedId, LikeStatus.INDIFFERENT)
                     }
@@ -906,96 +899,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return previous
     }
 
-    /**
-     * Saves the album or playlist [browseId] to the library, or takes it out.
-     *
-     * Written to the screen first and rolled back if YouTube refuses, for the
-     * same reason [setLike] is: it is one tap on a page the user is looking at,
-     * and a control that waits on a round trip before it changes reads as a tap
-     * that missed.
-     *
-     * A page with no [DetailPage.library] is one YouTube never offered to save
-     * — a local page, an auto-playlist, a generated mix — and the UI has no
-     * control on it to have been tapped, so this is a no-op rather than a guess.
-     */
-    fun toggleLibrary(browseId: String) {
+    /** Write the requested state, even if a shelf and a cached header disagree. */
+    fun setReleaseSaved(
+        browseId: String,
+        type: BrowseType,
+        saved: Boolean,
+        onComplete: (Result<Unit>) -> Unit = {},
+    ) {
+        if (browseId.isBlank() || browseId.startsWith("local:") || browseId.startsWith(SPOTIFY_PAGE_PREFIX)) return
         if (!requireSignIn()) return
-        val page = _detailStack.value.firstOrNull { it.browseId == browseId }
-        val current = page?.library
-        val playlistId = current?.playlistId ?: browseId.removePrefix("VL")
-        val target = !(current?.saved ?: false)
-        setSavedOnPage(browseId, target, playlistId)
+        if (type != BrowseType.ALBUM && type != BrowseType.PLAYLIST) return
+        val owner = listenerKey()
+        val key = "$owner:$browseId"
+        if (!changingReleases.add(key)) return
         viewModelScope.launch {
-            val result = YtMusicRepository.setSaved(playlistId, target)
-            if (result.isSuccess) {
-                libraryStale = true
-                fetchLibrary(listenerKey())
-            } else {
-                setSavedOnPage(browseId, current?.saved ?: false, playlistId)
-            }
-        }
-    }
-
-    /**
-     * Saves a public/community playlist permanently to the signed-in YouTube
-     * Music account (and updates any open detail page optimistically).
-     */
-    fun savePlaylistToLibrary(
-        browseId: String,
-        playlistId: String? = null,
-        onComplete: (Result<Unit>) -> Unit = {},
-    ) {
-        if (!requireSignIn()) {
-            onComplete(Result.failure(IllegalStateException("Sign in to YouTube Music to save playlists")))
-            return
-        }
-        val targetId = (playlistId ?: browseId).removePrefix("VL").trim()
-        if (targetId.isBlank()) {
-            onComplete(Result.failure(IllegalArgumentException("Invalid playlist id")))
-            return
-        }
-        setSavedOnPage(browseId, true, targetId)
-        viewModelScope.launch {
-            val result = YtMusicRepository.setSaved(targetId, true)
-            if (result.isSuccess) {
-                libraryStale = true
-                fetchLibrary(listenerKey())
-                onComplete(Result.success(Unit))
-            } else {
-                setSavedOnPage(browseId, false, targetId)
-                onComplete(Result.failure(result.exceptionOrNull() ?: Exception("Couldn't save playlist")))
-            }
-        }
-    }
-
-    /**
-     * Removes a saved (non-owned) public/community playlist from the user's
-     * YouTube Music Library so it reverts to showing the `+` Add button.
-     */
-    fun removePlaylistFromLibrary(
-        browseId: String,
-        playlistId: String? = null,
-        onComplete: (Result<Unit>) -> Unit = {},
-    ) {
-        if (!requireSignIn()) {
-            onComplete(Result.failure(IllegalStateException("Sign in to YouTube Music first")))
-            return
-        }
-        val targetId = (playlistId ?: browseId).removePrefix("VL").trim()
-        if (targetId.isBlank()) {
-            onComplete(Result.failure(IllegalArgumentException("Invalid playlist id")))
-            return
-        }
-        setSavedOnPage(browseId, false, targetId)
-        viewModelScope.launch {
-            val result = YtMusicRepository.setSaved(targetId, false)
-            if (result.isSuccess) {
-                libraryStale = true
-                fetchLibrary(listenerKey())
-                onComplete(Result.success(Unit))
-            } else {
-                setSavedOnPage(browseId, true, targetId)
-                onComplete(Result.failure(result.exceptionOrNull() ?: Exception("Couldn't remove playlist")))
+            try {
+                val current = _releaseLibrary.value[browseId]
+                    ?: _detailStack.value.lastOrNull { it.browseId == browseId }?.library
+                // The rating endpoint needs a playlist ID. An album browse ID is not one.
+                val playlistId = current?.playlistId?.takeIf { it.isNotBlank() }
+                    ?: if (type == BrowseType.PLAYLIST || browseId.removePrefix("VL").startsWith("OLAK")) {
+                        browseId.removePrefix("VL")
+                    } else {
+                        YtMusicRepository.albumLibraryId(browseId).getOrElse {
+                            if (owner == listenerKey()) onComplete(Result.failure(Exception(it.friendly())))
+                            return@launch
+                        }
+                    }
+                if (owner != listenerKey() || !_signedIn.value) return@launch
+                if (playlistId.isNullOrBlank()) {
+                    onComplete(Result.failure(IllegalStateException("This release is unavailable for your Library")))
+                    return@launch
+                }
+                val result = YtMusicRepository.setSaved(playlistId, saved)
+                if (owner != listenerKey() || !_signedIn.value) return@launch
+                if (result.isSuccess) {
+                    _releaseLibrary.value += (browseId to LibraryState(playlistId, saved))
+                    setSavedOnPage(browseId, saved, playlistId)
+                    libraryStale = true
+                    onComplete(Result.success(Unit))
+                    launch { fetchLibrary(owner) }
+                } else {
+                    onComplete(Result.failure(Exception(result.exceptionOrNull()?.friendly() ?: text(R.string.failed))))
+                }
+            } finally {
+                changingReleases.remove(key)
             }
         }
     }
@@ -1003,7 +951,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     /**
      * Subscribes to the artist page [browseId]'s channel, or unsubscribes.
      *
-     * The release equivalent is [toggleLibrary], and this behaves the same way:
+     * The release equivalent is [setReleaseSaved], and this behaves the same way:
      * optimistic, rolled back on refusal, and a no-op on a page whose header
      * never offered a subscribe button — a signed-out response among them.
      */
@@ -1233,7 +1181,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             onSuccess = {
                                 libraryStale = true
                                 LikeState.set(target.videoId, LikeStatus.LIKE)
-                                com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
                                 newlyLiked.add(target)
                                 appendToOpenPlaylist(playlist.browseId, target, null)
                                 addedCount++
@@ -1300,7 +1247,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess = {
                     libraryStale = true
                     LikeState.set(target.videoId, LikeStatus.LIKE)
-                    com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
                     appendToOpenPlaylist(playlist.browseId, target, null)
                     val lib = (_library.value as? UiState.Success)?.data
                     if (lib != null) {
@@ -1554,6 +1500,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
         _detailStack.value = _detailStack.value.filterNot { normalizePlaylistKey(it.browseId) in keys }
         navigator.onDetailStackShrunk(_detailStack.value.size)
+        _releaseLibrary.value = _releaseLibrary.value.filterKeys { normalizePlaylistKey(it) !in keys }
         _playlistOwned.value = _playlistOwned.value.filterKeys { normalizePlaylistKey(it) !in keys }
         _playlistOrphaned.value = _playlistOrphaned.value.filterNotTo(mutableSetOf()) {
             normalizePlaylistKey(it) in keys
@@ -1819,7 +1766,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         onSuccess = {
                             libraryStale = true
                             LikeState.set(target.videoId, LikeStatus.LIKE)
-                            com.music.ochord.connect.LanConnect.announceLike(target.videoId, LikeStatus.LIKE)
                             newlyLiked.add(target)
                             appendToOpenPlaylist(browseId, target, null)
                             addedCount++
@@ -2179,38 +2125,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             val newTitle = changes.title.trim().ifBlank { target.title }
 
             // 1. Custom cover art (or selected preset URL copied locally).
-            var newCoverUrl: String? = null
-            if (changes.pickedCoverUri != null) {
-                newCoverUrl = com.music.ochord.data.PlaylistCovers.save(app, browseId, changes.pickedCoverUri)
-                // Mirror cover under linked local/remote IDs when present.
-                com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { local ->
-                    if (local.browseId != browseId) {
-                        com.music.ochord.data.PlaylistCovers.save(app, local.browseId, changes.pickedCoverUri)
-                    }
-                    local.remoteBrowseId?.let { rb ->
-                        if (rb != browseId) {
-                            com.music.ochord.data.PlaylistCovers.save(app, rb, changes.pickedCoverUri)
-                        }
-                    }
-                }
-            } else if (!changes.presetCoverUrl.isNullOrBlank()) {
-                val preset = changes.presetCoverUrl
-                newCoverUrl = com.music.ochord.data.PlaylistCovers.saveUrl(app, browseId, preset) ?: preset
-                com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)?.let { local ->
-                    if (local.browseId != browseId) {
-                        com.music.ochord.data.PlaylistCovers.saveUrl(app, local.browseId, preset)
-                    }
-                    local.remoteBrowseId?.let { rb ->
-                        if (rb != browseId) {
-                            com.music.ochord.data.PlaylistCovers.saveUrl(app, rb, preset)
-                        }
-                    }
-                }
-            }
-
-            val errors = mutableListOf<String>()
-            val offline = OfflinePlaylists.get(browseId)?.takeUnless { it.isLiked }
             val local = com.music.ochord.data.spotify.LocalPlaylistStore.getPlaylist(browseId)
+            val newCoverUrl = when {
+                changes.pickedCoverUri != null -> PlaylistCovers.save(
+                    app, browseId, changes.pickedCoverUri, local?.browseId, local?.remoteBrowseId,
+                )
+                !changes.presetCoverUrl.isNullOrBlank() -> PlaylistCovers.saveUrl(
+                    app, browseId, changes.presetCoverUrl, local?.browseId, local?.remoteBrowseId,
+                )
+                else -> null
+            }
+            val errors = mutableListOf<String>()
+            if ((changes.pickedCoverUri != null || changes.presetCoverUrl != null) && newCoverUrl == null) {
+                errors.add("Cover could not be saved")
+            }
+            val offline = OfflinePlaylists.get(browseId)?.takeUnless { it.isLiked }
 
             // 2. Offline playlist edits (purely local).
             if (offline != null) {
@@ -2222,7 +2151,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 retitleDetail(browseId, newTitle)
-                onComplete(null)
+                onComplete(errors.firstOrNull())
                 return@launch
             }
 
@@ -2481,8 +2410,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var libraryStale = false
 
     /** Call when the library tab becomes visible. */
-    fun onLibraryShown() {
+    private var lastWarmPlaylists = -60000L
+    fun warmPlaylistPicker() {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!_signedIn.value || _playlists.value.isNotEmpty() || now - lastWarmPlaylists < 60000L) return
+        lastWarmPlaylists = now
         loadPlaylists()
+    }
+    fun onLibraryShown() {
+        if (_playlists.value.isEmpty() || android.os.SystemClock.elapsedRealtime() - lastWarmPlaylists > 30000L) loadPlaylists()
         if (!libraryStale) return
         libraryStale = false
         if (_library.value is UiState.Success) refresh(Feed.LIBRARY)
@@ -2921,7 +2857,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.w("BitChord", "topPicks failed: ${e.message}")
+            Log.w("OCHORD", "topPicks failed: ${e.message}")
             null
         }
     }
@@ -3182,7 +3118,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 onSuccess()
             }.onFailure {
                 // Keep the existing history list untouched — do NOT replace it with an error
-                Log.w("BitChord", "removeFromHistory failed: ${it.message}")
+                Log.w("OCHORD", "removeFromHistory failed: ${it.message}")
                 onFailure(it)
             }
         }
@@ -3394,8 +3330,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * switch to it, so files added since — or a permission granted since —
      * are in the next answer; the last list stays up meanwhile.
      */
+    private var libraryScan: kotlinx.coroutines.Job? = null
+    private var lastScan = -10000L
+    private var scanOptions: Pair<String,Boolean>? = null
+    fun warmLocalSearch() {
+        if (_librarySongs.value !is UiState.Success) loadLibrarySongs()
+    }
     fun loadLibrarySongs() {
-        viewModelScope.launch {
+        val app = getApplication<Application>()
+        if (libraryScan?.isActive == true) return
+        val options = AppSettings.localMusicFolderUri.value to AppSettings.filterNonMusicAudio.value
+        if (options == scanOptions && LocalMediaRepository.hasStoragePermission(app) && _librarySongs.value is UiState.Success &&
+            android.os.SystemClock.elapsedRealtime() - lastScan < 5000L) return
+        libraryScan = viewModelScope.launch {
+            scanOptions = options
+            lastScan = android.os.SystemClock.elapsedRealtime()
             val context = getApplication<Application>()
             _librarySongs.value = if (!LocalMediaRepository.hasStoragePermission(context)) {
                 UiState.Error(text(R.string.storage_required_read))
@@ -3403,7 +3352,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 runCatching { LocalMediaRepository.getLocalMusic(context) }.fold(
                     onSuccess = { songs ->
                         if (songs.isEmpty()) UiState.Error(text(R.string.no_local_audio_found))
-                        else UiState.Success(songs)
+                        else {
+                            localIndex = kotlinx.coroutines.withContext(Dispatchers.Default) {
+                                com.music.ochord.data.LibraryIndex(songs)
+                            }
+                            UiState.Success(songs)
+                        }
                     },
                     onFailure = { UiState.Error(text(R.string.no_local_audio_found)) },
                 )
@@ -4840,7 +4794,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 authStore.clearTransition()
             } catch (e: Throwable) {
                 // Transition stays recorded; recovery will resume or roll back.
-                android.util.Log.e("BitChord", "account switch to $targetAccountId failed: ${e.message}")
+                android.util.Log.e("OCHORD", "account switch to $targetAccountId failed: ${e.message}")
             } finally {
                 _accountSwitching.value = false
             }
@@ -4942,6 +4896,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         LikeState.clear()
         _playlistsLoading.value = false
         _playlists.value = emptyList()
+        _releaseLibrary.value = emptyMap()
         _playlistOwned.value = emptyMap()
         ownershipInFlight.clear()
         _songMenu.value = null
@@ -5007,6 +4962,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         likedSyncJob?.cancel()
         LikeState.clear()
         _playlists.value = emptyList()
+        _releaseLibrary.value = emptyMap()
         _playlistOwned.value = emptyMap()
         ownershipInFlight.clear()
         _songMenu.value = null

@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.playback
 
 import com.music.ochord.data.NerdStats
@@ -56,10 +58,10 @@ import java.util.concurrent.ConcurrentHashMap
  */
 object DirectSourceGate {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
 
     /** How far ahead of a transition the next track may be resolved and read ahead. */
-    const val WINDOW_MS = 30_000L
+    const val WINDOW_MS = 60_000L
 
     /**
      * How long playback waits for the addons before falling back to YouTube.
@@ -132,7 +134,7 @@ object DirectSourceGate {
     private const val READY_BYTES = 512L * 1024
 
     /** How often [isStreamReady] may look at the cache for a track that isn't ready yet. */
-    private const val READY_RECHECK_MS = 1_000L
+    private const val READY_RECHECK_MS = 350L
 
     /** The last track asked about, whether it was ready, and when the cache was last asked. */
     private var readyCheck: Triple<String, Boolean, Long>? = null
@@ -151,7 +153,7 @@ object DirectSourceGate {
      */
     fun isStreamReady(item: androidx.media3.common.MediaItem): Boolean {
         val uri = item.localConfiguration?.uri ?: return true
-        if (uri.scheme != "bitchord") return true
+        if (uri.scheme != "ochord") return true
         val now = android.os.SystemClock.elapsedRealtime()
         readyCheck?.let { (id, ready, at) ->
             if (id == item.mediaId && (ready || now - at < READY_RECHECK_MS)) return ready
@@ -184,9 +186,21 @@ object DirectSourceGate {
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
+    private data class RequestKey(val videoId: String, val quality: Any, val providers: List<String>, val configuration: Any)
+    private fun requestKey(videoId: String) = RequestKey(videoId, SourceResolver.requestForNow(), SourceResolver.directAddons().map { it.configId }, com.music.ochord.data.sources.SourceRegistry.configs.value)
+
+    fun prepareSelection(song: com.music.ochord.data.model.Song) {
+        if (!AppSettings.directSourceStream.value || song.localUri != null || song.isVideo || song.videoId.length != 11) return
+        scope.async {
+            if (isActive() && !com.music.ochord.download.Downloads.saved.value.containsKey(song.videoId)) {
+                lookup(song.videoId,TrackMatcher.targetOf(song))
+            }
+        }
+    }
+
     private class Lookup(val work: Deferred<SourceStream?>, val startedAtMs: Long)
 
-    private val lookups = ConcurrentHashMap<String, Lookup>()
+    private val lookups = ConcurrentHashMap<RequestKey, Lookup>()
 
     /**
      * The addon stream for [videoId], shared between whoever asks for it at
@@ -198,22 +212,32 @@ object DirectSourceGate {
      * and the caller falls back to YouTube and says so with [startedOnYouTube].
      */
     suspend fun lookup(videoId: String, target: TrackMatcher.Target): SourceStream? {
+        val key = requestKey(videoId)
         val fresh = Lookup(
             work = scope.async(TrackLog.about(videoId), start = CoroutineStart.LAZY) {
                 SourceResolver.directStream(target, lengthOf = { youTubeLength(videoId) }, videoId = videoId)
             },
             startedAtMs = android.os.SystemClock.elapsedRealtime(),
         )
-        val running = lookups.putIfAbsent(videoId, fresh)
+        val running = lookups.putIfAbsent(key, fresh)
         if (running != null) {
             fresh.work.cancel()
         } else {
-            fresh.work.invokeOnCompletion { lookups.remove(videoId, fresh) }
+            fresh.work.invokeOnCompletion { failure ->
+                if (failure != null) lookups.remove(key, fresh)
+                else scope.async {
+                    val stream = fresh.work.await()
+                    if (stream != null) kotlinx.coroutines.delay(if (stream.format.isLossless == true && !stream.belowRequest && stream.url.startsWith("https://")) 4000L else 1000L)
+                    lookups.remove(key, fresh)
+                }
+            }
             fresh.work.start()
         }
         val lookup = running ?: fresh
         val waited = android.os.SystemClock.elapsedRealtime() - lookup.startedAtMs
-        return withTimeoutOrNull(LOOKUP_TIMEOUT_MS - waited) { lookup.work.await() }
+        if (lookup.work.isCompleted) return lookup.work.await()
+        val budget = if (AppSettings.preferInstant.value) SourceResolver.instantBudget(key.providers) else LOOKUP_TIMEOUT_MS
+        return withTimeoutOrNull((budget - waited).coerceAtLeast(1L)) { lookup.work.await() }
     }
 
     /**
@@ -257,7 +281,7 @@ object DirectSourceGate {
     private const val LENGTH_TIMEOUT_MS = 5_000L
 
     /** The lookup for [videoId] if it is still going, past the point anyone waits for it. */
-    fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[videoId]?.work
+    fun stillLooking(videoId: String): Deferred<SourceStream?>? = lookups[requestKey(videoId)]?.work
 
     /**
      * [videoId] is about to play from YouTube because the addons did not

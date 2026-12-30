@@ -22,6 +22,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -62,10 +65,10 @@ internal val LocalGlassExport = compositionLocalOf<LayerBackdrop?> { null }
 fun isGlassSupported(sdkInt: Int = Build.VERSION.SDK_INT): Boolean = sdkInt >= Build.VERSION_CODES.S
 
 /** Apple-matched defaults (Echo's GlassEffectConfig()), fixed rather than user sliders. */
-private const val VIBRANCY = 1f
-private const val BLUR_RADIUS_DP = 8f
+private const val VIBRANCY = 0.72f
+private const val BLUR_RADIUS_DP = 11f
 private const val LENS_HEIGHT = 0.5f
-private const val LENS_AMOUNT = 0.5f
+private const val LENS_AMOUNT = 0.34f
 private const val LENS_MAX_DP = 48f
 private const val SURFACE_OPACITY = 0.4f
 
@@ -152,7 +155,7 @@ fun Modifier.lightweightLiquidGlass(
     } else {
         Color(0xFF121212)
     }
-    val shapeProvider = ShapeProvider { shape }
+    val shapeProvider = remember(shape) { ShapeProvider { shape } }
 
     return clip(shape)
         .background(
@@ -220,17 +223,14 @@ fun Modifier.liquidGlass(
     surfaceTint: Color? = null,
 ): Modifier {
     if (!isGlassSupported()) return this
-    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
-    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
-    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
-    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    if (reduceDynamicBlur) {
-        val edgeColor = rimColorSetting.resolve(isLight = isLight, alpha = 0.24f * rimBrightness)
-        return background(MaterialTheme.colorScheme.surface, shape)
-            .border(GLASS_EDGE_WIDTH, edgeColor, shape)
-    }
-    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
+    // The album toolbar can override the app theme to contrast with its own artwork.
+    val finish = rememberGlassFinish(enabled = true)
+    if (finish.reduceBlur) return background(MaterialTheme.colorScheme.surface, shape)
+        .border(GLASS_EDGE_WIDTH, finish.edge, shape)
+    val glassPerformance = finish.performance
+    val sheen = finish.sheen
+    val rimHighlight = finish.highlight
+    val surfaceTintColor = surfaceTint ?: finish.bar
     val backdrop = LocalAppBackdrop.current
     val exportedBackdrop = LocalGlassExport.current
     val density = LocalDensity.current
@@ -239,12 +239,113 @@ fun Modifier.liquidGlass(
     val blurPx = with(density) { blurRadiusDp.dp.toPx() } * resolutionScale
     val lensHeightPx = with(density) { (LENS_HEIGHT * LENS_MAX_DP).dp.toPx() } * resolutionScale
     val lensAmountPx = with(density) { (LENS_AMOUNT * LENS_MAX_DP).dp.toPx() } * resolutionScale
+
+    return drawBackdrop(
+        backdrop = backdrop,
+        shape = { shape },
+        effects = {
+            colorControls(saturation = 1f + 0.5f * VIBRANCY)
+            blur(blurPx)
+            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                lens(
+                    refractionHeight = lensHeightPx,
+                    refractionAmount = lensAmountPx,
+                    depthEffect = true,
+                    chromaticAberration = false,
+                )
+            }
+        },
+        highlight = rimHighlight?.let { h -> { h } },
+        shadow = { Shadow.Default },
+        onDrawSurface = {
+            drawRect(color = surfaceTintColor, size = size)
+            if (!glassPerformance && rimHighlight != null) drawRect(brush = sheen, size = size)
+        },
+        exportedBackdrop = exportedBackdrop,
+        backdropScale = resolutionScale,
+    )
+}
+
+@Composable
+internal fun settingsGlass(shape: CornerBasedShape, base: Color = MaterialTheme.colorScheme.surfaceVariant): Modifier {
+    val artwork = com.music.ochord.ui.theme.LocalArtworkAccent.current
+    val surface = if (artwork == null) base else androidx.compose.ui.graphics.lerp(base, artwork, ART_TINT)
+    return panelGlass(shape, surface)
+}
+
+/**
+ * Reuse the low-cost highlight for stationary cards, without a blur per row.
+ * Preserve the theme surface when glass is disabled or unsupported.
+ */
+@Composable internal fun panelGlass(shape: androidx.compose.foundation.shape.CornerBasedShape, base: Color = MaterialTheme.colorScheme.surface): Modifier =
+    Modifier.clip(shape).background(base.copy(alpha = .83f)).lightweightLiquidGlass(shape, base)
+
+@Composable internal fun modalGlass(sheet: Boolean = false): Modifier {
+    val shape = if (sheet) androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        else androidx.compose.foundation.shape.RoundedCornerShape(28.dp)
+    return panelGlass(shape)
+}
+
+private const val ART_TINT = .04f
+
+// Controls live inside the captured scene (or a separate dialog window). Reuse the
+// bar finish without sampling the scene back into itself or allocating a blur per button.
+internal class GlassFinish(
+    val liquid: Boolean,
+    val reduceBlur: Boolean,
+    val performance: Boolean,
+    val bar: Color,
+    val sheen: Brush,
+    val highlight: Highlight?,
+    val edge: Color,
+    private val artwork: Color?,
+    private val surface: Color,
+    private val frostEdge: Color,
+) {
+    val control: (Shape, Color, Color) -> Modifier = { shape, face, _ ->
+        val overlay = face.alpha < 1f
+        val base = when {
+            // Lyrics and player controls float on artwork and keep their contrasting ink.
+            overlay -> face.copy(alpha = (face.alpha * (.65f + .7f * bar.alpha)).coerceIn(0f, 1f))
+            reduceBlur -> surface
+            liquid -> bar
+            else -> (if (bar.luminance() > .5f) Color.White else Color(0xFF1C1C1E)).copy(alpha = bar.alpha)
+        }
+        val fill = if (artwork == null) base else lerp(base, artwork.copy(alpha = base.alpha), ART_TINT)
+        val rim = if (liquid) edge else frostEdge
+        var result = Modifier.clip(shape).background(fill)
+        if (liquid && !reduceBlur && highlight != null) {
+            if (!performance) result = result.background(sheen)
+            result = result.then(HighlightElement(ShapeProvider { shape }, { highlight }))
+        }
+        result.border(if (liquid) GLASS_EDGE_WIDTH else .75.dp, rim, shape)
+    }
+}
+
+@Composable
+internal fun rememberGlassFinish(enabled: Boolean): GlassFinish {
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    val rimBrightness by AppSettings.rimBrightness.collectAsStateWithLifecycle()
+    val rimColorSetting by AppSettings.rimColor.collectAsStateWithLifecycle()
+    val isLight = MaterialTheme.colorScheme.surface.luminance() > 0.5f
+    val manualFrost by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val saver by com.music.ochord.ui.performance.PowerState.saving.collectAsStateWithLifecycle()
+    val glassPerformance = manualFrost || saver
+    val sheen = remember(isLight, rimBrightness) {
+        val strength = rimBrightness.coerceIn(0f, 1f)
+        androidx.compose.ui.graphics.Brush.linearGradient(
+            0f to Color.White.copy(alpha = strength * if (isLight) 0.19f else 0.105f),
+            0.38f to Color.Transparent,
+            0.68f to Color.Transparent,
+            1f to Color.White.copy(alpha = strength * 0.055f),
+        )
+    }
+    val barOpacity by AppSettings.barOpacity.collectAsStateWithLifecycle()
     val themeTint = if (isLight) {
         Color(0xFFFAFAFA)
     } else {
         Color(0xFF121212)
     }
-    val surfaceTintColor = surfaceTint ?: themeTint.copy(alpha = barOpacity.coerceIn(0f, 1f))
     val rimHighlight = remember(rimBrightness, rimColorSetting, isLight) {
         if (rimBrightness <= 0.01f) {
             null
@@ -259,28 +360,12 @@ fun Modifier.liquidGlass(
             Highlight(alpha = rimBrightness, style = style)
         }
     }
-
-    return drawBackdrop(
-        backdrop = backdrop,
-        shape = { shape },
-        effects = {
-            colorControls(saturation = 1f + 0.5f * VIBRANCY)
-            blur(blurPx)
-            if (!glassPerformance && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                lens(
-                    refractionHeight = lensHeightPx,
-                    refractionAmount = lensAmountPx,
-                    depthEffect = true,
-                    chromaticAberration = true,
-                )
-            }
-        },
-        highlight = rimHighlight?.let { h -> { h } },
-        shadow = { Shadow.Default },
-        onDrawSurface = {
-            drawRect(color = surfaceTintColor, size = size)
-        },
-        exportedBackdrop = exportedBackdrop,
-        backdropScale = resolutionScale,
-    )
+    val artwork = com.music.ochord.ui.theme.LocalArtworkAccent.current
+    val surface = MaterialTheme.colorScheme.surface
+    val edge = rimColorSetting.resolve(isLight, .24f * rimBrightness)
+    return remember(enabled, reduceDynamicBlur, glassPerformance, barOpacity, sheen, rimHighlight, edge, artwork, surface) {
+        GlassFinish(enabled && isGlassSupported(), reduceDynamicBlur, glassPerformance,
+            themeTint.copy(alpha = barOpacity.coerceIn(0f, 1f)), sheen, rimHighlight, edge, artwork, surface,
+            rimColorSetting.resolve(isLight, (if (isLight) .65f else .45f) * rimBrightness))
+    }
 }

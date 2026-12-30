@@ -1,12 +1,26 @@
-# Baseline profile for the app's own code: ahead-of-time compilation for
-# everything under our packages, the way the Compose and Media3 libraries
-# already ship theirs. Without it our code starts every install interpreted
-# and JIT-compiled piece by piece, which is the first-launch and first-scroll
-# jank a release build still had.
-#
-# Wildcards rather than a recorded profile: recording one needs a macrobenchmark
-# run on an API 33+ or rooted device. This is a superset of any recorded journey
-# for our own code; the libraries' own profiles cover theirs.
-HSPLcom/music/ochord/**->**(**)**
-HSPLcom/my/kizzy/**->**(**)**
-Lcom/music/ochord/**;
+# OCHORD launch and first interaction. Curated without a device trace.
+Lcom/music/ochord/OchordApplication;
+Lcom/music/ochord/MainActivity;
+HSPLcom/music/ochord/OchordApplication;->onCreate()V
+HSPLcom/music/ochord/MainActivity;->onCreate(Landroid/os/Bundle;)V
+HSPLcom/music/ochord/data/settings/AppSettings;->**(**)**
+HSPLcom/music/ochord/ui/MainViewModel;-><init>(**)V
+HSPLcom/music/ochord/ui/screens/HomeScreenKt;->**(**)**
+HPLcom/music/ochord/ui/screens/LibraryScreenKt;->**(**)**
+HPLcom/music/ochord/ui/components/PersonalLibraryKt;->**(**)**
+HPLcom/music/ochord/ui/components/MiniPlayerKt;->**(**)**
+HPLcom/music/ochord/ui/components/GlassNavBarKt;->**(**)**
+HPLcom/music/ochord/ui/player/NowPlayingScreenKt;->**(**)**
+HPLcom/music/ochord/playback/PlayerConnectionKt;->**(**)**
+HPLcom/music/ochord/data/LibraryIndex;->**(**)**
+HPLcom/music/ochord/data/sources/SourceResolver;->**(**)**
+
+HPLcom/music/ochord/ui/player/PlayerSheetMotion;->**(**)**
+HPLcom/music/ochord/ui/player/PlayerDock;->**(**)**
+HPLcom/music/ochord/ui/player/PlayerDockKt;->**(**)**
+HPLcom/music/ochord/ui/components/floatingtabbar/FloatingTabBarKt;->**(**)**
+HPLcom/music/ochord/ui/screens/SearchScreenKt;->**(**)**
+HPLcom/music/ochord/ui/screens/DetailScreenKt;->**(**)**
+HPLcom/music/ochord/ui/screens/ExploreScreenKt;->**(**)**
+HPLcom/music/ochord/ui/utils/IosOverscrollEffect;->**(**)**
+HPLcom/music/ochord/ui/utils/IosOverscrollNode;->**(**)**

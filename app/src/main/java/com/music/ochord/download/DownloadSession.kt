@@ -195,9 +195,11 @@ object DownloadSession {
     }
 
     /** Drop a row entirely — a download the user called off. */
-    fun forget(videoId: String) {
+    fun forget(videoId: String) = forget(setOf(videoId))
+
+    fun forget(ids: Set<String>) {
         update { state ->
-            val items = state.items.filterNot { it.videoId == videoId }
+            val items = state.items.filterNot { it.videoId in ids }
             if (items.size == state.items.size) return@update state
             // Removing the last unsettled row is the queue going quiet, and it
             // has to count as such or the indicator would linger over a list

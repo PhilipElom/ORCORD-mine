@@ -18,10 +18,6 @@
     <string name="autoplay_queue_description">相似音乐，已选定接下来播放</string>
     <string name="bit_depth">%1$d 位</string>
     <string name="cancel">取消</string>
-    <string name="cast">Cast</string>
-    <string name="cast_casting">Casting</string>
-    <string name="cast_connecting">Connecting…</string>
-    <string name="cast_row_subtitle">Chromecast and Google Cast speakers</string>
     <string name="channel_count">%1$d 声道</string>
     <string name="choose_lyrics_provider">选择歌词来源</string>
     <string name="clear">清除</string>
@@ -183,7 +179,6 @@
     <string name="shelf_from_your_library">来自你的媒体库</string>
     <string name="shelf_hits_today">今日热门</string>
     <string name="shelf_listen_again">再次收听</string>
-    <string name="speed_dial">快速拨号</string>
     <string name="shelf_mixed_for_you">为你精选</string>
     <string name="shelf_new_releases">最新发行</string>
     <string name="shelf_quick_picks">快速选择</string>
@@ -223,4 +218,12 @@
     <string name="mixes_yours">你的混音</string>
     <string name="mixes_none">暂无混音。继续收听，YouTube Music 会为你生成混音。</string>
     <string name="home_chip_empty">这里暂时没有内容。</string>
+    <string name="music_all">全部</string>
+    <string name="music_top_result">最佳结果</string>
+    <string name="music_songs">歌曲</string>
+    <string name="music_videos">视频</string>
+    <string name="music_recently_added">最近添加</string>
+    <string name="music_find_collection">查找专辑或歌单</string>
+    <string name="music_find_playlist">查找歌单</string>
+    <string name="music_no_matches">没有与“%1$s”匹配的结果</string>
 </resources>

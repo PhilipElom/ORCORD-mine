@@ -48,8 +48,8 @@ internal val SPOTIFY_SIGN_IN_ORIGINS = setOf(
  */
 internal const val PLAIN_REQUESTED_WITH_SCRIPT = """
 (function () {
-  if (window.__bitchordXrw) return;
-  window.__bitchordXrw = true;
+  if (window.__ochordXrw) return;
+  window.__ochordXrw = true;
   var H = 'X-Requested-With', V = 'XMLHttpRequest';
   function sameOrigin(u) {
     try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; }
@@ -125,10 +125,6 @@ internal fun applySpotifySignInIdentity(webView: WebView, settings: WebSettings)
                     .build(),
             )
         }
-    }
-
-    if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-        runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet()) }
     }
 
     if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {

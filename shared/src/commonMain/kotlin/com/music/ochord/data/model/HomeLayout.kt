@@ -43,6 +43,9 @@ data class HomeLayout(
         /** Home's Top Picks for You row. */
         const val TOP_PICKS = "top_picks"
 
+        /** Home's adaptive Made for You grid shelf. */
+        const val MADE_FOR_YOU = "made_for_you"
+
         /** Find Your Mood, the lead row of moods. */
         const val FIND_YOUR_MOOD = "find_your_mood"
 

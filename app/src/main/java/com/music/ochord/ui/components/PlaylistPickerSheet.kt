@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -91,7 +90,7 @@ import com.music.ochord.data.model.Song
 import com.music.ochord.data.model.UserPlaylist
 import com.music.ochord.data.model.artworkAt
 import com.music.ochord.ui.components.thumbnailBorder
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import java.util.Locale
 import kotlinx.coroutines.launch
 
@@ -221,7 +220,7 @@ fun PlaylistPickerSheet(
                 )
 
                 ActionRow(
-                    icon = BitChordIcons.Plus,
+                    icon = OchordIcons.Plus,
                     label = stringResource(R.string.new_playlist),
                     onClick = { creating = true },
                 )
@@ -482,7 +481,7 @@ fun AppleCreatePlaylistModal(
         onDismissRequest = { closeAfter {} },
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MaterialTheme.colorScheme.background,
+        modifier = com.music.ochord.ui.components.modalGlass(true), containerColor = androidx.compose.ui.graphics.Color.Transparent,
         dragHandle = null,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = true),
     ) {
@@ -843,7 +842,7 @@ internal fun RenamePlaylistForm(
                     .focusRequester(focusRequester),
             )
         }
-        Button(
+        OchordButton(
             onClick = submit,
             enabled = name.isNotBlank() && name != playlist.title,
             modifier = Modifier

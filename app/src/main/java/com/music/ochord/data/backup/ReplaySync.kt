@@ -203,8 +203,10 @@ object ReplaySync {
         token: String,
         identity: DeviceIdentity,
         push: Boolean,
+        expected: String,
         onStep: (Step) -> Unit,
     ): Report = withContext(Dispatchers.IO) {
+        ListeningStats.requireDriveOwner(expected)
         onStep(Step.Preparing)
         var me = identity
         val deviceId = me.deviceId ?: error("Choose this phone's device first")
@@ -218,12 +220,12 @@ object ReplaySync {
         val ownManifestFile = listing.manifests[deviceId]
         val ownManifest = ownManifestFile?.let { runCatching { readManifest(token, it) }.getOrNull() }
         if (SyncPlanner.supersededBy(me, ownManifest, ownManifestFile?.modifiedAt)) {
-            val unsynced = ListeningStats.exportAll().mapNotNull { month ->
+            val unsynced = ListeningStats.exportAll(expected).mapNotNull { month ->
                 val before = synced(context, month.month)
                 val left = if (before != null) BucketMath.minus(month, before) else month
                 left.takeUnless(BucketMath::isEmpty)
             }
-            ListeningStats.importAll(unsynced)
+            ListeningStats.importAll(unsynced, expected)
             clearSynced(context)
             val name = "${me.deviceName.ifBlank { DriveBackup.deviceName() }} (2)"
             me = me.copy(deviceId = UUID.randomUUID().toString(), deviceName = name, adoptedManifestAt = null)
@@ -233,7 +235,7 @@ object ReplaySync {
 
         var uploaded = 0
         if (push) {
-            val own = ListeningStats.exportAll()
+            val own = ListeningStats.exportAll(expected)
             val bytes = own.associate { it.month to BucketMath.canonicalBytes(it) }
             val hashes = bytes.mapValues { BucketMath.hash(it.value) }
             val remoteOwn = listing.months[myId].orEmpty()
@@ -350,6 +352,7 @@ object ReplaySync {
         identity: DeviceIdentity,
         device: RemoteDevice,
         keepLocal: Boolean,
+        expected: String,
         onStep: (Step) -> Unit,
     ): Pair<DeviceIdentity, Backup.Summary> = withContext(Dispatchers.IO) {
         val listing = Listing(DriveApi.listAll(token))
@@ -365,7 +368,7 @@ object ReplaySync {
         }.toMap()
         onStep(Step.Restoring)
 
-        val local = if (keepLocal) ListeningStats.exportAll().associateBy { it.month } else emptyMap()
+        val local = if (keepLocal) ListeningStats.exportAll(expected).associateBy { it.month } else emptyMap()
         val combined: List<StoredBucket> = (remote.keys + local.keys).sorted().map { month ->
             val a = remote[month]
             val b = local[month]
@@ -380,7 +383,7 @@ object ReplaySync {
                 else -> a ?: b!!
             }
         }
-        ListeningStats.importAll(combined)
+        ListeningStats.importAll(combined, expected)
         AppSettings.importPrefs(manifest.settings.mapValues { it.value.decoded() })
         SearchHistory.reload()
 

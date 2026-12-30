@@ -11,14 +11,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,8 +24,6 @@ import androidx.compose.ui.unit.sp
 import com.music.ochord.ui.components.backdrop.Backdrop
 import dev.chrisbanes.haze.HazeState
 
-private val DialogDestructiveRed = Color(0xFFD94A38)
-private val DialogAccentBlue = Color(0xFF007AFF)
 
 /**
  * Confirmation dialog shown when tapping the completed checkmark (`✓`) button
@@ -94,22 +90,22 @@ fun PlaylistDownloadDialog(
                 horizontalAlignment = Alignment.End,
             ) {
                 DialogTextButton(
-                    label = "REMOVE DOWNLOADS",
-                    color = DialogDestructiveRed,
+                    label = "Remove downloads",
+                    color = MaterialTheme.colorScheme.error,
                     onClick = onRemoveDownloads,
                 )
                 if (!isFavouriteSongs) {
                     Spacer(Modifier.height(6.dp))
                     DialogTextButton(
-                        label = "DELETE FROM LIBRARY",
-                        color = DialogDestructiveRed,
+                        label = "Delete from library",
+                        color = MaterialTheme.colorScheme.error,
                         onClick = onDeleteFromLibrary,
                     )
                 }
                 Spacer(Modifier.height(6.dp))
                 DialogTextButton(
-                    label = "CANCEL",
-                    color = DialogAccentBlue,
+                    label = "Cancel",
+                    color = MaterialTheme.colorScheme.primary,
                     onClick = onDismiss,
                 )
             }
@@ -123,17 +119,13 @@ private fun DialogTextButton(
     color: Color,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelLarge.copy(
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.4.sp,
+    OchordTextButton(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = onClick,
+        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(
+            containerColor = MaterialTheme.colorScheme.surface, contentColor = color,
         ),
-        color = color,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
-    )
+    ) {
+        Text(label, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+    }
 }

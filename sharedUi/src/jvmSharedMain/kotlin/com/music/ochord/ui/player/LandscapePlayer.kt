@@ -1,5 +1,6 @@
 package com.music.ochord.ui.player
 
+
 import com.music.ochord.sharedui.resources.*
 
 import androidx.compose.animation.Crossfade
@@ -58,10 +59,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.music.ochord.ui.components.ExplicitBadge
 import com.music.ochord.ui.components.menuAnchor
 import com.music.ochord.ui.haptics.Haptic
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import com.music.ochord.ui.theme.stableStatusBarInsets
 import com.music.ochord.data.canvas.CanvasArtwork
 import com.music.ochord.data.canvas.CanvasSource
@@ -108,7 +110,7 @@ private const val LANDSCAPE_PANE_FADE_OUT_MS = 140
 internal enum class PlayerPane { Main, Lyrics, Queue }
 
 /** The landscape sleeve's corner radius, at rest. */
-internal val LANDSCAPE_ART_CORNER = 10.dp
+internal val LANDSCAPE_ART_CORNER = 16.dp
 
 /** The landscape sleeve's shape at rest, for a caller with no docking to do. */
 private val LandscapeArtShape = RoundedCornerShape(LANDSCAPE_ART_CORNER)
@@ -139,6 +141,8 @@ private val LANDSCAPE_HANDLE_STRIP = 24.dp
  */
 @Composable
 internal fun LandscapePlayerLayout(
+    split: Boolean = false,
+    design: PlayerDesign = PlayerDesign(),
     pane: PlayerPane,
     background: @Composable (Modifier) -> Unit,
     /** The sleeve; handed a modifier that already fixes its square size. */
@@ -147,6 +151,7 @@ internal fun LandscapePlayerLayout(
     actions: @Composable () -> Unit,
     /** Credits and transport. [compact] is a phone-height window. */
     mainPane: @Composable (compact: Boolean) -> Unit,
+    panelTransport: @Composable () -> Unit,
     lyricsPane: @Composable () -> Unit,
     queuePane: @Composable () -> Unit,
     modifier: Modifier = Modifier,
@@ -163,12 +168,20 @@ internal fun LandscapePlayerLayout(
             contentAlignment = Alignment.TopCenter,
         ) {
             val compact = maxHeight < LANDSCAPE_COMPACT_HEIGHT
+            val compactStack = maxHeight < 680.dp
+            val keepTransport = maxWidth >= 760.dp && maxHeight >= 500.dp
+            val hinge = design.hinge.takeIf { split }
+            val showPanel = !split || pane != PlayerPane.Main
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val left = if (hinge == null) .5f else
+                (hinge.first.toFloat() / constraints.maxWidth.coerceAtLeast(1)).coerceIn(.3f, .7f)
             val gutter = if (compact) LANDSCAPE_GUTTER_COMPACT else PLAYER_GUTTER
 
             Row(
                 modifier = Modifier
-                    .widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH)
-                    .fillMaxSize()
+                    .then(if (hinge == null) Modifier.widthIn(max = LANDSCAPE_PLAYER_MAX_WIDTH) else Modifier)
+                    .fillMaxWidth(if (!showPanel && hinge == null) .5f else 1f)
+                    .fillMaxHeight()
                     .padding(
                         top = LANDSCAPE_HANDLE_STRIP,
                         bottom = if (compact) 8.dp else 20.dp,
@@ -176,7 +189,7 @@ internal fun LandscapePlayerLayout(
             ) {
                 Column(
                     modifier = Modifier
-                        .weight(1f)
+                        .weight(left)
                         .fillMaxHeight()
                         .padding(horizontal = gutter),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -194,10 +207,26 @@ internal fun LandscapePlayerLayout(
                     ) {
                         artwork(Modifier.size(minOf(maxWidth, maxHeight)))
                     }
-                    Spacer(Modifier.height(if (compact) 12.dp else 24.dp))
+                    // Keep skip and pause within reach during lyrics and queue browsing.
+                    if (split) {
+                        Spacer(Modifier.height(12.dp))
+                        mainPane(compactStack)
+                    } else androidx.compose.animation.AnimatedVisibility(
+                        visible = keepTransport && pane != PlayerPane.Main,
+                        enter = fadeIn(tween(200)) + androidx.compose.animation.expandVertically(tween(240)),
+                        exit = fadeOut(tween(150)) + androidx.compose.animation.shrinkVertically(tween(220)),
+                    ) {
+                        panelTransport()
+                    }
+                    Spacer(Modifier.height(if (compact || keepTransport) 12.dp else 24.dp))
                     actions()
                 }
 
+                if (hinge != null) {
+                    Spacer(Modifier.width(with(density) { hinge.second.toDp() }))
+                }
+                if (!showPanel && hinge != null) Spacer(Modifier.weight(1f - left))
+                if (showPanel) Column(Modifier.weight(1f - left).fillMaxHeight()) {
                 AnimatedContent(
                     targetState = pane,
                     transitionSpec = {
@@ -211,7 +240,7 @@ internal fun LandscapePlayerLayout(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxWidth(),
                     label = "landscapePane",
                 ) { shown ->
                     when (shown) {
@@ -243,6 +272,7 @@ internal fun LandscapePlayerLayout(
                             queuePane()
                         }
                     }
+                }
                 }
             }
 
@@ -278,6 +308,7 @@ internal fun LandscapePlayerLayout(
  */
 @Composable
 internal fun LandscapeArtwork(
+    depthMotion: Boolean = true,
     art: PlayerArtwork,
     artLoaded: Boolean,
     canvas: CanvasArtwork?,
@@ -299,37 +330,23 @@ internal fun LandscapeArtwork(
      * mini player's cover's as the player docks into it.
      */
     sleeveShape: () -> Shape = { LandscapeArtShape },
-    /** How much of the sleeve's shadow is cast, 1 at rest. */
-    shadowFraction: () -> Float = { 1f },
     overlay: @Composable BoxScope.() -> Unit = {},
 ) {
-    val casts = artLoaded || canvasRendered
     Box(modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                // What `.shadow` and then `.clip` laid down, asked for in the
-                // layers' own blocks so a docking player can move them
-                // without recomposing the sleeve.
-                //
-                // Only cast once there is a picture: on the flat placeholder
-                // tile a shadow reads as a second, darker square.
-                .graphicsLayer {
-                    shadowElevation = if (casts) 14.dp.toPx() * shadowFraction() else 0f
-                    shape = sleeveShape()
-                    // As `.shadow` did: it clips only when it casts.
-                    clip = casts
-                }
+                .playerCardShadow { if (artLoaded || canvasRendered) transitionAlpha() else 0f }
                 .graphicsLayer {
                     shape = sleeveShape()
                     clip = true
                 }
-                .background(Color.Black.copy(alpha = 0.18f)),
+                .background(if (artLoaded || canvasRendered) Color.Transparent else Color.Black.copy(alpha = 0.18f)),
             contentAlignment = Alignment.Center,
         ) {
             if (!artLoaded && !canvasRendered) {
                 Icon(
-                    imageVector = BitChordIcons.MusicNote,
+                    imageVector = OchordIcons.MusicNote,
                     contentDescription = null,
                     tint = Color.White.copy(alpha = 0.35f),
                     modifier = Modifier.fillMaxSize(0.36f),
@@ -341,6 +358,7 @@ internal fun LandscapeArtwork(
                 // portrait sleeve's note on TextureView stacking order.
                 modifier = Modifier
                     .fillMaxSize()
+                    .livingCover(depthMotion && isPlaying && !canvasRendered && !pausedForTransition)
                     .drawWithContent {
                         if (artLoaded || !canvasRendered) drawContent()
                         if (!hideCanvas && canvas?.source == CanvasSource.APPLE && transitionStillVisible()) {
@@ -454,7 +472,7 @@ internal fun LandscapeCredits(
         ) { infoSong ->
             val song = infoSong
             Column {
-                var titleOverflowing by remember { mutableStateOf(false) }
+                var titleOverflowing by remember(song.videoId) { mutableStateOf(false) }
                 val artistColor = chromeWhite(0.55f)
                 MarqueeText(
                     text = song.title,
@@ -492,7 +510,7 @@ internal fun LandscapeCredits(
             if (signedIn || song.usesDeviceLikes(signedIn)) {
                 val liked = likeStatus == LikeStatus.LIKE
                 CircleGlyph(
-                    icon = if (liked) BitChordIcons.StarFilled else BitChordIcons.Star,
+                    icon = if (liked) OchordIcons.StarFilled else OchordIcons.Star,
                     contentDescription = stringResource(
                         if (liked) Res.string.remove_from_liked else Res.string.like,
                     ),
@@ -532,6 +550,7 @@ internal fun LandscapeLyricsPane(
     placeholder: String,
     status: String,
     onStatusClick: () -> Unit,
+    showStatus: Boolean = true,
     /** Whether lines are being picked, which is what the bar stands in for. */
     picking: Boolean = false,
     /** The pick bar itself, drawn in place of the row below. */
@@ -564,7 +583,7 @@ internal fun LandscapeLyricsPane(
         // While a pick is open the row below gives way to the bar.
         if (picking) {
             Box(Modifier.fillMaxWidth()) { pickBar() }
-        } else {
+        } else if (showStatus) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()

@@ -11,7 +11,7 @@ import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 
 /**
- * Every language the app offers must translate every key in values/strings.xml. A missing key
+ * Every language the app offers must translate every key in the default string catalogs. A missing key
  * doesn't crash, it silently falls back to English mid-screen, so this catches it at test time.
  */
 @RunWith(Parameterized::class)
@@ -49,8 +49,10 @@ class LocaleStringsTest(private val tag: String) {
             return keys
         }
 
-        private val baseKeys: Set<String> by lazy {
-            translatableKeys(parse(File(resDir, "values/strings.xml")))
+        private val baseKeys by lazy {
+            listOf("strings.xml", "adaptive_strings.xml").associateWith { file ->
+                translatableKeys(parse(File(resDir, "values/$file")))
+            }
         }
 
         /**
@@ -69,13 +71,15 @@ class LocaleStringsTest(private val tag: String) {
     @Test
     fun strings_containsAllBaseKeys() {
         val qualifier = tagToQualifier(tag)
-        val localeFile = File(resDir, "values-$qualifier/strings.xml")
-        assertTrue("values-$qualifier/strings.xml must exist (for language tag $tag)", localeFile.exists())
-
-        val missingKeys = baseKeys - translatableKeys(parse(localeFile))
-        assertTrue(
-            "values-$qualifier/strings.xml (language $tag) is missing ${missingKeys.size} keys from values/strings.xml: $missingKeys",
-            missingKeys.isEmpty(),
-        )
+        for ((file, keys) in baseKeys) {
+            val path = "values-$qualifier/$file"
+            val localeFile = File(resDir, path)
+            assertTrue("$path must exist for $tag", localeFile.exists())
+            val missingKeys = keys - translatableKeys(parse(localeFile))
+            assertTrue(
+                "$path (language $tag) is missing keys from values/$file: $missingKeys",
+                missingKeys.isEmpty(),
+            )
+        }
     }
 }

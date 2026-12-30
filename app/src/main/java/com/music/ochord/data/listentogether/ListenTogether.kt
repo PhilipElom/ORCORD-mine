@@ -5,7 +5,7 @@ import android.os.SystemClock
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.Network
-import com.music.ochord.BitChordApplication
+import com.music.ochord.OchordApplication
 import com.music.ochord.BuildConfig
 import com.music.ochord.auth.EncryptedPrefs
 import com.music.ochord.data.Http
@@ -405,7 +405,7 @@ object ListenTogether {
     /** The invite URL for a code, pointing at whichever server holds the party. */
     fun inviteLink(code: String): String {
         val host = activePartyServerBase()
-        return if (host == null || host == defaultServer) JamInviteLink.url(code, null) else JamInviteLink.url(code, host)
+        return JamInviteLink.url(code, host ?: defaultServer)
     }
 
     /** Whether idle operations are currently falling back to the default server. */
@@ -1504,7 +1504,7 @@ object ListenTogether {
         nickname: String = nickname(),
         serverBase: String = activePartyServerBase ?: resolveHttpBase(effectiveIdleServerBase()),
     ): Identity? {
-        val store = BitChordApplication.authStore
+        val store = OchordApplication.authStore
         if (!store.isSignedIn) return null
         val account = store.activeSession ?: return null
         val profile = account.profiles.firstOrNull { it.profileId == account.activeProfileId }
@@ -1790,7 +1790,7 @@ object ListenTogether {
     const val CODE_LENGTH = 6
 
     private const val TAG = "ListenTogether"
-    private const val PREFS = "bitchord_listen_together"
+    private const val PREFS = "ochord_listen_together"
     private const val KEY_SERVER = "server_url"
 
     /** What a redacted address reads as. Not a hostname, so it cannot be resolved back. */
@@ -1803,7 +1803,7 @@ object ListenTogether {
     private const val KEY_TOKEN = "party_token"
     private const val KEY_DEVICE = "device_id"
     private const val KEY_PSEUDONYM_SECRET = "pseudonym_secret"
-    private const val SECRET_PREFS = "bitchord_party_secret"
+    private const val SECRET_PREFS = "ochord_party_secret"
     private const val KEY_NICKNAME = "party_nickname"
     private const val KEY_KICKED = "party_kicked_until"
 

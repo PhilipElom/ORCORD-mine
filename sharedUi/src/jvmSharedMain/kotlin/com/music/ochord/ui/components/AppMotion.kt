@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.asStateFlow
  * so changing the preset adjusts motion feel consistently across the app.
  */
 object AppMotion {
+    var windowScaled = false
     private val _level = MutableStateFlow(2)
     val level: StateFlow<Int> = _level.asStateFlow()
 
@@ -31,7 +32,7 @@ object AppMotion {
     }
 
     /** Critically-damped spring stiffness for full-screen player ↔ mini-player slide. */
-    fun slideStiffness(preset: Int = _level.value): Float = when (preset) {
+    fun slideStiffness(preset: Int = _level.value): Float = when (if (windowScaled) 2 else preset) {
         0 -> 300f   // Slow
         1 -> 440f   // Classic
         2 -> 640f   // Smooth
@@ -42,7 +43,7 @@ object AppMotion {
 
     /** Spring spec for popups, 3-dot dropdowns, and dialogs. */
     fun <T> popupSpring(preset: Int = _level.value): SpringSpec<T> {
-        val stiffness = when (preset) {
+        val stiffness = when (if (windowScaled) 2 else preset) {
             0 -> 260f
             1 -> 400f
             2 -> 600f
@@ -55,7 +56,7 @@ object AppMotion {
 
     /** Slightly lively spring spec for held long-press context menus. */
     fun <T> contextSpring(preset: Int = _level.value): SpringSpec<T> {
-        val stiffness = when (preset) {
+        val stiffness = when (if (windowScaled) 2 else preset) {
             0 -> 240f
             1 -> 340f
             2 -> 460f
@@ -66,7 +67,7 @@ object AppMotion {
         return spring(dampingRatio = 0.76f, stiffness = stiffness)
     }
 
-    fun enterDurationMs(preset: Int = _level.value): Int = when (preset) {
+    fun enterDurationMs(preset: Int = _level.value): Int = when (if (windowScaled) 2 else preset) {
         0 -> 360
         1 -> 260
         2 -> 190
@@ -75,7 +76,7 @@ object AppMotion {
         else -> 190
     }
 
-    fun exitDurationMs(preset: Int = _level.value): Int = when (preset) {
+    fun exitDurationMs(preset: Int = _level.value): Int = when (if (windowScaled) 2 else preset) {
         0 -> 280
         1 -> 210
         2 -> 160

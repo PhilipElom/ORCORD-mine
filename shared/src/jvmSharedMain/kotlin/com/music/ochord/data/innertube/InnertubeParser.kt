@@ -667,17 +667,35 @@ object InnertubeParser {
      */
     fun parseLibraryItems(root: JsonElement): List<ShelfItem> = parseLibraryItemPage(root).items
 
+    private fun libraryArtist(runs: List<JsonElement>): String? = runs.firstNotNullOfOrNull { run ->
+        val endpoint = run.o("navigationEndpoint").o("browseEndpoint")
+        val type = endpoint.o("browseEndpointContextSupportedConfigs")
+            .o("browseEndpointContextMusicConfig").s("pageType").orEmpty()
+        if ("ARTIST" in type || endpoint.s("browseId")?.startsWith("UC") == true) {
+            run.s("text")?.trim()?.takeIf { it.isNotEmpty() }
+        } else null
+    }
+
     fun parseLibraryItemPage(root: JsonElement): LibraryItemPage {
         val out = LinkedHashMap<String, ShelfItem>()
         collectRenderers(root, "musicTwoRowItemRenderer").forEach { renderer ->
             val item = parseTwoRowItem(renderer) ?: return@forEach
-            item.browseId?.let { out.putIfAbsent(it, item) }
+            item.browseId?.let { id ->
+                val artist = libraryArtist(renderer.o("subtitle").a("runs").orEmpty())
+                out.putIfAbsent(id, item.copy(libraryArtist = artist))
+            }
         }
         collectRenderers(root, "musicResponsiveListItemRenderer").forEach { renderer ->
             val item = parseBrowseItem(renderer) ?: return@forEach
             out.putIfAbsent(
                 item.browseId,
-                ShelfItem(item.title, item.subtitle, item.thumbnailUrl, null, item.browseId),
+                ShelfItem(
+                    item.title, item.subtitle, item.thumbnailUrl, null, item.browseId,
+                    libraryArtist = libraryArtist(
+                        renderer.a("flexColumns").orEmpty().getOrNull(1)
+                            .o("musicResponsiveListItemFlexColumnRenderer").o("text").a("runs").orEmpty(),
+                    ),
+                ),
             )
         }
         return LibraryItemPage(out.values.toList(), continuationToken(root))

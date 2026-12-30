@@ -1,5 +1,9 @@
 package com.music.ochord.ui.player
 
+import com.music.ochord.ui.components.ochordButtonFace
+
+import com.music.ochord.ui.components.OchordTextButton
+
 import com.music.ochord.ui.components.trackArtSize
 import androidx.compose.ui.layout.ContentScale
 import com.music.ochord.sharedui.resources.*
@@ -51,7 +55,6 @@ import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.TooltipBox
@@ -112,7 +115,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Velocity
 import coil3.compose.AsyncImage
 import com.music.ochord.ui.components.thumbnailBorder
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import com.music.ochord.data.model.PlaybackSourceType
 import com.music.ochord.data.model.QueueEntryIdentity
 import com.music.ochord.data.model.QueueTier
@@ -405,6 +408,7 @@ internal fun InlineQueue(
     onSwipeToQueue: (suspend (Int, Song) -> Boolean)? = null,
     undoNotice: @Composable (HazeState) -> Unit = {},
     selection: QueueSelectionState? = null,
+    allowDownloads: Boolean = false,
     onBulkAction: suspend (List<Song>, QueueBulkAction) -> Boolean = { _, _ -> false },
     onRemoveSelected: suspend (List<QueueEntryIdentity>) -> Unit = {},
     /** Null hides the sections' Add all to playlist buttons rather than leaving them inert. */
@@ -799,6 +803,7 @@ internal fun InlineQueue(
                     onBulkAction,
                     onRemoveSelected,
                     hazeState,
+                    allowDownloads,
                 )
             }
         }
@@ -1017,7 +1022,7 @@ private fun QueueSelectionHeading(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 QueueHeadingAction(state.active, animate) { interactive ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        TextButton(onClick = { state.selectAll(tracks) }, enabled = interactive && !state.busy && tracks.isNotEmpty()) {
+                        OchordTextButton(colors = com.music.ochord.ui.components.artworkButtonColors(), onClick = { state.selectAll(tracks) }, enabled = interactive && !state.busy && tracks.isNotEmpty()) {
                             Text(stringResource(Res.string.queue_select_all), color = Color.White)
                         }
                         IconButton(onClick = state::clear, enabled = interactive) {
@@ -1121,8 +1126,9 @@ private fun QueueSectionHeadingActions(
 private fun QueueSelectButton(locked: Boolean, onSelect: () -> Unit, interactive: Boolean = true) {
     Box(
         modifier = Modifier.widthIn(max = 88.dp).heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(percent = 50))
             .clickable(enabled = !locked && interactive, role = Role.Button, onClick = onSelect)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+            .ochordButtonFace(Color.White.copy(alpha = .10f), Color.White)
             .padding(horizontal = 8.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -1180,7 +1186,7 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
                 Icons.AutoMirrored.Rounded.PlaylistAdd,
                 contentDescription = label,
                 tint = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(36.dp).ochordButtonFace(Color.White.copy(alpha = .10f), Color.White).padding(8.dp),
             )
         }
     }
@@ -1188,15 +1194,22 @@ private fun QueueAddAllButton(locked: Boolean, interactive: Boolean, onClick: ()
 
 @Composable
 private fun QueueClearButton(style: TextStyle, locked: Boolean, onClear: () -> Unit, modifier: Modifier, interactive: Boolean) {
-    Text(
-        text = stringResource(Res.string.clear),
-        style = style,
-        color = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
-        modifier = modifier
-            .clip(RoundedCornerShape(percent = 50))
-            .clickable(enabled = !locked && interactive, onClick = onClear)
+    Box(
+        modifier = modifier.heightIn(min = 48.dp)
+            .clickable(enabled = !locked && interactive, role = Role.Button, onClick = onClear)
+            .padding(vertical = 6.dp, horizontal = 2.dp)
+            .ochordButtonFace(Color.White.copy(alpha = .10f), Color.White)
             .padding(horizontal = 8.dp, vertical = 4.dp),
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(Res.string.clear),
+            style = style,
+            color = Color.White.copy(alpha = if (locked) 0.25f else 0.75f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 @Composable
@@ -1210,7 +1223,7 @@ private fun StandaloneAutoplayHeading(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
-            BitChordIcons.Infinity,
+            OchordIcons.Infinity,
             contentDescription = null,
             tint = Color.White.copy(alpha = 0.75f),
             modifier = Modifier.size(18.dp),

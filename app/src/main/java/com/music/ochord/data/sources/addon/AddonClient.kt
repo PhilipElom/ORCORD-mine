@@ -43,6 +43,15 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
     /** Where this addon lives, with `/manifest.json` and trailing slashes off. */
     val baseUrl: String = normalizeBase(rawBaseUrl)
+    // Retain a small warm pool per host, independent of artwork traffic.
+    private val providerClient by lazy {
+        val host = baseUrl.toHttpUrlOrNull()?.host
+        if (host == null) client else synchronized(providers) {
+            providers.getOrPut(host) {
+                client.newBuilder().connectionPool(okhttp3.ConnectionPool(3, 3, TimeUnit.MINUTES)).build()
+            }
+        }
+    }
 
     private val json = Json {
         isLenient = true
@@ -114,7 +123,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
             }
             if (!manifest.isPlayable) {
                 val declared = manifest.resources.joinToString(", ")
-                throw AddonException("This addon declares $declared — BitChord needs search")
+                throw AddonException("This addon declares $declared — OCHORD needs search")
             }
             if (manifest.requiresBitChordAuth) authRequired = true
             lastManifest = manifest to System.currentTimeMillis()
@@ -431,7 +440,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
 
             var redirect: String? = null
             var permanentRedirect = false
-            val wait = client.newCall(request).execute().use { response ->
+            val wait = providerClient.newCall(request).execute().use { response ->
                 if (response.code in 300..399) {
                     permanentRedirect = response.code == 301 || response.code == 308
                     // Followed by hand because OkHttp strips only Authorization;
@@ -466,7 +475,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
                         response.code == 404 -> throw AddonNotFound()
                         response.code >= 500 -> throw AddonUnavailable("HTTP ${response.code}")
                         response.code != 429 -> throw AddonException("HTTP ${response.code}")
-                        attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting BitChord")
+                        attempt >= MAX_RETRIES -> throw AddonUnavailable("This addon is rate limiting OCHORD")
                         else -> retryAfterMs(response.header("Retry-After"), attempt)
                     }
                 }
@@ -499,7 +508,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         val parsed = url.toHttpUrlOrNull() ?: throw AddonException("Invalid addon URL")
         val loopback = parsed.host == "localhost" || parsed.host == "127.0.0.1" || parsed.host == "::1"
         if (!parsed.isHttps && !loopback) {
-            throw AddonException("This addon asks for BitChord verification but isn't using HTTPS")
+            throw AddonException("This addon asks for OCHORD verification but isn't using HTTPS")
         }
         return AddonAuth.headersFor(parsed.host, rejectedToken)
     }
@@ -571,7 +580,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
     private fun keyOf(vararg parts: String) = parts.joinToString("|") { "${it.length}:$it" }
 
     companion object {
-        private const val TAG = "BitChord"
+        private const val TAG = "OCHORD"
 
         /** The tiers [AddonSource][com.music.ochord.data.sources.AddonSource] asks in. */
         const val TIER_LOSSLESS = "LOSSLESS"
@@ -669,7 +678,7 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
         private const val BACKOFF_BASE_MS = 500L
         private const val BACKOFF_CAP_MS = 8_000L
 
-        private val USER_AGENT = "BitChord/v${com.music.ochord.BuildConfig.VERSION_NAME}"
+        private val USER_AGENT = "OCHORD/v${com.music.ochord.BuildConfig.VERSION_NAME}"
 
         /**
          * What [probeSearch] asks for. Deliberately an ordinary word rather
@@ -699,6 +708,9 @@ class AddonClient(rawBaseUrl: String, private val pickedQuality: String? = null)
          * is silence, not a slow trickle, so an inherited read timeout would
          * fire first and the ceiling here would never be reached.
          */
+        private val providers = object : LinkedHashMap<String, OkHttpClient>(8, .75f, true) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, OkHttpClient>) = size > 8
+        }
         internal val client: OkHttpClient by lazy {
             Http.transportClient.newBuilder()
                 .protocols(listOf(Protocol.HTTP_2, Protocol.HTTP_1_1))

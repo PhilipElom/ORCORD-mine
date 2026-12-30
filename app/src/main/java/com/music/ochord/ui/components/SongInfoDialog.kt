@@ -58,8 +58,7 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .width(ALERT_WIDTH)
-                .clip(RoundedCornerShape(ALERT_CORNER))
-                .background(MaterialTheme.colorScheme.surface),
+                .then(panelGlass(RoundedCornerShape(ALERT_CORNER))),
         ) {
             Column(
                 Modifier

@@ -57,7 +57,7 @@ object AddonAuth {
     const val PROOF_HEADER = "X-BitChord-Proof"
     private const val PROOF_CONTEXT = "bitchord-addon-proof/v1"
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
     private const val KEYSTORE = "AndroidKeyStore"
     private const val ALIAS_PREFIX = "bitchord_addon_auth_"
 
@@ -116,14 +116,14 @@ object AddonAuth {
         // plain files migrated on first open.
         //
         // The encrypted stores need names of their own. The legacy plain files
-        // are "bitchord_tester" / "bitchord_addon_auth"; opened encrypted under
+        // are "ochord_tester" / "ochord_addon_auth"; opened encrypted under
         // those same names, the old plaintext entries read back as missing
         // (users lose their tester code) and stay on disk in clear. Passed as
         // the plain name instead, EncryptedPrefs moves them in, verifies the
         // copy, deletes the plain file, and still falls back to that same file
         // on a device whose Keystore is unusable.
-        testerPrefs = EncryptedPrefs.open(context, "bitchord_tester_secure", "bitchord_tester")
-        val p = EncryptedPrefs.open(context, "bitchord_addon_auth_secure", "bitchord_addon_auth")
+        testerPrefs = EncryptedPrefs.open(context, "ochord_tester_secure", "ochord_tester")
+        val p = EncryptedPrefs.open(context, "ochord_addon_auth_secure", "ochord_addon_auth")
         prefs = p
         val token = p.getString("token", null)
         val alias = p.getString("alias", null)
@@ -158,7 +158,7 @@ object AddonAuth {
                 drop(current)
             }
         }
-        throw AddonException("BitChord couldn't use this device's secure key store")
+        throw AddonException("OCHORD couldn't use this device's secure key store")
     }
 
     /**
@@ -212,8 +212,8 @@ object AddonAuth {
     /** What to tell the listener when an addon refused credentials that were sent. */
     fun rejectionMessage(code: String?): String = when (code) {
         "stale_proof" -> "This addon rejected the request because this phone's clock is wrong"
-        "unavailable" -> "This addon couldn't check BitChord's verification right now"
-        else -> "This addon didn't accept BitChord's verification" + (code?.let { " ($it)" } ?: "")
+        "unavailable" -> "This addon couldn't check OCHORD's verification right now"
+        else -> "This addon didn't accept OCHORD's verification" + (code?.let { " ($it)" } ?: "")
     }
 
     // ── Session ───────────────────────────────────────────────────────────
@@ -235,7 +235,7 @@ object AddonAuth {
                 Refusal(e.message ?: "Verification refused", System.currentTimeMillis() + e.backoffMs, transient = false)
                     .also { refusal = it }.raise()
             } catch (e: Exception) {
-                val message = "Couldn't reach BitChord's addon verification service"
+                val message = "Couldn't reach OCHORD's addon verification service"
                 TrackLog.w(TAG, "addon auth: $message", e)
                 Refusal(message, System.currentTimeMillis() + TRANSIENT_BACKOFF_MS, transient = true)
                     .also { refusal = it }.raise()
@@ -283,7 +283,7 @@ object AddonAuth {
 
     private suspend fun attest(): Session = withContext(Dispatchers.IO) {
         val base = BuildConfig.ADDON_AUTH_URL
-        if (base.isBlank()) throw AttestRefused("This build of BitChord has no addon verification service configured")
+        if (base.isBlank()) throw AttestRefused("This build of OCHORD has no addon verification service configured")
         val started = System.currentTimeMillis()
         val challenge = json.decodeFromString<ChallengeResponse>(call(Request.Builder().url("$base/v1/challenge").build()))
         // NTP-style midpoint: the proof's timestamp is checked against the addon's
@@ -295,7 +295,7 @@ object AddonAuth {
             generateAttestedKey(alias, Base64.getUrlDecoder().decode(challenge.challenge))
         } catch (e: Exception) {
             deleteKey(alias)
-            throw AttestRefused("This device can't prove it is running the official BitChord app (no hardware key attestation)")
+            throw AttestRefused("This device can't prove it is running the official OCHORD app (no hardware key attestation)")
         }
         try {
             val body = json.encodeToString(
@@ -330,7 +330,7 @@ object AddonAuth {
                     // Fixable by updating rather than waiting: check again soon after.
                     val backoff = if (error?.error == "outdated_app") TRANSIENT_BACKOFF_MS else REFUSED_BACKOFF_MS
                     throw AttestRefused(
-                        "BitChord couldn't verify this device: " + (error?.message?.ifBlank { null } ?: "HTTP ${response.code}"),
+                        "OCHORD couldn't verify this device: " + (error?.message?.ifBlank { null } ?: "HTTP ${response.code}"),
                         backoff,
                     )
                 }

@@ -5,9 +5,6 @@ import com.music.ochord.R
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.drag
@@ -36,7 +33,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.ui.semantics.Role
-import com.music.ochord.ui.icons.BitChordIcons
+import com.music.ochord.ui.icons.OchordIcons
 import com.music.ochord.ui.player.RepeatModes
 import com.music.ochord.ui.theme.LocalAccentColor
 import androidx.compose.runtime.Composable
@@ -45,7 +42,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -62,7 +58,11 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.draw.drawWithContent
+import com.music.ochord.ui.player.miniControlsAlpha
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -84,14 +84,11 @@ import com.music.ochord.ui.player.PlayerPlayPauseGlyph
 import com.music.ochord.ui.player.rememberPlayerPlayPauseMotion
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.graphics.drawscope.translate
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.materials.ExperimentalHazeMaterialsApi
 import dev.chrisbanes.haze.materials.HazeMaterials
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.sqrt
 
 /**
  * The transport buttons' touch target. Material's default 48dp is what a bar
@@ -160,30 +157,6 @@ private val TRACK_SWIPE_THRESHOLD = 72.dp
 private const val PULL_BIAS = 1.5f
 
 /**
- * The finger distance over which the bar's own rise slows to about half its
- * starting rate. It is the player that follows the finger; the bar gives a
- * little and then less, so the pull visibly takes hold of something before
- * the player has come up over it.
- */
-private val PULL_LIFT_EASE = 72.dp
-
-/** The bar's rise per pixel of finger as a pull starts. */
-private const val PULL_LIFT_RATE = 0.5f
-
-/**
- * How far the bar rises for [pulled] pixels of finger: [PULL_LIFT_RATE] of the
- * finger to begin with, slowing the further it goes — a rubber band with no
- * end to it, so the bar keeps creeping up for as long as the finger does
- * rather than meeting a ceiling. Its rate is RATE / sqrt(1 + pulled / ease).
- */
-private fun pullLift(pulled: Float, ease: Float): Float =
-    if (pulled <= 0f || ease <= 0f) {
-        0f
-    } else {
-        PULL_LIFT_RATE * 2f * ease * (sqrt(1f + pulled / ease) - 1f)
-    }
-
-/**
  * Pulling the mini player up into the full player, the way the full player is
  * pulled back down into it: the player follows the finger the whole way, and
  * on release carries on to whichever end the gesture meant — open for a flick
@@ -210,10 +183,6 @@ interface MiniPlayerPull {
  * [PULL_BIAS] for what that did to pulls. The tap to expand is left to the
  * clickable, and is cancelled by this consuming the drag, as it was before.
  *
- * Under a pull the bar itself rises with it, less and less ([pullLift]), so this goes
- * where the bar's own transforms start: the finger is read outside that lift,
- * so a rising bar doesn't take distance off the finger it is following.
- *
  * Track swipes wait until the finger lifts, so one long gesture never skips
  * more than one item.
  */
@@ -234,16 +203,10 @@ internal fun Modifier.miniPlayerGestures(
     val currentOnPrevious by rememberUpdatedState(onPrevious)
     val currentLocked by rememberUpdatedState(locked)
     val currentOnBlocked by rememberUpdatedState(onBlocked)
-    val scope = rememberCoroutineScope()
     val swipeToChangeTrack by AppSettings.swipeToChangeTrack.collectAsStateWithLifecycle()
     val currentSwipeEnabled by rememberUpdatedState(swipeToChangeTrack)
-    // Read at draw only, in the layer below: a pull moves the bar without
-    // recomposing it.
-    val lift = remember { mutableFloatStateOf(0f) }
-    val settle = remember { arrayOfNulls<Job>(1) }
     return pointerInput(Unit) {
         val trackThreshold = TRACK_SWIPE_THRESHOLD.toPx()
-        val liftEase = PULL_LIFT_EASE.toPx()
         val maxVelocity = viewConfiguration.maximumFlingVelocity
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
@@ -287,70 +250,73 @@ internal fun Modifier.miniPlayerGestures(
             }
 
             val target = currentPull ?: return@awaitEachGesture
-            settle[0]?.cancel()
             val tracker = VelocityTracker()
             tracker.addPointerInputChange(down)
             tracker.addPointerInputChange(slopped)
-            // The player gets all of it from the touch down, slop included, so
-            // it starts out level with the finger. The bar starts from here,
-            // from nothing: lifted by the slop as well, it jumped a few pixels
-            // in one frame before it began to follow.
             target.drag(slopped.position.y - down.position.y)
-            var pulled = 0f
-            val finished = drag(pointer) { change ->
-                val delta = change.positionChange().y
-                change.consume()
-                tracker.addPointerInputChange(change)
-                pulled -= delta
-                target.drag(delta)
-                lift.floatValue = pullLift(pulled, liftEase)
-            }
-            target.release(
-                if (finished) tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity) else 0f,
-            )
-            // Let go, the bar springs home: under the player on its way up, or
-            // in full view if the pull fell short and the player went back.
-            val from = lift.floatValue
-            settle[0] = scope.launch {
-                animate(
-                    initialValue = from,
-                    targetValue = 0f,
-                    animationSpec = spring(
-                        dampingRatio = 0.65f,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                ) { value, _ -> lift.floatValue = value }
+            var velocity = 0f
+            try {
+                val finished = drag(pointer) { change ->
+                    val delta = change.positionChange().y
+                    change.consume()
+                    tracker.addPointerInputChange(change)
+                    target.drag(delta)
+                }
+                if (finished) velocity = tracker.calculateVelocity().y.coerceIn(-maxVelocity, maxVelocity)
+            } finally {
+                // An inline bar can leave composition during a pull.
+                target.release(velocity)
             }
         }
-    }.graphicsLayer { translationY = -lift.floatValue }
+    }
 }
 
-/**
- * The mini player's cover as one end of the player opening and closing — see
- * [PlayerDock]. Shared by both mini-player materials.
- *
- * Reports where it is on being placed, and nothing more: the coordinates are
- * the same object for as long as the cover is on screen, and the player turns
- * them into a position only on the frames it is actually flying to them, so a
- * bar folding and unfolding on every scroll pays nothing for this.
- *
- * Stands aside while the player's own artwork is on its way to or from here.
- * Read at draw, off the sheet's offset — a layer property per frame of the
- * sheet's travel, never a recomposition of the bar.
- */
+// A draw translation keeps the two bars moving in opposite directions without
+// changing localToRoot() for the thumbnail or feeding motion into the next frame.
+internal fun Modifier.revealMiniBar(reveal: () -> Float): Modifier =
+    drawWithContent {
+        val fraction = reveal()
+        if (fraction > 0f) {
+            translate(top = com.music.ochord.ui.player.miniBarOffset(fraction, size.height)) {
+                this@drawWithContent.drawContent()
+            }
+        }
+    }.graphicsLayer { alpha = reveal() }
+
 @Composable
-internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp): Modifier {
+internal fun Modifier.playerDockPill(dock: PlayerDock?): Modifier {
     if (dock == null) return this
     val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    DisposableEffect(dock) {
-        onDispose { placed[0]?.let(dock::releaseMiniArt) }
+    DisposableEffect(dock) { onDispose { placed[0]?.let(dock::releasePill) } }
+    return onGloballyPositioned {
+        placed[0] = it
+        dock.reportPill(it)
     }
-    return this
-        .onPlaced { coordinates ->
-            placed[0] = coordinates
-            dock.reportMiniArt(coordinates, corner)
+}
+
+// Keep the last miniature available as a texture until the full resolution image is ready.
+// Only one layer paints the artwork in any frame, including the two endpoint frames.
+@Composable
+internal fun Modifier.playerDockArt(dock: PlayerDock?, corner: Dp, mask: Modifier): Modifier {
+    if (dock == null) return then(mask)
+    val placed = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val preview = rememberGraphicsLayer()
+    val radiusPx = with(androidx.compose.ui.platform.LocalDensity.current) { corner.toPx() }
+    DisposableEffect(dock) { onDispose { placed[0]?.let(dock::releaseMiniArt) } }
+    return onGloballyPositioned {
+        placed[0] = it
+        dock.reportMiniArt(it, radiusPx, preview)
+    }.drawWithContent {
+        if (!dock.coversMiniArt) {
+            val shift = dock.thumbnailShift
+            translate(shift.x, shift.y) { this@drawWithContent.drawContent() }
         }
-        .graphicsLayer { alpha = if (dock.coversMiniArt) 0f else 1f }
+    }.then(mask).drawWithContent {
+        // Capture the original square, without a circular mask or rim baked
+        // into it. The player applies the interpolated corner exactly once.
+        preview.record { this@drawWithContent.drawContent() }
+        drawLayer(preview)
+    }
 }
 
 /** The mini player's cover for a music video: 16:9 at the cover's 40dp height. */
@@ -375,6 +341,8 @@ data class TabletMiniPlayerState(
 @OptIn(ExperimentalHazeMaterialsApi::class)
 @Composable
 fun MiniPlayer(
+    position: com.music.ochord.playback.PlaybackPosition? = null,
+    durationMs: Long = 0L,
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -441,16 +409,6 @@ fun MiniPlayer(
     )
     val accent = LocalAccentColor.current
     val shape = RoundedCornerShape(percent = 50)
-    // Synchronized top/bottom split transition: as the Main Player opens, the
-    // Mini-Player glides smoothly upward and fades out simultaneously with the
-    // Navigation Bar gliding downward; reversing cleanly on collapse.
-    val slideUpPx = with(androidx.compose.ui.platform.LocalDensity.current) { 56.dp.toPx() }
-    val miniReveal: () -> Float = {
-        val open = dock?.openFraction() ?: 0f
-        val x = ((0.55f - open) / 0.55f).coerceIn(0f, 1f)
-        x * x * (3f - 2f * x)
-    }
-    val useTabletLayout = tabletMode && tabletState != null
     val contentOffsetPx = with(androidx.compose.ui.platform.LocalDensity.current) { contentOffsetDp.dp.toPx() }
     BoxWithConstraints(
         contentAlignment = Alignment.BottomCenter,
@@ -458,14 +416,12 @@ fun MiniPlayer(
     ) {
     val maxBarWidth = (maxWidth - BAR_GUTTER * 2).coerceAtLeast(0.dp)
     val targetWidth = widthDp.dp.coerceAtMost(maxBarWidth)
+    val useTabletLayout = tabletMode && tabletState != null && targetWidth >= 520.dp
     Box(
         modifier = Modifier
             .width(targetWidth)
-            .graphicsLayer {
-                val r = miniReveal()
-                alpha = r
-                translationY = -(1f - r) * slideUpPx
-            }
+            .playerDockPill(dock)
+            .revealMiniBar { miniControlsAlpha(dock?.openFraction() ?: 0f) }
             .miniPlayerGestures(
                 pull = pull,
                 onNext = {
@@ -501,6 +457,7 @@ fun MiniPlayer(
             )
             .clickable(onClick = onExpand),
     ) {
+        PlaybackProgress(position, durationMs, animationsActive)
         if (useTabletLayout && tabletState != null) {
             TabletMiniPlayerContent(
                 song = song,
@@ -547,9 +504,7 @@ fun MiniPlayer(
                 Box(
                     modifier = Modifier
                         .size(artSize)
-                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
-                        .clip(artShape)
-                        .thumbnailBorder(artShape)
+                        .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize), Modifier.clip(artShape).thumbnailBorder(artShape))
                         .background(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     MiniPlayerArtwork(
@@ -730,7 +685,7 @@ internal fun TabletMiniPlayerContent(
                     modifier = Modifier.size(width = slotW, height = slotH),
                 ) {
                     Icon(
-                        imageVector = BitChordIcons.Shuffle,
+                        imageVector = OchordIcons.Shuffle,
                         contentDescription = stringResource(R.string.shuffle),
                         tint = (if (tabletState.shuffleEnabled) accentColor else secondaryColor)
                             .copy(alpha = if (controlsLocked) 0.3f else if (tabletState.shuffleEnabled) 1f else 0.72f),
@@ -817,7 +772,7 @@ internal fun TabletMiniPlayerContent(
                         imageVector = if (tabletState.repeatMode == RepeatModes.ONE) {
                             Icons.Rounded.RepeatOne
                         } else {
-                            BitChordIcons.Repeat
+                            OchordIcons.Repeat
                         },
                         contentDescription = "Repeat",
                         tint = (if (repeatActive) accentColor else secondaryColor)
@@ -840,9 +795,7 @@ internal fun TabletMiniPlayerContent(
             Box(
                 modifier = Modifier
                     .size(artSize)
-                    .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize))
-                    .clip(artShape)
-                    .thumbnailBorder(artShape)
+                    .playerDockArt(dock, miniPlayerArtCorner(artStyle, artSize), Modifier.clip(artShape).thumbnailBorder(artShape))
                     .background(MaterialTheme.colorScheme.surfaceVariant),
             ) {
                 MiniPlayerArtwork(
@@ -912,7 +865,7 @@ internal fun TabletMiniPlayerContent(
                     modifier = Modifier.size(width = slotW, height = slotH),
                 ) {
                     Icon(
-                        imageVector = BitChordIcons.LyricsQuote,
+                        imageVector = OchordIcons.LyricsQuote,
                         contentDescription = "Lyrics",
                         tint = contentColor.copy(alpha = 0.85f),
                         modifier = Modifier.size(iconSize),
@@ -929,7 +882,7 @@ internal fun TabletMiniPlayerContent(
                     modifier = Modifier.size(width = slotW, height = slotH),
                 ) {
                     Icon(
-                        imageVector = BitChordIcons.Infinity,
+                        imageVector = OchordIcons.Infinity,
                         contentDescription = "Autoplay",
                         tint = (if (tabletState.autoplayEnabled) accentColor else secondaryColor)
                             .copy(alpha = if (controlsLocked) 0.3f else if (tabletState.autoplayEnabled) 1f else 0.72f),
@@ -964,8 +917,9 @@ internal fun MiniPlayerArtwork(
     spinning: Boolean = false,
 ) {
     val model = rememberRemoteArtworkUrl(song)?.artworkAt(ROW_ART_PX)
-    val rotation = remember(song.videoId) { mutableFloatStateOf(0f) }
-    LaunchedEffect(spinning) {
+    val circleEnabled by AppSettings.miniPlayerSpinningArt.collectAsStateWithLifecycle()
+    val rotation = remember(song.videoId, circleEnabled) { mutableFloatStateOf(0f) }
+    LaunchedEffect(spinning, rotation) {
         if (!spinning) return@LaunchedEffect
         var lastFrameNs = 0L
         while (true) {
@@ -981,7 +935,7 @@ internal fun MiniPlayerArtwork(
     val modifier = Modifier
         .fillMaxSize()
         .graphicsLayer {
-            rotationZ = if (spinning || rotation.floatValue != 0f) rotation.floatValue else 0f
+            rotationZ = rotation.floatValue
         }
     if (autoMixArtwork != null) {
         autoMixArtwork(model, modifier)

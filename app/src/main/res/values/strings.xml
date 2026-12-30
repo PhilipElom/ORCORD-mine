@@ -35,7 +35,6 @@
     <string name="search_addons_none">No addons are enabled. Add one in Settings → Sources.</string>
     <string name="addon_blocked_title">Can\'t play this song</string>
     <string name="addon_blocked_quality">Audio quality on %1$s is set to %2$s. Songs from %3$s only play at Lossless — change it in Settings → Audio quality to play this one.</string>
-    <string name="addon_blocked_watch">Music is playing through your watch, which limits audio below Lossless. Songs from %1$s play again once your phone takes the music back.</string>
     <string name="download_addon_left_out_title">Downloading without %1$s</string>
     <string name="download_addon_not_allowed">%1$s doesn\'t allow downloads, so your songs are being saved from your other sources instead.</string>
     <string name="download_addon_needs_lossless_output">%1$s only serves music while wired, USB or LDAC-class headphones are connected. Downloads skip it until one is, so your songs are being saved from your other sources instead.</string>
@@ -113,6 +112,7 @@
         <item quantity="other">Downloading %1$d songs</item>
     </plurals>
     <string name="source">Sources</string>
+    <string name="addon_features">Add-on features</string>
     <string name="direct_source_stream">Direct Source Stream</string>
     <string name="direct_source_stream_subtitle">Play directly from your highest-ranked addon first (turns off Seamless upgrade)</string>
     <string name="direct_source_stream_in_party">Off while you\'re in a Listen Together party</string>
@@ -195,7 +195,7 @@
     <string name="widget_previous">Previous</string>
     <string name="widget_artwork">Album art</string>
     <string name="widget_nothing_played">Nothing played yet</string>
-    <string name="widget_open_bitchord">Open OCHORD</string>
+    <string name="widget_open_ochord">Open OCHORD</string>
     <string name="widget_preview_title">Song title</string>
     <string name="widget_preview_artist">Artist</string>
     <string name="widget_pill_label">Now playing 4×1</string>
@@ -310,7 +310,7 @@
     <string name="automix_mode_performance">Performance</string>
     <string name="automix_mode_performance_subtitle">4 threads · fastest analysis · higher heat and battery use</string>
     <string name="haptic_feedback">Haptic feedback</string>
-    <string name="haptic_feedback_subtitle">Vibrates on controls and when playback pauses, resumes or changes track, on this phone and a paired watch.</string>
+    <string name="haptic_feedback_subtitle">Vibrates on controls and when playback pauses, resumes or changes track, on this device.</string>
     <string name="skip_silence">Skip silence</string>
     <string name="skip_silence_subtitle">Trim gaps longer than a second</string>
     <string name="skip_silence_float_subtitle">Unavailable on 32-bit float output</string>
@@ -319,8 +319,6 @@
     <string name="hide_home_videos">Hide videos from Home</string>
     <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
     <string name="hide_top_picks">Hide Top Picks for You</string>
-    <string name="speed_dial">Speed dial</string>
-    <string name="speed_dial_subtitle">Show YouTube\'s Listen again as a grid at the top of Home</string>
     <string name="hide_home_chips">Hide Category Chips</string>
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="customize_home">Customize Home</string>
@@ -387,47 +385,12 @@
     <string name="show_listen_together_button">Show Listen Together button</string>
     <string name="show_listen_together_button_subtitle">Off, the player shows only the audio output button between lyrics and the queue</string>
     <string name="app_icon">App icon</string>
-    <string name="app_icon_red_white">Default</string>
-    <string name="app_icon_white_red" translatable="false">White Red</string>
-    <string name="app_icon_royal_blue" translatable="false">Royal Blue</string>
-    <string name="app_icon_dark_red" translatable="false">Dark Red</string>
-    <string name="app_icon_navy_silver" translatable="false">Navy Silver</string>
-    <string name="app_icon_dark_silver" translatable="false">Dark Silver</string>
-    <string name="app_icon_purple_glow" translatable="false">Purple Glow</string>
-    <string name="app_icon_blue_glow" translatable="false">Blue Glow</string>
-    <string name="app_icon_circle_dark" translatable="false">Circle Dark</string>
-    <string name="app_icon_circle_blue" translatable="false">Circle Blue</string>
-    <string name="app_icon_circle_red" translatable="false">Circle Red</string>
-    <string name="app_icon_ember_glow" translatable="false">Ember Glow</string>
-    <string name="app_icon_teal_glow" translatable="false">Teal Glow</string>
-    <string name="app_icon_green_glow" translatable="false">Green Glow</string>
-    <string name="app_icon_lime_glow" translatable="false">Lime Glow</string>
-    <string name="app_icon_apple_glass_prism" translatable="false">Glass Prism</string>
-    <string name="app_icon_apple_white_black" translatable="false">Pure White</string>
-    <string name="app_icon_apple_dark_pink" translatable="false">Dark Pink</string>
-    <string name="app_icon_apple_red_glass" translatable="false">Red Glass</string>
-    <string name="app_icon_liquid_glass_silver" translatable="false">Liquid Silver</string>
-    <string name="app_icon_liquid_glass_obsidian" translatable="false">Liquid Obsidian</string>
-    <string name="app_icon_liquid_glass_frost" translatable="false">Liquid Frost</string>
-    <string name="app_icon_liquid_glass_ruby" translatable="false">Liquid Ruby</string>
     <string name="app_icon_ochord_black" translatable="false">Black</string>
     <string name="app_icon_ochord_red" translatable="false">Red</string>
-    <string name="app_icon_ochord_yellow" translatable="false">Yellow</string>
-    <string name="app_icon_ochord_blue" translatable="false">Blue</string>
-    <string name="app_icon_ochord_orange" translatable="false">Orange</string>
     <string name="app_icon_ochord_green" translatable="false">Green</string>
-    <string name="app_icon_ochord_pink" translatable="false">Pink</string>
     <string name="app_icon_ochord_purple" translatable="false">Purple</string>
-    <string name="app_icon_ochord_neon_cyan" translatable="false">Neon Cyan</string>
-    <string name="app_icon_ochord_neon_pink" translatable="false">Neon Pink</string>
-    <string name="app_icon_ochord_neon_purple" translatable="false">Neon Purple</string>
-    <string name="app_icon_ochord_neon_lime" translatable="false">Neon Lime</string>
     <string name="mini_player_art_style">Mini Player Artwork Style</string>
     <string name="performance_and_layout">Miscellaneous</string>
-    <string name="mixes_dial">Mixes Dial</string>
-    <string name="mixes_dial_subtitle">Shows 9 random mixes on the 3rd Speed Dial page</string>
-    <string name="feeling_lucky">Feeling Lucky</string>
-    <string name="feeling_lucky_subtitle">Places a dice tile in the 9th Speed Dial slot on page 1 to start radio from recently played, loved, or favourite songs</string>
     <string name="force_dolby_atmos">Force Dolby Atmos</string>
     <string name="force_dolby_atmos_subtitle">Allow Dolby Atmos even if Android doesn\'t advertise a hardware E-AC-3 decoder</string>
     <string name="theme">Theme</string>
@@ -491,8 +454,6 @@
     <string name="show_queue_history_subtitle">Show up to 25 previously played songs above Now playing in the queue</string>
     <string name="show_audio_output_button">Show Audio Output button on player</string>
     <string name="show_audio_output_button_subtitle">Show the audio output icon between Lyrics and Queue on the main player</string>
-    <string name="show_cast_button">Show Cast button on player</string>
-    <string name="show_cast_button_subtitle">Show the Cast icon between Lyrics and Queue on the main player</string>
     <string name="storage_and_local_music">Storage and Local Music</string>
     <string name="player_settings">Player</string>
     <string name="language_and_location">Language &amp; Location</string>
@@ -510,7 +471,7 @@
     <string name="full_screen_cover_art_subtitle">Runs the cover to the edges of the player instead of a square sleeve</string>
     <string name="portrait_cover_art">4:3 cover art</string>
     <string name="full_screen_detail_cover">Full-screen album/playlist cover</string>
-    <string name="full_screen_detail_cover_subtitle">Runs album and playlist covers to the edges of the page instead of a framed sleeve</string>
+    <string name="full_screen_detail_cover_subtitle">Album covers always fill the page width. Turn this on to expand playlist covers too.</string>
     <string name="show_total_duration">Show total duration</string>
     <string name="show_total_duration_subtitle">Shows the song\'s full length instead of the time remaining</string>
     <string name="animated_cover_art_subtitle">Plays the looping video some releases ship instead of a still sleeve</string>
@@ -592,15 +553,6 @@
     <string name="shuffle_on">Shuffle on</string>
     <string name="shuffle_off">Shuffle off</string>
     <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
     <string name="audio_pipeline_subtitle">Live signal path, decoder to output</string>
     <string name="pipeline_track_info">Track Info</string>
     <string name="pipeline_decoder">Decoder</string>
@@ -644,7 +596,7 @@
     <string name="shared_link">Shared link</string>
     <string name="opened_file">Opened file</string>
     <string name="radio_started">%1$s radio started</string>
-    <string name="saved_to_bitchord_folder">Saved to Music/OCHORD</string>
+    <string name="saved_to_ochord_folder">Saved to Music/OCHORD</string>
     <string name="nothing_downloading">Nothing downloading</string>
     <string name="nothing_to_explore">Nothing to explore right now</string>
     <string name="no_youtube_music_results">No results from YouTube Music</string>
@@ -1054,7 +1006,7 @@
     </plurals>
     <string name="no_local_albums">Nothing here belongs to an album or playlist yet. Download a complete album or playlist and it will appear here.</string>
     <string name="play_your_replay">Play your Replay</string>
-    <string name="counted_on_device_with_bitchord">Counted on this device with OCHORD</string>
+    <string name="counted_on_device_with_ochord">Counted on this device with OCHORD</string>
     <string name="this_month">This month</string>
     <string name="replay_this_week">This week</string>
     <string name="replay_period_weekly">Weekly</string>
@@ -1422,7 +1374,7 @@
     <string name="onboarding_connect_title">Connect your YouTube account</string>
     <string name="onboarding_connect_body">Bring your library, playlists and mixes with you, and start a Listen Together party with friends.</string>
     <string name="onboarding_sign_in_google">Sign in with Google</string>
-    <string name="onboarding_skip_sign_in">Skip sign in</string>
+    <string name="onboarding_skip_sign_in">Skip for now</string>
     <string name="onboarding_back">Back</string>
     <string name="song_info">Song Info</string>
     <string name="song_info_album">Album</string>
@@ -1433,40 +1385,6 @@
     <string name="song_info_unavailable">Not available</string>
     <string name="song_info_error">Some information could not be loaded.</string>
     <string name="song_info_retry">Retry</string>
-    <!-- Settings: BitChord for Wear OS -->
-    <string name="wear_os_section">OCHORD for Wear OS</string>
-    <string name="wear_os_page_title">Wear OS</string>
-    <string name="wear_os_your_watches">Your watches</string>
-    <string name="wear_os_value_none">No watch</string>
-    <string name="wear_os_value_not_installed">Not installed</string>
-    <string name="wear_os_value_up_to_date">Up to date</string>
-    <string name="wear_os_looking">Looking for watches…</string>
-    <string name="wear_os_no_watch">No watch connected</string>
-    <string name="wear_os_no_watch_subtitle">Pair a Wear OS watch with this phone in its companion app first.</string>
-    <string name="wear_os_checking">Checking…</string>
-    <string name="wear_os_not_installed">OCHORD isn’t on this watch</string>
-    <string name="wear_os_up_to_date">Up to date · %1$s</string>
-    <string name="wear_os_update_available">Update available</string>
-    <string name="wear_os_unknown">Installed · couldn’t check the version</string>
-    <string name="wear_os_sending">Sending to your watch…</string>
-    <string name="wear_os_sent">Sent — finish on your watch if it asks</string>
-    <string name="wear_os_send_failed">Couldn’t send the update (%1$s)</string>
-    <string name="wear_os_install">Install</string>
-    <string name="wear_os_update">Update</string>
-    <string name="wear_os_install_title">Install on your watch</string>
-    <string name="wear_os_step_wifi">Connect your watch to the same Wi-Fi as this phone.</string>
-    <string name="wear_os_step_developer">Turn on Developer options on the watch. Galaxy Watch: Settings → About watch → Software information → tap Software version five times. Pixel Watch: Settings → System → About → tap Build number seven times.</string>
-    <string name="wear_os_step_debugging">In Developer options, turn on ADB debugging and Wireless debugging.</string>
-    <string name="wear_os_step_pair">Tap Pair new device, then enter the six-digit code the watch shows.</string>
-    <string name="wear_os_searching">Looking for your watch on Wi-Fi…</string>
-    <string name="wear_os_found">Found your watch</string>
-    <string name="wear_os_pairing">Pairing…</string>
-    <string name="wear_os_installing">Installing OCHORD on your watch…</string>
-    <string name="wear_os_installed">Installed. You can turn Wireless debugging off again.</string>
-    <string name="wear_os_failed">That didn’t work (%1$s). Check the code and try again.</string>
-    <string name="wear_os_unsupported">Installing on a watch needs Android 11 or later on this phone.</string>
-    <string name="wear_os_code_hint">Pairing code</string>
-    <string name="wear_os_done">Done</string>
     <string name="signed_by">Signed by %1$s</string>
     <string name="find_your_mood">Find Your Mood</string>
     <string name="no_audio_version">No audio version found for this video</string>
@@ -1650,34 +1568,22 @@
     <string name="source_proxy_test">Test this source\'s proxy</string>
     <string name="auto_play_on_bluetooth_connection">Auto-play on Bluetooth connection</string>
     <string name="auto_play_on_bluetooth_connection_subtitle">Resumes playback when Bluetooth headphones or a speaker connect, unless you paused it yourself</string>
-    <!-- BitChord Connect: the desktop app on the same network -->
-    <string name="connect_track_not_portable">This track can\'t play on %1$s</string>
-    <string name="connect_now_playing_here">Playing here, from %1$s</string>
-    <string name="connect_pair_title">Pair with %1$s?</string>
-    <string name="connect_pair_body">Check that %1$s shows this code too. Paired devices on your network can control playback and copy addons.</string>
-    <string name="connect_pair_accept">Pair</string>
-    <string name="connect_pair_decline">Not now</string>
-    <string name="connect_playing_on">Playing on %1$s</string>
-    <string name="connect_to_pc">Connect to PC</string>
-    <string name="connect_subtitle">Play on OCHORD for desktop over Wi-Fi, hotspot or USB</string>
-    <string name="connect_off">Off</string>
-    <string name="connect_connected_to">Connected to %1$s</string>
-    <string name="connect_paired_count">%1$d paired</string>
-    <string name="connect_visible">Visible to your PC</string>
-    <string name="connect_visible_subtitle">Lets OCHORD on a PC on this network find this phone. Only PCs you pair can control it.</string>
-    <string name="connect_this_phone">Name</string>
-    <string name="connect_your_pcs">Your PCs</string>
-    <string name="connect_no_pcs">No PCs paired yet</string>
-    <string name="connect_how_to_pair">On your PC, open OCHORD → Devices → Pair a phone, then accept the code here.</string>
-    <string name="connect_peer_connected">Connected</string>
-    <string name="connect_peer_playing">Playing %1$s</string>
-    <string name="connect_peer_away">Not on this network</string>
-    <string name="connect_forget">Forget</string>
-    <string name="connect_addons_on">Addons on %1$s</string>
-    <string name="connect_addon_add">Add</string>
-    <string name="connect_addon_added_short">Added</string>
-    <string name="connect_addon_added">Added %1$s</string>
-    <string name="connect_addon_already">%1$s is already here</string>
-    <string name="connect_addon_failed">Couldn\'t add %1$s</string>
-    <string name="connect_footer">Works on the same Wi-Fi or Ethernet network, on this phone\'s hotspot, and over USB tethering. A paired PC reconnects by itself, even after a restart or an IP address change.</string>
+    <string name="network_offline_label">Offline</string>
+    <string name="app_icon_ochord_navy">Midnight Navy</string>
+    <string name="app_icon_ochord_olive">Olive Gold</string>
+    <string name="app_icon_ochord_amber">Amber Bronze</string>
+    <string name="local_print">Local print</string>
+    <string name="print_summary">Print summary</string>
+    <string name="play_story">Play Story</string>
+    <string name="tap_right_to_continue">Tap right to continue</string>
+    <string name="print_week">Week</string>
+    <string name="print_month">Month</string>
+    <string name="print_year">Year</string>
+    <string name="onboarding_welcome_eyebrow">Welcome to</string>
+    <string name="onboarding_welcome_tagline">lossless listening, refined in glass.</string>
+    <string name="onboarding_get_started">Get started</string>
+    <string name="onboarding_statement_line1">Pure sound.</string>
+    <string name="onboarding_statement_line2">Crafted for you.</string>
+    <string name="onboarding_hint_ripple">Drag to ripple · Tap to skip</string>
+    <string name="onboarding_step_of">Step %1$d of %2$d</string>
 </resources>

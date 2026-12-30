@@ -1,3 +1,5 @@
+@file:androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+
 package com.music.ochord.playback.audio
 
 import android.util.Log
@@ -38,11 +40,14 @@ class DspChain(
     val loudness: LoudnessProcessor = LoudnessProcessor(),
 ) : FloatAudioProcessor {
 
+    private var wasOrbit = false
+    private val orbit = OrbitProcessor()
     private var currentSampleRate: Int = 0
     private var processCounter: Long = 0L
 
     override fun configure(sampleRate: Int, channelCount: Int) {
         this.currentSampleRate = sampleRate
+        orbit.configure(sampleRate, channelCount)
         spatial.configure(sampleRate, channelCount)
         equalizer.configure(sampleRate, channelCount)
         transition.configure(sampleRate, channelCount)
@@ -77,6 +82,15 @@ class DspChain(
             }
         }
 
+        val config = OrbitAudio.settings.value
+        val exclusive = com.music.ochord.playback.audio.bitperfect.BitPerfectOutput.ready.value
+        val stereo = block.channelCount == 2
+        if (OrbitAudio.stereo.value != stereo) OrbitAudio.stereo.value = stereo
+        val orbitActive = if (exclusive) {
+            if (wasOrbit) orbit.flush()
+            false
+        } else orbit.process(block, config, config.allowed(OrbitAudio.headphones.value, false))
+        wasOrbit = orbitActive
         spatial.process(block)
         equalizer.process(block)
         transition.process(block)
@@ -86,7 +100,7 @@ class DspChain(
         // past full scale; keep the end-of-chain limiter engaged for them too.
         loudness.holdLimiter = dspNeedsLimiter(
             equalizerShaping = equalizer.isShaping,
-            spatialEnabled = spatial.enabled,
+            spatialEnabled = spatial.enabled || orbitActive,
             transitionFiltering = transition.isFiltering,
             echoEngaged = transition.isEchoing,
         )
@@ -96,6 +110,7 @@ class DspChain(
 
     @Suppress("DEPRECATION")
     override fun flush() {
+        orbit.flush()
         spatial.flush()
         equalizer.flush()
         transition.flush()
@@ -104,6 +119,7 @@ class DspChain(
 
     override fun reset() {
         processCounter = 0L
+        orbit.flush()
         spatial.reset()
         spatial.reset()
         equalizer.reset()

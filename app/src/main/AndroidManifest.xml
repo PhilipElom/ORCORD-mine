@@ -74,7 +74,7 @@
     </queries>
 
     <application
-        android:name=".BitChordApplication"
+        android:name=".OchordApplication"
         android:allowBackup="true"
         android:appCategory="audio"
         android:hardwareAccelerated="true"
@@ -86,7 +86,7 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.BitChord"
+        android:theme="@style/Theme.Ochord"
         tools:targetApi="34">
 
         <!--
@@ -123,7 +123,7 @@
             android:resource="@xml/automotive_app_desc" />
         <meta-data
             android:name="com.google.android.gms.car.application.theme"
-            android:resource="@style/Theme.BitChord.Car" />
+            android:resource="@style/Theme.Ochord.Car" />
         <!--
           The BitChord mark Android Auto tints onto its own surfaces, such as the
           dashboard's media card; without it the card shows an empty square.
@@ -148,16 +148,16 @@
           the same state survives, and the width- and height-aware branches
           in NowPlayingScreen.kt decide the new layout.
 
-          uiMode is deliberately *not* in the list: a day/night change should
-          still recreate the Activity so the theme is rebuilt from resources.
+          Handle uiMode here too so Compose can update day/night colours
+          without restarting the Activity or losing the current screen.
         -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:hardwareAccelerated="true"
             android:launchMode="singleTask"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:theme="@style/Theme.BitChord">
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.Ochord">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <!--
@@ -243,7 +243,7 @@
             </intent-filter>
 
             <!-- Public Listen Together invites. autoVerify makes a tap open
-                 BitChord directly once the domain publishes its assetlinks
+                 OCHORD directly once the domain publishes its assetlinks
                  association for the production signing certificate. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -251,7 +251,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="bitchord.kushagrasingh.in"
+                    android:host="ochord.app"
                     android:pathPattern="/invite/......" />
             </intent-filter>
 
@@ -261,12 +261,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="bitchord"
+                    android:scheme="ochord"
                     android:host="party" />
             </intent-filter>
 
             <!--
-              Share → BitChord, from YT Music's own share sheet or from
+              Share → OCHORD, from YT Music's own share sheet or from
               anywhere a link can be sent. The text is whatever the sending app
               wrote around the URL, so the URL is picked out of it rather than
               parsed whole.
@@ -305,121 +305,8 @@
             android:name=".LauncherDefault"
             android:enabled="true"
             android:exported="true"
-            android:icon="@mipmap/ic_custom_red_white"
-            android:roundIcon="@mipmap/ic_custom_red_white"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherAppleGlassPrism"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_apple_glass_prism"
-            android:roundIcon="@mipmap/ic_custom_apple_glass_prism"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherAppleWhiteBlack"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_apple_white_black"
-            android:roundIcon="@mipmap/ic_custom_apple_white_black"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherAppleDarkPink"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_apple_dark_pink"
-            android:roundIcon="@mipmap/ic_custom_apple_dark_pink"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherAppleRedGlass"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_apple_red_glass"
-            android:roundIcon="@mipmap/ic_custom_apple_red_glass"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLiquidGlassSilver"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_liquid_glass_silver"
-            android:roundIcon="@mipmap/ic_custom_liquid_glass_silver"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLiquidGlassObsidian"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_liquid_glass_obsidian"
-            android:roundIcon="@mipmap/ic_custom_liquid_glass_obsidian"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLiquidGlassFrost"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_liquid_glass_frost"
-            android:roundIcon="@mipmap/ic_custom_liquid_glass_frost"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherLiquidGlassRuby"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_liquid_glass_ruby"
-            android:roundIcon="@mipmap/ic_custom_liquid_glass_ruby"
-            android:label="@string/app_name"
+            android:icon="@mipmap/ic_custom_ochord_red"
+            android:roundIcon="@mipmap/ic_custom_ochord_red"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -433,7 +320,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_custom_ochord_black"
             android:roundIcon="@mipmap/ic_custom_ochord_black"
-            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -442,54 +328,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherOchordRed"
+            android:name=".LauncherOchordNavy"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_red"
-            android:roundIcon="@mipmap/ic_custom_ochord_red"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordYellow"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_yellow"
-            android:roundIcon="@mipmap/ic_custom_ochord_yellow"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordBlue"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_blue"
-            android:roundIcon="@mipmap/ic_custom_ochord_blue"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordOrange"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_orange"
-            android:roundIcon="@mipmap/ic_custom_ochord_orange"
-            android:label="@string/app_name"
+            android:icon="@mipmap/ic_custom_ochord_navy"
+            android:roundIcon="@mipmap/ic_custom_ochord_navy"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -503,7 +346,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_custom_ochord_green"
             android:roundIcon="@mipmap/ic_custom_ochord_green"
-            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -512,12 +354,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherOchordPink"
+            android:name=".LauncherOchordOlive"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_pink"
-            android:roundIcon="@mipmap/ic_custom_ochord_pink"
-            android:label="@string/app_name"
+            android:icon="@mipmap/ic_custom_ochord_olive"
+            android:roundIcon="@mipmap/ic_custom_ochord_olive"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -531,7 +372,6 @@
             android:exported="true"
             android:icon="@mipmap/ic_custom_ochord_purple"
             android:roundIcon="@mipmap/ic_custom_ochord_purple"
-            android:label="@string/app_name"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -540,54 +380,11 @@
         </activity-alias>
 
         <activity-alias
-            android:name=".LauncherOchordNeonCyan"
+            android:name=".LauncherOchordAmber"
             android:enabled="false"
             android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_neon_cyan"
-            android:roundIcon="@mipmap/ic_custom_ochord_neon_cyan"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordNeonPink"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_neon_pink"
-            android:roundIcon="@mipmap/ic_custom_ochord_neon_pink"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordNeonPurple"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_neon_purple"
-            android:roundIcon="@mipmap/ic_custom_ochord_neon_purple"
-            android:label="@string/app_name"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-            android:name=".LauncherOchordNeonLime"
-            android:enabled="false"
-            android:exported="true"
-            android:icon="@mipmap/ic_custom_ochord_neon_lime"
-            android:roundIcon="@mipmap/ic_custom_ochord_neon_lime"
-            android:label="@string/app_name"
+            android:icon="@mipmap/ic_custom_ochord_amber"
+            android:roundIcon="@mipmap/ic_custom_ochord_amber"
             android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -750,10 +547,6 @@
             android:authorities="${applicationId}.carart"
             android:exported="true" />
 
-        <!-- Where the Cast framework asks how this app wants to cast. -->
-        <meta-data
-            android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME"
-            android:value="com.music.ochord.playback.cast.CastOptionsProvider" />
     </application>
 
 </manifest>

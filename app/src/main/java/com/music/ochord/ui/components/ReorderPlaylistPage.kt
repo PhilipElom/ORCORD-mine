@@ -23,7 +23,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DragHandle
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -123,12 +122,12 @@ fun ReorderPlaylistPage(
                 )
             }
             // The page's filled pill — white with dark text, as its Play is.
-            Button(
+            OchordButton(
                 onClick = { onSave(order.toList()) },
                 enabled = changed && !saving,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
+                    containerColor = palette.onBackground.copy(alpha = .10f),
+                    contentColor = palette.onBackground,
                     disabledContainerColor = Color.White.copy(alpha = 0.16f),
                     disabledContentColor = palette.onBackgroundVariant,
                 ),

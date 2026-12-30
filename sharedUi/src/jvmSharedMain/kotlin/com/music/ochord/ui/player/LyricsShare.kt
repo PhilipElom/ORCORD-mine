@@ -1,6 +1,6 @@
 package com.music.ochord.ui.player
 
-import androidx.compose.foundation.background
+import com.music.ochord.ui.components.ochordButtonFace
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,7 +27,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.draw.clip
 import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -384,15 +383,7 @@ internal fun LyricsPickBar(
     }
 }
 
-/**
- * One button of [LyricsPickBar], in the player's own colours.
- *
- * White alphas rather than the theme's, because that is what every other
- * control in this player is drawn with — see [AudioOutputSheet] — and a bar
- * picked out of a different palette reads as a sheet borrowed from another app.
- * Share is the solid one: it is the only thing the whole mode is for, and it
- * should be the thing the eye lands on.
- */
+/** The selected share action gets the brighter of the two glass surfaces. */
 @Composable
 private fun RowScope.PickAction(
     label: String,
@@ -403,22 +394,12 @@ private fun RowScope.PickAction(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    val background = if (accent) {
-        Color.White.copy(alpha = if (enabled) 1f else 0.3f)
-    } else {
-        Color.White.copy(alpha = if (enabled) 0.10f else 0.05f)
-    }
-    // The drawer's own base colour, so the label on the solid button reads as
-    // cut out of it rather than as black paint laid over white.
-    val foreground = if (accent) {
-        Color(0xFF121212).copy(alpha = if (enabled) 1f else 0.4f)
-    } else {
-        Color.White.copy(alpha = if (enabled) 0.85f else 0.4f)
-    }
+    val foreground = Color.White.copy(alpha = if (enabled) 1f else .40f)
+    val face = if (accent) Color.White.copy(alpha = if (enabled) .22f else .05f)
+        else Color.Black.copy(alpha = .17f)
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(background)
+            .ochordButtonFace(face, foreground)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 15.dp),
         horizontalArrangement = Arrangement.Center,

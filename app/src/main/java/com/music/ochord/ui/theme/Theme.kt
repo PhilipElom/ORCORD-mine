@@ -9,7 +9,6 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.lerp
@@ -24,15 +23,13 @@ import androidx.compose.ui.unit.sp
 import com.music.ochord.R
 import com.music.ochord.data.settings.AppFont
 
-// Apple Music's signature red. No longer the primary accent, but kept for the
-// spots (Replay's rank badge) that want that specific red regardless of theme.
 val AccentRed = Color(0xFFFA2D48)
 
-// Default app accent when Dynamic Color Accent is disabled (Apple Blue).
-val DefaultAccentBlue = Color(0xFF007AFF)
-
-/** Live UI accent color: dynamic artwork accent when enabled, else [DefaultAccentBlue]. */
-val LocalAccentColor = staticCompositionLocalOf { DefaultAccentBlue }
+// Use a deeper tone against white and a lighter one against dark surfaces.
+private val LightAccent = Color(0xFF0075E8)
+private val DarkAccent = Color(0xFF2997FF)
+val LocalAccentColor = androidx.compose.runtime.compositionLocalOf { LightAccent }
+internal val LocalArtworkAccent = androidx.compose.runtime.compositionLocalOf<Color?> { null }
 
 private val DarkColors = darkColorScheme(
     primary = Color.White,
@@ -61,11 +58,11 @@ private val AmoledColors = darkColorScheme(
 private val LightColors = lightColorScheme(
     primary = Color.Black,
     onPrimary = Color.White,
-    background = Color.White,
+    background = Color(0xFFF7FAFF),
     onBackground = Color.Black,
-    surface = Color(0xFFF7F7F9),
+    surface = Color(0xFFE9EDF4),
     onSurface = Color.Black,
-    surfaceVariant = Color(0xFFF2F2F7),
+    surfaceVariant = Color(0xFFE7E9EF),
     onSurfaceVariant = Color(0xFF6E6E73),
     outline = Color(0xFFE5E5EA),
 )
@@ -104,7 +101,7 @@ val SFProDisplay = FontFamily(
  * nothing for semibold titles at 18 to 24. The large titles had nothing to
  * measure against and follow the same trend.
  */
-private val BitChordTypography = Typography(
+private val OchordTypography = Typography(
     displayLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 34.sp, letterSpacing = (-0.5).sp),
     headlineLarge = TextStyle(fontWeight = FontWeight.W800, fontSize = 30.sp, letterSpacing = (-0.4).sp),
     headlineMedium = TextStyle(fontWeight = FontWeight.W700, fontSize = 22.sp, letterSpacing = (-0.25).sp),
@@ -167,6 +164,19 @@ private val VazirmatnTypography = Typography(
 ).withFamily(Vazirmatn)
 
 /** Applies [family] to every style in the scale, so nothing is left on Roboto. */
+private val SystemTypography = OchordTypography.withFamily(FontFamily.Default)
+private val SerifTypography = OchordTypography.withFamily(FontFamily.Serif)
+private val MonoTypography = OchordTypography.withFamily(FontFamily.Monospace)
+
+internal fun AppFont.typography(persian: Boolean = false): Typography = when (this) {
+    AppFont.DEFAULT -> if (persian) VazirmatnTypography else OchordTypography
+    AppFont.LEGACY -> if (persian) VazirmatnTypography else LegacyTypography
+    AppFont.SYSTEM -> SystemTypography
+    AppFont.SERIF -> SerifTypography
+    AppFont.MONOSPACE -> MonoTypography
+    AppFont.VAZIRMATN -> VazirmatnTypography
+}
+
 private fun Typography.withFamily(family: FontFamily) = Typography(
     displayLarge = displayLarge.copy(fontFamily = family),
     displayMedium = displayMedium.copy(fontFamily = family),
@@ -186,7 +196,7 @@ private fun Typography.withFamily(family: FontFamily) = Typography(
 )
 
 @Composable
-fun BitChordTheme(
+fun OchordTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     amoled: Boolean = false,
     font: AppFont = AppFont.DEFAULT,
@@ -206,9 +216,9 @@ fun BitChordTheme(
             if (accentColor.luminance() > 0.45f) lerp(accentColor, Color.Black, 0.34f) else accentColor
         }
     } else {
-        DefaultAccentBlue
+        if (darkTheme) DarkAccent else LightAccent
     }
-    val colorScheme = if (accentColor != null) {
+    val colorScheme = androidx.compose.runtime.remember(baseScheme, resolvedAccent, darkTheme) {
         val onAccent = if (resolvedAccent.luminance() > 0.50f) Color.Black else Color.White
         baseScheme.copy(
             primary = resolvedAccent,
@@ -218,17 +228,14 @@ fun BitChordTheme(
             secondary = resolvedAccent,
             surfaceTint = resolvedAccent,
         )
-    } else {
-        baseScheme
     }
-    CompositionLocalProvider(LocalAccentColor provides resolvedAccent) {
+    CompositionLocalProvider(
+        LocalAccentColor provides resolvedAccent,
+        LocalArtworkAccent provides accentColor,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = when {
-                isPersian -> VazirmatnTypography
-                font == AppFont.LEGACY -> LegacyTypography
-                else -> BitChordTypography
-            },
+            typography = font.typography(isPersian),
             content = content,
         )
     }
@@ -245,13 +252,13 @@ fun BitChordTheme(
  * surface follows the theme. Hence a parameter rather than reading it here.
  */
 @Composable
-fun SystemBarIcons(dark: Boolean) {
+fun SystemBarIcons(dark: Boolean, darkStatus: Boolean = dark) {
     val view = LocalView.current
     if (view.isInEditMode) return
     val window = findWindow(view) ?: return
     SideEffect {
         WindowCompat.getInsetsController(window, view).apply {
-            isAppearanceLightStatusBars = dark
+            isAppearanceLightStatusBars = darkStatus
             isAppearanceLightNavigationBars = dark
         }
     }

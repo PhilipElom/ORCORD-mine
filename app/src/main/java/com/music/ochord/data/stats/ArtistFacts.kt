@@ -145,6 +145,9 @@ object ArtistFacts {
     }
 
     /** A picture of the artist, or null to fall back to whatever the row has. */
+    fun countryFor(artist: String): String? = if (!genresAvailable) null else known[key(artist)]?.country?.let {
+        java.util.Locale("",it).displayCountry
+    }
     fun imageFor(artist: String): String? = known[key(artist)]?.image
 
     /** The artist's page, so a chart row opens it without searching first. */
@@ -248,7 +251,12 @@ object ArtistFacts {
 
         val genres = genresFromMusicBrainz(body, name)
         val entry = known[key(name)] ?: StoredArtist(key = key(name))
-        known[key(name)] = entry.copy(genres = genres, genresAt = System.currentTimeMillis())
+        val country = runCatching {
+            Json.parseToJsonElement(body).jsonObject["artists"]?.jsonArray.orEmpty()
+                .map { it.jsonObject }.singleOrNull { key(it["name"]?.jsonPrimitive?.content.orEmpty()) == key(name) }
+                ?.get("country")?.jsonPrimitive?.content?.takeIf { it.length == 2 }
+        }.getOrNull()
+        known[key(name)] = entry.copy(genres = genres, country = country, genresAt = System.currentTimeMillis())
         dirty = true
     }
 
@@ -350,12 +358,13 @@ object ArtistFacts {
         val key: String,
         val genres: List<String> = emptyList(),
         val genresAt: Long = 0L,
+        val country: String? = null,
         val image: String? = null,
         val browseId: String? = null,
         val cardAt: Long = 0L,
     )
 
-    private const val TAG = "BitChordArtists"
+    private const val TAG = "OchordArtists"
     private const val FILE_NAME = "artist_facts.json"
     /** MusicBrainz asks for an application name, version and a way to reach its author. */
     private const val USER_AGENT =

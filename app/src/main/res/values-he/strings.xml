@@ -53,14 +53,17 @@
     <string name="song_count">%1$d שיר</string>
     <plurals name="song_count_plural">
         <item quantity="one">%1$d שיר</item>
+        <item quantity="two">%1$d שירים</item>
         <item quantity="other">%1$d שירים</item>
     </plurals>
     <plurals name="artist_count">
         <item quantity="one">%1$d אמן</item>
+        <item quantity="two">%1$d אמנים</item>
         <item quantity="other">%1$d אמנים</item>
     </plurals>
     <plurals name="album_count">
         <item quantity="one">%1$d אלבום</item>
+        <item quantity="two">%1$d אלבומים</item>
         <item quantity="other">%1$d אלבומים</item>
     </plurals>
     <string name="songs">שירים</string>
@@ -80,6 +83,7 @@
     <string name="already_downloaded">כבר הורד</string>
     <plurals name="downloading_song_count">
         <item quantity="one">מוריד %1$d שיר</item>
+        <item quantity="two">מוריד %1$d שירים</item>
         <item quantity="other">מוריד %1$d שירים</item>
     </plurals>
     <string name="source">מקורות</string>
@@ -141,7 +145,7 @@
     <string name="widget_previous">הקודם</string>
     <string name="widget_artwork">עטיפת אלבום</string>
     <string name="widget_nothing_played">עדיין לא הושמע דבר</string>
-    <string name="widget_open_bitchord">פתיחת OCHORD</string>
+    <string name="widget_open_ochord">פתיחת OCHORD</string>
     <string name="widget_preview_title">שם השיר</string>
     <string name="widget_preview_artist">אמן</string>
     <string name="widget_pill_label">מתנגן כעת 4×1</string>
@@ -341,7 +345,7 @@
     <string name="downloads_finished">הורדות · הסתיימו</string>
     <string name="downloading_progress">מוריד · %1$d%%</string>
     <string name="starting">מתחיל</string>
-    <string name="saved_to_bitchord_folder">נשמר ב-Music/OCHORD</string>
+    <string name="saved_to_ochord_folder">נשמר ב-Music/OCHORD</string>
     <string name="nothing_downloading">שום דבר לא יורד</string>
     <string name="nothing_to_explore">אין מה לחקור כרגע</string>
     <string name="no_youtube_music_results">אין תוצאות מ-YouTube Music</string>
@@ -543,6 +547,7 @@
     <string name="replay_minutes_value">%1$s</string>
     <plurals name="replay_minutes_unit">
         <item quantity="one">%1$s דקה</item>
+        <item quantity="two">%1$s דקות</item>
         <item quantity="other">%1$s דקות</item>
     </plurals>
     <string name="replay_mostly_around">, רובם סביב %1$s.</string>
@@ -658,68 +663,83 @@
     <string name="no_listening_history">אין היסטוריית האזנה</string>
     <string name="no_local_albums">שום דבר כאן לא שייך עדיין לאלבום או רשימת השמעה. הורד אלבום מלא או רשימת השמעה והם יופיעו כאן.</string>
     <string name="play_your_replay">הפעל את ה-Replay שלך</string>
-    <string name="counted_on_device_with_bitchord">נספר במכשיר זה עם OCHORD</string>
+    <string name="counted_on_device_with_ochord">נספר במכשיר זה עם OCHORD</string>
     <string name="this_month">החודש</string>
     <string name="this_year">השנה</string>
     <string name="all_time">כל הזמן</string>
     <plurals name="downloads_failed_count">
         <item quantity="one">הורדות · %1$d נכשלה</item>
+        <item quantity="two">הורדות · %1$d נכשלו</item>
         <item quantity="other">הורדות · %1$d נכשלו</item>
     </plurals>
     <plurals name="download_waiting_count">
         <item quantity="one">%1$d ממתינה</item>
+        <item quantity="two">%1$d בהמתנה</item>
         <item quantity="other">%1$d ממתינות</item>
     </plurals>
     <plurals name="download_done_count">
         <item quantity="one">%1$d הסתיימה</item>
+        <item quantity="two">%1$d הסתיימו</item>
         <item quantity="other">%1$d הסתיימו</item>
     </plurals>
     <plurals name="download_failed_count">
         <item quantity="one">%1$d נכשלה</item>
+        <item quantity="two">%1$d נכשלו</item>
         <item quantity="other">%1$d נכשלו</item>
     </plurals>
     <plurals name="all_songs_downloaded">
         <item quantity="one">כל השיר ה-%1$d ירד</item>
+        <item quantity="two">כל %1$d השירים הורדו</item>
         <item quantity="other">כל %1$d השירים ירדו</item>
     </plurals>
     <plurals name="hour_count">
         <item quantity="one">שעה %1$d</item>
+        <item quantity="two">%1$d שעות</item>
         <item quantity="other">%1$d שעות</item>
     </plurals>
     <plurals name="songs_will_play_next">
         <item quantity="one">שיר %1$d יתנגן בהמשך</item>
+        <item quantity="two">%1$d שירים יתנגנו בהמשך</item>
         <item quantity="other">%1$d שירים יתנגנו בהמשך</item>
     </plurals>
     <plurals name="songs_added_to_queue">
         <item quantity="one">שיר %1$d נוסף לתור</item>
+        <item quantity="two">%1$d שירים נוספו לתור</item>
         <item quantity="other">%1$d שירים נוספו לתור</item>
     </plurals>
     <plurals name="queue_removed_count">
         <item quantity="one">%1$d שיר הוסר</item>
+        <item quantity="two">%1$d שירים הוסרו</item>
         <item quantity="other">%1$d שירים הוסרו</item>
     </plurals>
     <plurals name="log_copied_line_count">
         <item quantity="one">יומן הועתק · שורה %1$d</item>
+        <item quantity="two">היומן הועתק · %1$d שורות</item>
         <item quantity="other">יומן הועתק · %1$d שורות</item>
     </plurals>
     <plurals name="minute_count">
         <item quantity="one">דקה %1$d</item>
+        <item quantity="two">%1$d דקות</item>
         <item quantity="other">%1$d דקות</item>
     </plurals>
     <plurals name="replay_artist_count">
         <item quantity="one">אמן %1$s</item>
+        <item quantity="two">%1$s אמנים</item>
         <item quantity="other">%1$s אמנים</item>
     </plurals>
     <plurals name="replay_play_count">
         <item quantity="one">הפעלה %1$s</item>
+        <item quantity="two">%1$s הפעלות</item>
         <item quantity="other">%1$s הפעלות</item>
     </plurals>
     <plurals name="replay_song_count">
         <item quantity="one">שיר %1$s</item>
+        <item quantity="two">%1$s שירים</item>
         <item quantity="other">%1$s שירים</item>
     </plurals>
     <plurals name="listening_month_count">
         <item quantity="one">חודש %1$d של האזנה</item>
+        <item quantity="two">%1$d חודשי האזנה</item>
         <item quantity="other">%1$d חודשי האזנה</item>
     </plurals>
     <string name="hebrew">עברית</string>
@@ -838,6 +858,7 @@
 
     <plurals name="track_count_plural">
         <item quantity="one">רצועה %1$d</item>
+        <item quantity="two">%1$d רצועות</item>
         <item quantity="other">%1$d רצועות</item>
     </plurals>
 
@@ -1137,8 +1158,6 @@
     <string name="hide_home_videos">Hide videos from Home</string>
     <string name="hide_home_videos_subtitle">Shelves of only videos go too. Search, artists and playlists still show them</string>
     <string name="hide_top_picks">Hide Top Picks for You</string>
-    <string name="speed_dial">חיוג מהיר</string>
-    <string name="speed_dial_subtitle">הצגת \'האזנה חוזרת\' של YouTube כרשת בראש דף הבית</string>
     <string name="hide_home_chips">Hide Category Chips</string>
     <string name="hide_home_moods">Hide Find Your Mood</string>
     <string name="customize_home">התאמת דף הבית</string>
@@ -1245,15 +1264,6 @@
 
 
     <string name="audio_pipeline">Audio Pipeline</string>
-    <string name="cast_dialog_title">Cast</string>
-    <string name="cast_dialog_subtitle">Play on a Chromecast or Google Cast speaker</string>
-    <string name="cast_searching">Looking for devices…</string>
-    <string name="cast_searching_hint">Your phone and the receiver need to be on the same Wi-Fi network.</string>
-    <string name="cast_device_connecting">Connecting…</string>
-    <string name="cast_device_connected">Casting</string>
-    <string name="cast_stop">Stop casting</string>
-    <string name="cast_track_unsupported">This track can\'t be cast</string>
-    <string name="cast_connect_failed">Couldn\'t connect to the receiver</string>
     <string name="audio_pipeline_subtitle">נתיב האות בזמן אמת, מהמפענח ועד הפלט</string>
 
     <string name="pipeline_track_info">Track Info</string>
@@ -1311,10 +1321,12 @@
     <string name="song_already_in_playlist">כבר ברשימת ההשמעה</string>
     <plurals name="add_to_playlists_count">
         <item quantity="one">הוסף לרשימת השמעה %1$d</item>
+        <item quantity="two">הוספה ל־%1$d רשימות השמעה</item>
         <item quantity="other">הוסף ל-%1$d רשימות השמעה</item>
     </plurals>
     <plurals name="added_to_playlists_notice">
         <item quantity="one">נוסף לרשימת השמעה %1$d</item>
+        <item quantity="two">נוסף ל־%1$d רשימות השמעה</item>
         <item quantity="other">נוסף ל-%1$d רשימות השמעה</item>
     </plurals>
     <string name="party_queue_full">התור מלא (עד %d שירים במסיבה)</string>
@@ -1414,39 +1426,6 @@
     <string name="onboarding_sign_in_google">התחברות עם Google</string>
     <string name="onboarding_skip_sign_in">דילוג על ההתחברות</string>
     <string name="onboarding_back">חזרה</string>
-    <string name="wear_os_section">OCHORD ל-Wear OS</string>
-    <string name="wear_os_page_title">Wear OS</string>
-    <string name="wear_os_your_watches">השעונים שלך</string>
-    <string name="wear_os_value_none">אין שעון</string>
-    <string name="wear_os_value_not_installed">לא מותקן</string>
-    <string name="wear_os_value_up_to_date">מעודכן</string>
-    <string name="wear_os_looking">מחפש שעונים…</string>
-    <string name="wear_os_no_watch">אין שעון מחובר</string>
-    <string name="wear_os_no_watch_subtitle">קודם צריך לצמד שעון Wear OS לטלפון הזה באפליקציית הליווי שלו.</string>
-    <string name="wear_os_checking">בודק…</string>
-    <string name="wear_os_not_installed">OCHORD לא מותקן בשעון הזה</string>
-    <string name="wear_os_up_to_date">מעודכן · %1$s</string>
-    <string name="wear_os_update_available">יש עדכון זמין</string>
-    <string name="wear_os_unknown">מותקן · לא ניתן היה לבדוק את הגרסה</string>
-    <string name="wear_os_sending">שולח לשעון שלך…</string>
-    <string name="wear_os_sent">נשלח — סיימו בשעון אם הוא מבקש</string>
-    <string name="wear_os_send_failed">לא ניתן היה לשלוח את העדכון (%1$s)</string>
-    <string name="wear_os_install">התקנה</string>
-    <string name="wear_os_update">עדכון</string>
-    <string name="wear_os_install_title">התקנה בשעון שלך</string>
-    <string name="wear_os_step_wifi">חברו את השעון לאותה רשת Wi-Fi של הטלפון הזה.</string>
-    <string name="wear_os_step_developer">הפעילו את אפשרויות המפתחים בשעון. Galaxy Watch: הגדרות ← על השעון ← מידע על התוכנה ← הקישו חמש פעמים על גרסת תוכנה. Pixel Watch: הגדרות ← מערכת ← מידע ← הקישו שבע פעמים על מספר Build.</string>
-    <string name="wear_os_step_debugging">באפשרויות המפתחים, הפעילו ניפוי באגים ב-ADB וניפוי באגים אלחוטי.</string>
-    <string name="wear_os_step_pair">הקישו על צימוד מכשיר חדש, ואז הזינו את הקוד בן שש הספרות שמוצג בשעון.</string>
-    <string name="wear_os_searching">מחפש את השעון שלך ב-Wi-Fi…</string>
-    <string name="wear_os_found">השעון שלך נמצא</string>
-    <string name="wear_os_pairing">מצמד…</string>
-    <string name="wear_os_installing">מתקין את OCHORD בשעון שלך…</string>
-    <string name="wear_os_installed">ההתקנה הושלמה. אפשר לכבות שוב את ניפוי הבאגים האלחוטי.</string>
-    <string name="wear_os_failed">זה לא עבד (%1$s). בדקו את הקוד ונסו שוב.</string>
-    <string name="wear_os_unsupported">התקנה בשעון דורשת Android 11 ומעלה בטלפון הזה.</string>
-    <string name="wear_os_code_hint">קוד צימוד</string>
-    <string name="wear_os_done">סיום</string>
     <string name="signed_by">נחתם על ידי %1$s</string>
     <string name="song_info">מידע על השיר</string>
     <string name="song_info_album">אלבום</string>
@@ -1476,7 +1455,6 @@
     <string name="remove_from_history_failed">לא ניתן להסיר מההיסטוריה</string>
     <string name="addon_blocked_title">לא ניתן לנגן את השיר הזה</string>
     <string name="addon_blocked_quality">איכות האודיו ב-%1$s מוגדרת ל-%2$s. שירים מ-%3$s מתנגנים רק ב-Lossless — יש לשנות זאת בהגדרות → איכות אודיו כדי לנגן את השיר.</string>
-    <string name="addon_blocked_watch">המוזיקה מתנגנת דרך השעון שלך, שמגביל את האודיו מתחת ל-Lossless. שירים מ-%1$s יתנגנו שוב כשהטלפון יחזור לנגן את המוזיקה.</string>
     <string name="download_addon_left_out_title">מוריד בלי %1$s</string>
     <string name="download_addon_not_allowed">%1$s לא מאפשר הורדות, ולכן השירים שלך נשמרים מהמקורות האחרים שלך.</string>
     <string name="download_addon_needs_lossless_output">%1$s מספק מוזיקה רק כשמחוברות אוזניות חוטיות, USB או ברמת LDAC. ההורדות מדלגות עליו עד שיתחברו אוזניות כאלה, ולכן השירים שלך נשמרים מהמקורות האחרים שלך.</string>
@@ -1666,7 +1644,7 @@
     <string name="replay_year_mute">השתקת הסיפור</string>
     <string name="replay_year_unmute">ביטול השתקת הסיפור</string>
     <string name="haptic_feedback">משוב הפטי</string>
-    <string name="haptic_feedback_subtitle">רוטט בעת שימוש בפקדים וכאשר ההפעלה מושהית, ממשיכה או מחליפה רצועה, בטלפון הזה ובשעון מותאם.</string>
+    <string name="haptic_feedback_subtitle">רוטט בעת שימוש בפקדים וכאשר ההפעלה מושהית, ממשיכה או מחליפה רצועה, בטלפון הזה.</string>
     <string name="network">רשת</string>
     <string name="proxy">פרוקסי</string>
     <string name="proxy_auth_failed">הפרוקסי דחה את שם המשתמש או הסיסמה.</string>
@@ -1718,33 +1696,69 @@
     <string name="disable_artist_video_subtitle">מציג תמונת סטילס במקום סרטון הלולאה בדפי אמנים ובבחירות המובילות בדף הבית</string>
     <string name="keep_screen_on">השארת המסך דלוק</string>
     <string name="keep_screen_on_subtitle">משאיר את המסך דלוק כל עוד מסך הניגון פתוח; זמן הכיבוי של המכשיר לא משתנה</string>
-    <string name="connect_track_not_portable">לא ניתן לנגן את הרצועה הזו ב-%1$s</string>
-    <string name="connect_now_playing_here">מתנגן כאן, מ-%1$s</string>
-    <string name="connect_pair_title">לשייך עם %1$s?</string>
-    <string name="connect_pair_body">ודאו שגם %1$s מציג את הקוד הזה. מכשירים משויכים ברשת שלכם יכולים לשלוט בהשמעה ולהעתיק תוספים.</string>
-    <string name="connect_pair_accept">שיוך</string>
-    <string name="connect_pair_decline">לא עכשיו</string>
-    <string name="connect_playing_on">מתנגן ב-%1$s</string>
-    <string name="connect_to_pc">התחברות למחשב</string>
-    <string name="connect_subtitle">ניגון ב-OCHORD למחשב דרך Wi-Fi, נקודה חמה או USB</string>
-    <string name="connect_off">כבוי</string>
-    <string name="connect_connected_to">מחובר ל-%1$s</string>
-    <string name="connect_paired_count">%1$d משויכים</string>
-    <string name="connect_visible">גלוי למחשב שלך</string>
-    <string name="connect_visible_subtitle">מאפשר ל-OCHORD במחשב ברשת הזו למצוא את הטלפון. רק מחשבים ששויכו יכולים לשלוט בו.</string>
-    <string name="connect_this_phone">שם</string>
-    <string name="connect_your_pcs">המחשבים שלך</string>
-    <string name="connect_no_pcs">עדיין אין מחשבים משויכים</string>
-    <string name="connect_how_to_pair">במחשב, פתחו OCHORD → Devices → Pair a phone ואז אשרו כאן את הקוד.</string>
-    <string name="connect_peer_connected">מחובר</string>
-    <string name="connect_peer_playing">מנגן את %1$s</string>
-    <string name="connect_peer_away">לא ברשת הזו</string>
-    <string name="connect_forget">שכח</string>
-    <string name="connect_addons_on">תוספים ב-%1$s</string>
-    <string name="connect_addon_add">הוספה</string>
-    <string name="connect_addon_added_short">נוסף</string>
-    <string name="connect_addon_added">%1$s נוסף</string>
-    <string name="connect_addon_already">%1$s כבר נמצא כאן</string>
-    <string name="connect_addon_failed">לא ניתן להוסיף את %1$s</string>
-    <string name="connect_footer">פועל באותה רשת Wi-Fi או Ethernet, בנקודה החמה של הטלפון ובשיתוף אינטרנט דרך USB. מחשב משויך מתחבר מחדש בעצמו, גם אחרי הפעלה מחדש או שינוי כתובת IP.</string>
+    <string name="direct_source_stream_subtitle">הפעלה מהתוסף המועדף וכיבוי שיפור האיכות</string>
+    <string name="seamless_quality_upgrade">שיפור איכות רציף</string>
+    <string name="seamless_quality_upgrade_subtitle">התחלה מהירה ושיפור ברקע. ההזרמה הישירה תכובה</string>
+    <string name="arabic">ערבית</string>
+    <string name="urdu">אורדו</string>
+    <string name="bengali">בנגלית</string>
+    <string name="marathi">מראטהית</string>
+    <string name="tamil">טמילית</string>
+    <string name="telugu">טלוגו</string>
+    <string name="gujarati">גוג׳ארטי</string>
+    <string name="punjabi">פנג׳אבי</string>
+    <string name="malay">מלאית</string>
+    <string name="filipino">פיליפינית</string>
+    <string name="dutch">הולנדית</string>
+    <string name="ukrainian">אוקראינית</string>
+    <string name="greek">יוונית</string>
+    <string name="czech">צ׳כית</string>
+    <string name="romanian">רומנית</string>
+    <string name="hungarian">הונגרית</string>
+    <string name="norwegian">נורווגית ספרותית</string>
+    <string name="finnish">פינית</string>
+    <string name="danish">דנית</string>
+    <string name="customisations">התאמה אישית</string>
+    <string name="nav_show_home">הצגת בית</string>
+    <string name="nav_show_explore">הצגת גלה</string>
+    <string name="nav_show_radio">הצגת רדיו</string>
+    <string name="nav_show_search">הצגת חיפוש</string>
+    <string name="nav_show_tab_subtitle">הצגת הלשונית בסרגל התחתון</string>
+    <string name="mini_player_art_style">עטיפת הנגן הקטן</string>
+    <string name="performance_and_layout">שונות</string>
+    <string name="force_dolby_atmos">הפעלת Dolby Atmos בכוח</string>
+    <string name="force_dolby_atmos_subtitle">שימוש ב־Atmos גם ללא זיהוי מפענח חומרה E-AC-3</string>
+    <string name="progressive_blur_subtitle">טשטוש התוכן מתחת לסרגל העליון</string>
+    <string name="show_audio_output_button">הצגת פלט שמע</string>
+    <string name="show_audio_output_button_subtitle">בין מילות השיר לתור</string>
+    <string name="storage_and_local_music">אחסון · מוזיקה מקומית</string>
+    <string name="player_settings">נגן</string>
+    <string name="language_and_location">שפה · מיקום</string>
+    <string name="direct_source_download">הורדה ישירה</string>
+    <string name="direct_source_download_subtitle">ניסיון דרך התוספים לפני YouTube</string>
+    <string name="bit_perfect_wait_next_track">המתנה לשיר הבא במצב DAC בלעדי</string>
+    <string name="bit_perfect_wait_next_track_subtitle">החלת השיפורים בשיר הבא או בניגון חוזר</string>
+    <string name="network_offline_label">ללא חיבור</string>
+    <string name="app_icon_ochord_red">Crimson Red</string>
+    <string name="app_icon_ochord_black">Obsidian Black</string>
+    <string name="app_icon_ochord_navy">Midnight Navy</string>
+    <string name="app_icon_ochord_green">Forest Green</string>
+    <string name="app_icon_ochord_olive">Olive Gold</string>
+    <string name="app_icon_ochord_purple">Royal Purple</string>
+    <string name="app_icon_ochord_amber">Amber Bronze</string>
+    <string name="addon_features">Add-on features</string>
+    <string name="local_print">הדפסה מקומית</string>
+    <string name="print_summary">סיכום מודפס</string>
+    <string name="play_story">הפעלת הסיפור</string>
+    <string name="tap_right_to_continue">להמשך יש להקיש בצד ימין</string>
+    <string name="print_week">שבוע</string>
+    <string name="print_month">חודש</string>
+    <string name="print_year">שנה</string>
+    <string name="onboarding_welcome_eyebrow">ברוכים הבאים אל</string>
+    <string name="onboarding_welcome_tagline">צליל ללא אובדן באיכות, עטוף בזכוכית.</string>
+    <string name="onboarding_get_started">מתחילים</string>
+    <string name="onboarding_statement_line1">צליל טהור.</string>
+    <string name="onboarding_statement_line2">נוצר בשבילך.</string>
+    <string name="onboarding_hint_ripple">גרירה ליצירת גלים · הקשה לדילוג</string>
+    <string name="onboarding_step_of">שלב %1$d מתוך %2$d</string>
 </resources>

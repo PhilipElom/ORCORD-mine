@@ -153,7 +153,7 @@ fun <T : Any> HeldContextMenu(
         ChromeSurfaceMode.FROSTED -> if (dark) 0.84f else 0.86f
         ChromeSurfaceMode.LIQUID_GLASS -> if (dark) 0.78f else 0.80f
     }
-    val plate = (if (dark) Color(0xFF1C1C1E) else Color(0xFFF6F6F7)).copy(alpha = plateAlpha)
+    val plate = (if (dark) Color(0xFF1C1C1E) else Color(0xFFE7E9EF)).copy(alpha = plateAlpha)
     val hairline = if (dark) Color.White.copy(alpha = 0.10f) else Color.Black.copy(alpha = 0.08f)
     // The scrim does less work when the blur is there to push the page back,
     // and more when it is the only thing doing it.

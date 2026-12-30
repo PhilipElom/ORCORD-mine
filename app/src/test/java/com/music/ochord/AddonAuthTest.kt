@@ -41,7 +41,7 @@ class AddonAuthTest {
 
     private fun challenge(code: String) = MockResponse().setResponseCode(401)
         .setHeader("WWW-Authenticate", """BitChord realm="bitchord-addons", error="$code", error_description="x"""")
-        .setBody("""{"error":"bitchord_auth","code":"$code"}""")
+        .setBody("""{"error":"ochord_auth","code":"$code"}""")
 
     @Before
     fun setUp() {
@@ -117,7 +117,7 @@ class AddonAuthTest {
     fun `a final refusal says why instead of looping`() = runBlocking {
         search = { challenge("invalid_proof") }
         val failure = client().search("song", AddonClient.TIER_LOSSLESS).exceptionOrNull()
-        assertEquals("This addon didn't accept BitChord's verification (invalid_proof)", failure?.message)
+        assertEquals("This addon didn't accept OCHORD's verification (invalid_proof)", failure?.message)
         assertEquals(2, searches().size)
     }
 

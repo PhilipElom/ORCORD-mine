@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -67,7 +66,7 @@ import com.music.ochord.download.Downloads
  * Download Queue button:
  * - Clean top clearance below the status bar
  * - Top bar: back arrow left, "Downloading" centered, close `×` right
- * - Centered "Pause All Downloads" / "Resume All Downloads" button
+ * - Equal-width pause/resume and cancel actions
  * - Queued / active / paused rows with square artwork, title, interactive
  *   circular progress ring (tap to pause/resume), and cancel `×` button.
  */
@@ -154,28 +153,27 @@ fun DownloadingQueueSheet(
                 }
 
                 if (hasActive) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        TextButton(
-                            onClick = {
-                                if (everythingPaused) Downloads.resumeAll(context)
-                                else Downloads.pauseAll()
-                            },
-                        ) {
-                            Text(
-                                text = if (everythingPaused) "Resume All Downloads" else "Pause All Downloads",
-                                style = MaterialTheme.typography.titleMedium.copy(
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 16.sp,
-                                ),
-                                color = accent,
-                            )
-                        }
-                    }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                val action = Modifier.weight(1f)
+                val label = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.SemiBold, fontSize = 16.sp, textAlign = TextAlign.Center,
+                )
+                androidx.compose.material3.TextButton(
+                    modifier = action,
+                    onClick = {
+                        if (everythingPaused) Downloads.resumeAll(context) else Downloads.pauseAll()
+                    },
+                ) {
+                    Text(if (everythingPaused) "Resume All" else "Pause All", color = accent, style = label)
+                }
+                androidx.compose.material3.TextButton(
+                    modifier = action,
+                    onClick = { Downloads.cancelAll(); onDismiss() },
+                ) {
+                    Text("Cancel All", color = Color(0xFFFF3B30), style = label)
+                }
+            }
                 }
 
                 if (queueItems.isEmpty()) {

@@ -64,7 +64,7 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
     var canvas by remember(song.title, song.artist) { mutableStateOf<CanvasArtwork?>(null) }
     LaunchedEffect(song.videoId, song.albumName, canvasAllowedNow, prioritizeSpotifyCanvas, disableSpotifyCanvas) {
         if (!canvasAllowedNow) {
-            canvas = null
+            canvas = if (canvasEnabled) PlayerPlatform.host.cachedCanvas(song)?.takeIf { it.url.startsWith("file:") } else null
             return@LaunchedEffect
         }
         // Anything already settled for this track paints immediately: a
@@ -93,7 +93,7 @@ internal fun rememberCanvasArtwork(song: Song): CanvasArtwork? {
         canvas = PlayerPlatform.host.canvasFor(song) ?: canvas
     }
 
-    return canvas?.takeIf { canvasAllowedNow && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
+    return canvas?.takeIf { canvasEnabled && (canvasAllowedNow || it.url.startsWith("file:")) && (!disableSpotifyCanvas || it.source != CanvasSource.SPOTIFY) }
 }
 
 /**
@@ -193,6 +193,9 @@ internal class PlayerArtwork(
     }
 
     /** Fed from each painter drawing [request]. */
+    var portrait by mutableStateOf(false)
+        private set
+
     fun onState(state: AsyncImagePainter.State) {
         loaded = state is AsyncImagePainter.State.Success
         // Only the failure is latched, and only upwards: the retry that clears
@@ -201,6 +204,8 @@ internal class PlayerArtwork(
         // through Loading.
         if (state is AsyncImagePainter.State.Success) {
             failed = false
+            val image = state.result.image
+            portrait = image.width > 0 && image.height > image.width * 1.12f
             shown = state.result.memoryCacheKey
         }
         if (state is AsyncImagePainter.State.Error) failed = true
@@ -376,3 +381,17 @@ internal fun PlayerCoverImage(
     )
 }
 
+
+/** Reuse the full-size player key, distinct from palette thumbnails. */
+private val warmingCovers = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+suspend fun warmPlayerCover(context: PlatformContext, url: String) {
+    val key = url.artworkAt(ART_PX)
+    if (!warmingCovers.add(key)) return
+    try {
+        val request = playerCoverRequest(context, key).build()
+        coil3.SingletonImageLoader.get(context).execute(request)
+    } finally {
+        warmingCovers.remove(key)
+    }
+
+}

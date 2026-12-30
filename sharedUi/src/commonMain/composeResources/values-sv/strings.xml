@@ -20,12 +20,6 @@
     <string name="autoplay_queue_description">Liknande musik, vald att spelas härnäst</string>
     <string name="bit_depth">%1$d-bit</string>
     <string name="cancel">Avbryt</string>
-    <string name="cast">Casta</string>
-    <string name="cast_casting">Castar</string>
-    <string name="cast_connecting">Ansluter…</string>
-    <string name="cast_row_subtitle">Chromecast och Google Cast-högtalare</string>
-    <string name="watch_output">Klocka</string>
-    <string name="watch_output_subtitle">Spela upp i klockans högtalare eller hörlurar</string>
     <string name="channel_count">%1$d kan</string>
     <string name="choose_lyrics_provider">Välj leverantör av låttext</string>
     <string name="clear">Rensa</string>
@@ -207,7 +201,6 @@
     <string name="shelf_from_your_library">Från ditt bibliotek</string>
     <string name="shelf_hits_today">Dagens hits</string>
     <string name="shelf_listen_again">Lyssna igen</string>
-    <string name="speed_dial">Snabbval</string>
     <string name="shelf_mixed_for_you">Mixat för dig</string>
     <string name="shelf_new_releases">Nya släpp</string>
     <string name="shelf_quick_picks">Snabbval</string>
@@ -317,4 +310,12 @@
     <string name="queue_selection_remove">Ta bort</string>
     <string name="queue_add_all_to_playlist">Lägg till alla i spellista</string>
     <string name="home_chip_empty">Inget här för den här just nu.</string>
+    <string name="music_all">Alla</string>
+    <string name="music_top_result">Bästa träff</string>
+    <string name="music_songs">Låtar</string>
+    <string name="music_videos">Videor</string>
+    <string name="music_recently_added">Senast tillagda</string>
+    <string name="music_find_collection">Sök efter album eller spellista</string>
+    <string name="music_find_playlist">Sök efter spellista</string>
+    <string name="music_no_matches">Inga träffar för ”%1$s”</string>
 </resources>

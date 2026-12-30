@@ -1,5 +1,7 @@
 package com.music.ochord.ui.screens
 
+import com.music.ochord.ui.components.OchordButton
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.music.ochord.ui.icons.SfIcons
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -119,7 +120,7 @@ fun SpotifyCanvasAuthScreen(
                 singleLine = true
             )
 
-            Button(
+            OchordButton(
                 onClick = { 
                     AppSettings.setSpotifySpdcToken(tokenInput.trim())
                     onNavigateUp()

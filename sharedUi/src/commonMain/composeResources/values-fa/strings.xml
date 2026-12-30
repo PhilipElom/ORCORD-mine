@@ -18,12 +18,6 @@
     <string name="autoplay_queue_description">موسیقی‌های مشابه، انتخاب‌شده برای پخش بعدی</string>
     <string name="bit_depth">%1$d بیتی</string>
     <string name="cancel">لغو</string>
-    <string name="cast">کست (Cast)</string>
-    <string name="cast_casting">در حال کست</string>
-    <string name="cast_connecting">در حال اتصال…</string>
-    <string name="cast_row_subtitle">بلندگوهای کروم‌کست و گوگل کست</string>
-    <string name="watch_output">ساعت</string>
-    <string name="watch_output_subtitle">پخش از بلندگو یا هدفون ساعت</string>
     <string name="channel_count">%1$d کانال</string>
     <string name="choose_lyrics_provider">انتخاب منبع متن آهنگ</string>
     <string name="clear">پاک کردن</string>
@@ -316,5 +310,12 @@
     <string name="karaoke_stem_bass">باس</string>
     <string name="karaoke_stem_other">سازها</string>
     <string name="karaoke_device_too_slow">کارائوکه به یک گوشی پرقدرت نیاز دارد. این گوشی برای اجرای روان آن به اندازهٔ کافی سریع نیست.</string>
-    <string name="speed_dial">شمارهٔ سریع</string>
+    <string name="music_all">همه</string>
+    <string name="music_top_result">بهترین نتیجه</string>
+    <string name="music_songs">آهنگ‌ها</string>
+    <string name="music_videos">ویدیوها</string>
+    <string name="music_recently_added">تازه اضافه‌شده</string>
+    <string name="music_find_collection">جستجوی آلبوم یا فهرست پخش</string>
+    <string name="music_find_playlist">جستجوی فهرست پخش</string>
+    <string name="music_no_matches">نتیجه‌ای برای «%1$s» یافت نشد</string>
 </resources>

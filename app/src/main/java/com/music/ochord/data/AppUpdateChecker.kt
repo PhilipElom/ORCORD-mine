@@ -85,7 +85,7 @@ object AppUpdateChecker {
     private fun latestReleaseUrl(repo: String) = "${releasesUrl(repo)}/latest"
     /** Newest first; how far back the TV app looks for the last release that shipped it. */
     private fun recentReleasesUrl(repo: String) = "${releasesUrl(repo)}?per_page=30"
-    private const val TV_APK_PREFIX = "BitChordTV-"
+    private const val TV_APK_PREFIX = "OCHORDTV-"
 
     private val json = Json { ignoreUnknownKeys = true }
 
@@ -114,15 +114,15 @@ object AppUpdateChecker {
         val asset: UpdateAsset?,
     )
 
-    suspend fun check() = withContext(Dispatchers.IO) {
+    suspend fun check(): Result<Boolean> = withContext(Dispatchers.IO) {
         runCatching {
             val prefix = BuildConfig.UPDATE_APK_PREFIX
             val abis = Build.SUPPORTED_ABIS.toList()
             val isTv = prefix == TV_APK_PREFIX
             val candidate = newest(RELEASE_REPOS.map { repo -> candidateFrom(repo, isTv, abis, prefix) })
-                ?: return@runCatching
+                ?: error("Unable to reach GitHub releases")
             val release = candidate.release
-            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: return@runCatching
+            val url = release["html_url"]?.jsonPrimitive?.contentOrNull ?: error("Missing release URL")
             val asset = candidate.asset
             if (isNewer(candidate.version, BuildConfig.VERSION_NAME)) {
                 _available.value = UpdateInfo(
@@ -133,6 +133,10 @@ object AppUpdateChecker {
                     apkSize = asset?.size,
                     notes = release["body"]?.jsonPrimitive?.contentOrNull,
                 )
+                true
+            } else {
+                _available.value = null
+                false
             }
         }
     }
@@ -178,7 +182,7 @@ object AppUpdateChecker {
      * A release only carries the TV app when the TV app changed, so the latest
      * release says nothing about it. This takes the highest-versioned TV APK
      * among the recent releases instead, reading the version off the file's
-     * name (`BitChordTV-v1.11.apk`) rather than the release's tag, so an older
+     * name (`OCHORDTV-v1.11.apk`) rather than the release's tag, so an older
      * TV build attached to a newer release is not offered as that newer one.
      * Null when none of them has a TV APK for this device.
      */
@@ -228,14 +232,12 @@ object AppUpdateChecker {
      * One release carries the phone app and the TV app, each as a universal
      * APK plus per-ABI splits:
      *
-     *     BitChord-v1.8.apk     BitChord-v1.8_arm64-v8a.apk     ...
-     *     BitChordTV-v1.8.apk   BitChordTV-v1.8_arm64-v8a.apk   ...
+     *     OCHORD-v1.8.apk     OCHORD-v1.8_arm64-v8a.apk     ...
+     *     OCHORDTV-v1.8.apk   OCHORDTV-v1.8_arm64-v8a.apk   ...
      *
      * so this app's APKs are the ones named with its own
-     * [BuildConfig.UPDATE_APK_PREFIX] — "BitChord-" never matches a TV file,
-     * since the prefix ends at the hyphen. The universal build (no `_ABI`
-     * suffix) is taken first, as it installs anywhere; failing that, the split
-     * for this device's ABI. A release with neither leaves
+     * [BuildConfig.UPDATE_APK_PREFIX] — "OCHORD-" never matches a TV file,
+     * since the prefix ends at the hyphen. Prefer a matching ABI, then universal. A release with neither leaves
      * [UpdateInfo.apkUrl] null and the UI falls back to opening the releases
      * page.
      */
@@ -267,11 +269,18 @@ object AppUpdateChecker {
             .orEmpty()
 
         supportedAbis.forEach { abi ->
-            apks.firstOrNull { it.name.substringBeforeLast('.').endsWith("_$abi", ignoreCase = true) }
+            apks.firstOrNull {
+                val stem = it.name.dropLast(4)
+                stem.endsWith("_$abi", true) || stem.endsWith("-$abi", true)
+            }
                 ?.let { return it }
         }
         return apks.firstOrNull { asset ->
-            asset.name.substringBeforeLast('.').substringAfter(prefix).none { it == '_' }
+            // Legacy universal files contain only a version. Never infer
+            // universal from the absence of an underscore in an ABI name.
+            val stem = asset.name.drop(prefix.length).dropLast(4)
+            stem.endsWith("-universal", true) || stem.endsWith("_universal", true) ||
+                Regex("""v?[0-9]+(?:[.][0-9]+)*(?:-(?:alpha|beta|rc)[0-9]*)?""", RegexOption.IGNORE_CASE).matches(stem)
         }
     }
 

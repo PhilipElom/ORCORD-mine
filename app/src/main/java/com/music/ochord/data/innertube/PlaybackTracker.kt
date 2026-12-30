@@ -41,7 +41,7 @@ import kotlinx.coroutines.withContext
  */
 object PlaybackTracker {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
 
     /** Report watched time once this much new audio has gone by. */
     private const val REPORT_INTERVAL_SECONDS = 30L
@@ -111,6 +111,7 @@ object PlaybackTracker {
      * a pause/resume does not register a second play.
      */
     fun onPlaying(videoId: String) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) { session = null; opening = null; return }
         if (!VIDEO_ID.matches(videoId)) return
         if (Innertube.cookie == null) return
         // A downloaded track plays perfectly well with the radio off — the
@@ -149,6 +150,7 @@ object PlaybackTracker {
      * two-minute mark is reported as two minutes rather than lost.
      */
     fun onTrackChanged(positionSeconds: Long) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) { session = null; opening = null; return }
         val closing = session ?: return
         session = null
         scope.launch(TrackLog.about(closing.videoId)) {
@@ -165,6 +167,7 @@ object PlaybackTracker {
      * [REPORT_INTERVAL_SECONDS] of new audio.
      */
     fun onProgress(videoId: String, positionSeconds: Long) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) { session = null; opening = null; return }
         val current = session ?: return
         if (current.videoId != videoId) return
         if (!current.atrSent && positionSeconds >= current.tracking.atrAfterSeconds) {
@@ -198,6 +201,7 @@ object PlaybackTracker {
      * is a teardown that is about to cancel everything in sight.
      */
     fun onPlaybackFinished(positionSeconds: Long) {
+        if (com.music.ochord.data.stats.PrivateListening.active.value) { session = null; opening = null; return }
         val closing = session ?: return
         session = null
         scope.launch(TrackLog.about(closing.videoId)) {
@@ -261,6 +265,7 @@ object PlaybackTracker {
             return@withLock true
         }
         val fresh = Session(videoId, Innertube.newCpn(), tracking)
+        if (com.music.ochord.data.stats.PrivateListening.active.value) return@withLock true
         val status = Innertube.pingPlayback(tracking.playbackUrl, fresh.cpn)
         session = fresh
         _registeredPlays.value++
@@ -275,6 +280,7 @@ object PlaybackTracker {
         if (!final && positionSeconds <= target.reportedSeconds) return
         target.flushingTo = maxOf(target.flushingTo, positionSeconds)
         lock.withLock {
+            if (com.music.ochord.data.stats.PrivateListening.active.value) return
             val status = Innertube.pingWatchtime(url, target.cpn, positionSeconds, final)
             target.reportedSeconds = maxOf(target.reportedSeconds, positionSeconds)
             TrackLog.d(

@@ -49,7 +49,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 object MusicOnlyPlayback {
 
-    private const val TAG = "BitChord"
+    private const val TAG = "OCHORD"
 
     /** How long a row waits for its audio version before playing the original music video. */
     const val ANSWER_TIMEOUT_MS = 15_000L
@@ -97,7 +97,7 @@ object MusicOnlyPlayback {
 
     /** Whether this playback URI is a music video still owed its answer. */
     fun holds(uri: Uri): Boolean {
-        if (uri.scheme != "bitchord" || uri.authority != "watch") return false
+        if (uri.scheme != "ochord" || uri.authority != "watch") return false
         // `m` marks a video row, and a row reverted by hand is that exact upload.
         if (uri.getQueryParameter("m") != "1") return false
         if (uri.getQueryParameter(DIRECT_YOUTUBE_PARAMETER) == "1") return false

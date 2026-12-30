@@ -1,5 +1,7 @@
 package com.music.ochord.data.stats
 
+import com.music.ochord.data.backup.matchesProfile
+
 import android.content.Context
 import android.util.Log
 import com.music.ochord.data.model.Song
@@ -50,15 +52,42 @@ import java.util.Locale
  * question. Days are still counted, as a total per day inside the bucket, which
  * is enough for "your biggest day" without a file per day to get there.
  *
- * ## Nothing leaves the device
- *
- * There is no upload, no account and no id. [Backup] can write the whole thing
- * out as JSON because the user asked it to, and that is the only way any of this
- * goes anywhere.
+ * Optional Drive sync is managed by DriveBackup.
  */
 object ListeningStats {
 
-    private lateinit var directory: File
+    @Volatile private lateinit var directory: File
+    @Volatile var owner: String = ""
+        private set
+    private lateinit var app: Context
+    private fun accountDirectory(email: String): File {
+        val prefs = app.getSharedPreferences("replay_owner", 0)
+        val first = prefs.getString("first", null)
+        if (first == null && email.isNotEmpty()) prefs.edit().putString("first", email).apply()
+        if (first == email || first == null) return File(app.filesDir, DIRECTORY)
+        return File(app.filesDir, "listening-" + java.util.UUID.nameUUIDFromBytes(email.toByteArray()))
+    }
+    fun selectAccount(email: String) {
+        val normalized = email.trim().lowercase(Locale.ROOT)
+        if (!ready || owner == normalized) return
+        synchronized(lock) {
+            flush()
+            owner = normalized
+            directory = accountDirectory(owner)
+            open = null
+            cached = null
+            version++
+        }
+    }
+    internal fun requireDriveOwner(expected: String) {
+        val link = com.music.ochord.data.backup.DriveBackup.settings.value
+        check(expected.equals(link.account, true) && link.matchesProfile(owner)) {
+            "Switch to the OCHORD profile linked to Drive or reconnect backup."
+        }
+    }
+    private fun includePeers() = owner.isEmpty() && com.music.ochord.data.backup.DriveBackup.settings.value.account == null ||
+        com.music.ochord.data.backup.DriveBackup.settings.value.matchesProfile(owner)
+    private fun peerBuckets(key: String) = if (includePeers()) PeerListening.buckets(key) else emptyList()
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -90,6 +119,18 @@ object ListeningStats {
      */
     private val writer = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val writeLock = Mutex()
+    private var latestWrite: kotlinx.coroutines.Job? = null
+    private val queued = java.util.concurrent.ConcurrentHashMap<File, StoredBucket>()
+    private fun enqueue(key: String, snapshot: StoredBucket, folder: File) {
+        val file = File(folder, key + ".json")
+        queued[file] = snapshot
+        val last = latestWrite
+        latestWrite = writer.launch {
+            last?.join()
+            write(key, snapshot, folder)
+            queued.computeIfPresent(file) { _, current -> if (current === snapshot) null else current }
+        }
+    }
 
     /**
      * Bumped by every completed write and every import, so [summary] can tell
@@ -110,7 +151,10 @@ object ListeningStats {
     )
 
     fun init(context: Context) {
-        directory = File(context.filesDir, DIRECTORY)
+        app = context.applicationContext
+        val session = com.music.ochord.auth.AuthStore(context).activeSession
+        owner = replayOwner(session?.email,session?.accountId)
+        directory = accountDirectory(owner)
         // Other devices' months, added in by [summary]; see PeerListening.
         PeerListening.init(context)
         // Opening a month means reading and parsing it, and the first thing to
@@ -254,22 +298,21 @@ object ListeningStats {
      * than re-serialising a month every time a track ticks over.
      */
     fun flush() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) } }
+        synchronized(lock) { pending()?.let { (key, snapshot, folder) -> enqueue(key, snapshot, folder) } }
     }
 
-    /** As [flush], for a caller that is about to read back what it wrote. */
     private suspend fun flushAndAwait() {
-        pending()?.let { (key, snapshot) -> writer.launch { write(key, snapshot) }.join() }
+        synchronized(lock) { flush(); latestWrite }?.join()
     }
 
     /** The open month as bytes-to-be, or null when nothing has changed. */
-    private fun pending(): Pair<String, StoredBucket>? {
+    private fun pending(): Triple<String, StoredBucket, File>? {
         if (!ready) return null
         return synchronized(lock) {
             if (!dirty) return null
             val bucket = open ?: return null
             dirty = false
-            bucket.key to bucket.snapshot()
+            Triple(bucket.key, bucket.snapshot(), directory)
         }
     }
 
@@ -285,17 +328,13 @@ object ListeningStats {
      * Written aside and renamed, so a kill mid-write leaves the previous
      * month rather than a truncated one.
      */
-    private suspend fun write(key: String, snapshot: StoredBucket) = writeLock.withLock {
+    private suspend fun write(key: String, snapshot: StoredBucket, directory: File) = writeLock.withLock {
         runCatching {
             directory.mkdirs()
             val file = File(directory, "$key.json")
             val temporary = File(directory, "$key.json.tmp")
             temporary.writeText(json.encodeToString(StoredBucket.serializer(), snapshot))
-            if (!temporary.renameTo(file)) {
-                // renameTo will not replace on some filesystems; the delete is
-                // the only thing standing between that and a .tmp per flush.
-                if (file.delete() && temporary.renameTo(file)) Unit else temporary.delete()
-            }
+            check(temporary.renameTo(file)) { "Could not replace Replay month" }
             version++
         }.onFailure { Log.w(TAG, "Could not write listening bucket $key", it) }
     }
@@ -308,7 +347,8 @@ object ListeningStats {
         // has to reach disk before it is dropped on the floor.
         open?.let { previous ->
             val stale = previous.snapshot()
-            writer.launch { write(previous.key, stale) }
+            val folder = directory
+            enqueue(previous.key, stale, folder)
         }
         val loaded = read(key) ?: StoredBucket(month = key)
         return OpenBucket.of(key, loaded).also {
@@ -329,6 +369,7 @@ object ListeningStats {
     suspend fun summary(period: ReplayPeriod): ReplaySummary = withContext(Dispatchers.IO) {
         flushAndAwait()
         val today = LocalDate.now()
+        val readVersion = version
         val facts = ArtistFacts.revision.value
         // Every input to the merge, so the cache cannot be stale: which months
         // are on disk and what is in them ([version]), what is known about the
@@ -347,7 +388,7 @@ object ListeningStats {
         // entries fold into one row (a local file, say), the id that survives
         // is one this phone can open.
         fun monthBuckets(month: YearMonth): List<StoredBucket> =
-            listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
+            listOfNotNull(read(month.toString())) + peerBuckets(month.toString())
         when {
             period.needsDayFilter() -> {
                 // Week may span two months: read both, filter by day.
@@ -364,7 +405,7 @@ object ListeningStats {
             }
         }
         merged.toSummary(period, today).also {
-            cached = Cached(period, version, facts, today, it)
+            if (version == readVersion) cached = Cached(period, readVersion, facts, today, it)
         }
     }
 
@@ -431,7 +472,7 @@ object ListeningStats {
 
     /** This device's copy of [month], then every other device's. See [summary]. */
     private fun bucketsOf(month: YearMonth): List<StoredBucket> =
-        listOfNotNull(read(month.toString())) + PeerListening.buckets(month.toString())
+        listOfNotNull(read(month.toString())) + peerBuckets(month.toString())
 
     /** Every month with a file, oldest first. */
     fun months(): List<YearMonth> {
@@ -448,7 +489,7 @@ object ListeningStats {
      * oldest first: what the Replay reads, where [months] is what this device
      * owns and uploads.
      */
-    fun allMonths(): List<YearMonth> = (months() + PeerListening.months()).distinct().sorted()
+    fun allMonths(): List<YearMonth> = (months() + (if (includePeers()) PeerListening.months() else emptySet())).distinct().sorted()
 
     /**
      * Another device's months have been downloaded or dropped: the summary
@@ -465,8 +506,9 @@ object ListeningStats {
     /** Bumped by [peersChanged], for a page that should redraw when it does. */
     val peerRevision: StateFlow<Int> = _peerRevision.asStateFlow()
 
-    private fun read(key: String): StoredBucket? {
+    private fun read(key: String, directory: File = this.directory): StoredBucket? {
         val file = File(directory, "$key.json")
+        queued[file]?.let { return it }
         if (!file.exists()) return null
         return runCatching { json.decodeFromString(StoredBucket.serializer(), file.readText()) }
             .onFailure { Log.w(TAG, "Discarding unreadable listening bucket $key", it) }
@@ -476,7 +518,7 @@ object ListeningStats {
     // ── Housekeeping ────────────────────────────────────────────────────────
 
     /**
-     * Keeps the folder to [KEEP_MONTHS] and each bucket to its entry caps.
+     * Keeps each bucket to its entry caps.
      *
      * Both are the same bet: what survives is what was actually listened to, so
      * eviction is by time played rather than by recency. A track heard once in
@@ -484,12 +526,6 @@ object ListeningStats {
      * appear on any page this data exists to draw.
      */
     private fun prune() {
-        val existing = months()
-        if (existing.size > KEEP_MONTHS) {
-            existing.take(existing.size - KEEP_MONTHS).forEach {
-                File(directory, "$it.json").delete()
-            }
-        }
         val bucket = open ?: return
         bucket.tracks.trimTo(MAX_TRACKS) { it.ms }
         bucket.artists.trimTo(MAX_NAMES) { it.ms }
@@ -532,10 +568,16 @@ object ListeningStats {
     // ── Backup ──────────────────────────────────────────────────────────────
 
     /** Every bucket, for [Backup]. */
-    suspend fun exportAll(): List<StoredBucket> {
+    suspend fun exportAll(expected: String? = null): List<StoredBucket> {
         if (!ready) return emptyList()
         flushAndAwait()
-        return months().mapNotNull { read(it.toString()) }
+        val folder = directory
+        if (expected != null) requireDriveOwner(expected)
+        return months().mapNotNull {
+            check(directory == folder)
+            val bucket = read(it.toString(), folder)
+            if (expected != null) checkNotNull(bucket) else bucket
+        }
     }
 
     /**
@@ -545,9 +587,10 @@ object ListeningStats {
      * onto a new device, and two copies of the same month added together would
      * silently double every number on the page with no way to tell afterwards.
      */
-    fun importAll(buckets: List<StoredBucket>) {
+    fun importAll(buckets: List<StoredBucket>, expected: String? = null) {
         if (!ready) return
         synchronized(lock) {
+            if (expected != null) requireDriveOwner(expected)
             open = null
             dirty = false
             directory.listFiles()?.forEach { it.delete() }
@@ -965,14 +1008,14 @@ object ListeningStats {
         RegexOption.IGNORE_CASE,
     )
 
-    private const val TAG = "BitChordListening"
+    private const val TAG = "OchordListening"
     private const val DIRECTORY = "listening"
 
     /** How far down the artist chart a page opening will send lookups for. */
     private const val ARTISTS_TO_RESOLVE = 15
 
     /** Three years, which is longer than "all time" means to most people. */
-    private const val KEEP_MONTHS = 36
+    
 
     /**
      * Per-month caps. Generous enough that nobody reaches them by listening,

@@ -1,5 +1,7 @@
 package com.music.ochord.ui.player
 
+import com.music.ochord.ui.components.ochordButtonFace
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -255,11 +257,14 @@ private fun OffsetButton(
         enabled = enabled,
         modifier = Modifier.semantics { this.contentDescription = contentDescription },
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White.copy(alpha = if (enabled) 0.85f else 0.25f),
-        )
+        Box(Modifier.size(36.dp).ochordButtonFace(Color.White.copy(alpha = .12f), Color.White),
+            contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White.copy(alpha = if (enabled) 0.85f else 0.25f),
+            )
+        }
     }
 }
 
