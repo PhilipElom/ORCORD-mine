@@ -1,661 +1,233 @@
 <!doctype html>
-<html lang="en" data-theme="dark" data-accent="red">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#070709">
-  <title>OCHORD — Hi-Res Lossless Android Music Player (Phone &amp; Tablet)</title>
-  <meta name="description" content="OCHORD is a free, open-source Hi-Res Lossless Android music player for phones and tablets with Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, Tablet Mode, and up to 144 Hz smoothness.">
-  <link rel="canonical" href="https://moaajib.github.io/OCHORD/">
-  <meta property="og:title" content="OCHORD v1.1 — Hi-Res Lossless Android Music Player">
-  <meta property="og:description" content="Apple Music–inspired Android phone &amp; tablet player featuring Hi-Res Lossless audio, Dolby Atmos, Bit-Perfect USB DAC, sticky Top Nav Pill, Frosted Sidebar, 19 languages (incl. RTL), and 21 app icons.">
-  <meta property="og:type" content="website">
-  <meta property="og:url" content="https://moaajib.github.io/OCHORD/">
-  <meta property="og:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
-  <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:image" content="https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg">
-  <link rel="icon" type="image/png" href="assets/ochord-logo.png">
-  <link rel="preload" as="image" href="mockups/ochord-v1.1-hero.webp" type="image/webp">
-  <link rel="stylesheet" href="style.css">
-  <script src="app.js" defer></script>
-  <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "SoftwareApplication",
-    "name": "OCHORD",
-    "alternateName": "OCHORD Music Player",
-    "applicationCategory": "MusicApplication",
-    "operatingSystem": "Android 8.0+",
-    "softwareVersion": "1.1",
-    "url": "https://moaajib.github.io/OCHORD/",
-    "downloadUrl": "https://github.com/moaajib/OCHORD/releases/latest",
-    "image": "https://moaajib.github.io/OCHORD/mockups/ochord-v1.1-banner.jpg",
-    "license": "https://github.com/moaajib/OCHORD/blob/main/LICENSE",
-    "description": "Free, open-source Hi-Res Lossless Android phone and tablet music player featuring Dolby Atmos, Bit-Perfect USB DAC output, synced offline lyrics, Liquid Glass UI, and Apple Music–inspired Tablet Mode.",
-    "offers": {
-      "@type": "Offer",
-      "price": "0",
-      "priceCurrency": "USD"
-    },
-    "author": {
-      "@type": "Person",
-      "name": "Mohammad Aajib",
-      "url": "https://github.com/moaajib"
-    },
-    "sameAs": [
-      "https://github.com/moaajib/OCHORD",
-      "https://discord.gg/gCgmFUJWJ5"
-    ]
-  }
-  </script>
-</head>
-<body id="top">
-  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="symbols">
-    <symbol id="ico-down" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></symbol>
-    <symbol id="ico-ext" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
-    <symbol id="ico-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
-    <symbol id="ico-android" viewBox="0 0 24 24"><path d="m6.5 4.5 2.2 3.8M17.5 4.5l-2.2 3.8"/><path stroke="none" fill="currentColor" fill-rule="evenodd" d="M2 18a10 10 0 0 1 20 0Zm5-4.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0Zm8 0a1 1 0 1 0 2 0 1 1 0 1 0-2 0Z"/></symbol>
-    <symbol id="ico-github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .7a11.5 11.5 0 0 0-3.64 22.41c.58.11.79-.25.79-.56v-2.14c-3.21.7-3.89-1.36-3.89-1.36-.52-1.33-1.28-1.68-1.28-1.68-1.04-.72.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.73-1.55-2.56-.29-5.25-1.28-5.25-5.7 0-1.26.45-2.29 1.18-3.1-.12-.29-.51-1.46.12-3.05 0 0 .97-.31 3.16 1.18a11 11 0 0 1 5.76 0c2.2-1.49 3.16-1.18 3.16-1.18.63 1.59.24 2.76.12 3.05.74.81 1.18 1.84 1.18 3.1 0 4.43-2.7 5.4-5.26 5.69.42.36.78 1.06.78 2.14v3.15c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .7"/></symbol>
-    <symbol id="ico-lossless" viewBox="0 0 24 24"><path d="M3 12h2l2-5 3 10 3-12 3 9 2-4 1 2h2"/></symbol>
-    <symbol id="ico-dolby" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 6h4.2a6 6 0 0 1 0 12H2V6Zm20 0h-4.2a6 6 0 0 0 0 12H22V6Z"/></symbol>
-    <symbol id="ico-cloud" viewBox="0 0 24 24"><path d="M7 18a4 4 0 0 1-.8-7.9A5.5 5.5 0 0 1 16.9 9a4.5 4.5 0 0 1 .6 9Z"/></symbol>
-    <symbol id="ico-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/><path d="M19 3v4M17 5h4"/></symbol>
-    <symbol id="ico-usb" viewBox="0 0 24 24"><circle cx="12" cy="18" r="2"/><path d="M12 16V4m0 0-3 3m3-3 3 3M7 9v2a2 2 0 0 0 2 2h3m5-3v1a2 2 0 0 1-2 2h-3"/></symbol>
-    <symbol id="ico-star" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="m12 2.8 2.85 5.77 6.37.93-4.61 4.49 1.09 6.34L12 17.34l-5.7 2.99 1.09-6.34-4.61-4.49 6.37-.93Z"/></symbol>
-    <symbol id="ico-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.8v14.4L19.5 12Z"/></symbol>
-    <symbol id="ico-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.5h4v15h-4zm7 0h4v15h-4z"/></symbol>
-    <symbol id="ico-prev" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19 5v14l-9-7zm-10 0v14l-8-7z"/></symbol>
-    <symbol id="ico-next" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M5 5v14l9-7zm10 0v14l8-7z"/></symbol>
-    <symbol id="ico-shuffle" viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></symbol>
-    <symbol id="ico-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-    <symbol id="ico-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M2 12h2m16 0h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
-    <symbol id="ico-moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z"/></symbol>
-    <symbol id="ico-dice" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="4"/><circle cx="9" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="9" r="1.2" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="9" cy="15" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="15" r="1.2" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="ico-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></symbol>
-    <symbol id="ico-home" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 3.2 3 10.5h2.2V20h5.2v-5.5h3.2V20h5.2v-9.5H21Z"/></symbol>
-    <symbol id="ico-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="13" y="4" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="4" y="13" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/><rect x="13" y="13" width="7" height="7" rx="1.8" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="ico-radio" viewBox="0 0 24 24"><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/><path d="M8.5 8.5a5 5 0 0 0 0 7m7-7a5 5 0 0 1 0 7M5.5 5.5a9.2 9.2 0 0 0 0 13m13-13a9.2 9.2 0 0 1 0 13"/></symbol>
-    <symbol id="ico-library" viewBox="0 0 24 24"><rect x="5" y="9" width="14" height="11" rx="2" fill="currentColor" stroke="none"/><path d="M7.5 6.5h9M9 4h6"/></symbol>
-    <symbol id="ico-lyrics" viewBox="0 0 24 24"><path d="M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><path d="M8 10.5h8M8 14h5"/></symbol>
-    <symbol id="ico-queue" viewBox="0 0 24 24"><path d="M4 7h11M4 12h11M4 17h7m5-4 4 3-4 3Z"/></symbol>
-    <symbol id="ico-output" viewBox="0 0 24 24"><path d="M6 17a9 9 0 0 1 12 0M9 14a5 5 0 0 1 6 0"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="ico-folder" viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5Z"/></symbol>
-    <symbol id="ico-import" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 17v2a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-2"/></symbol>
-    <symbol id="ico-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1.5a2 2 0 0 0 1.4-3.4c-.9-.9-.3-2.6 1-2.6h2.1A3 3 0 0 0 21 12a9 9 0 0 0-9-9Z"/><circle cx="8" cy="11" r="1.2" fill="currentColor" stroke="none"/><circle cx="10.5" cy="7.5" r="1.2" fill="currentColor" stroke="none"/><circle cx="15" cy="8" r="1.2" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="ico-heart" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 20.6c-.4 0-.8-.1-1.1-.4C6.5 16.4 3 13.3 3 9.2A4.9 4.9 0 0 1 7.9 4.3c1.6 0 3.1.8 4.1 2a5.2 5.2 0 0 1 4.1-2A4.9 4.9 0 0 1 21 9.2c0 4.1-3.5 7.2-7.9 11-.3.3-.7.4-1.1.4Z"/></symbol>
-    <symbol id="ico-discord" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02ZM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12Zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12Z"/></symbol>
-    <symbol id="ico-coffee" viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V8Zm3-5v2m4-2v2m4-2v2"/></symbol>
-  </svg>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta property="og:image" content="https://moaajib.github.io/OCHORD/launch.png"><title>OCHORD 2.0 • Music for Android</title><meta name="description" content="Explore the OCHORD Android player, from high-resolution lossless listening to synced lyrics and a split tablet queue."><link rel="icon" href="crimson.png">
+<style>*{box-sizing:border-box}html{--bg:#fffafa;--ink:#1a1014;--soft:#f5ecef;--red:#cf0037;--line:#81707833;scroll-behavior:smooth;scroll-padding-top:80px;background:var(--bg);color:var(--ink);font:16px 'Segoe UI',Arial,sans-serif}html.dark{--bg:#050505;--ink:#faf7f8;--soft:#191719;--red:#ff4264;color-scheme:dark}
+body,h1,h2,h3,p,dd{margin:0}button,a{cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-decoration:none;padding:0;transition:transform .25s,background-color .25s,opacity .25s}button:hover,.pill:hover,.get:hover,.community a:hover{transform:translateY(-3px)}button:active,a:active{transform:scale(.96)}a:hover{color:var(--red)}:focus-visible{outline:3px solid #648cff;outline-offset:4px}
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(24px)}
+.bar,.brand,nav,.actions,.community,.choices,.song,.track,.pager,#dots,footer,.pill,.get,#picks,dialog .row{display:flex;align-items:center;gap:12px}
+.bar{position:relative;width:94%;max-width:1520px;margin:auto;height:62px;font-size:14px;font-weight:600}
+.brand{margin-right:auto;font:800 20px Arial;letter-spacing:-1px;gap:8px}.brand img{width:32px;height:32px;object-fit:contain;border-radius:9px;background:transparent}
+nav{gap:28px;margin-right:12px}#theme,#menu,#auto,#play{width:38px;height:38px;border-radius:50%;display:grid;place-items:center}#theme:hover,#menu:hover,#auto{background:var(--soft)}
+svg{width:20px;height:20px}.get,.pill,.choices button,.community a{display:inline-flex;justify-content:center;align-items:center;border-radius:40px;padding:12px 20px;font-weight:600;font-size:14px;background:var(--soft)}
+.get,.get:hover,.primary,.primary:hover,#links a:first-child{background:var(--red);color:white}.get{padding:9px 19px}
+#pop{position:absolute;right:0;top:58px;background:var(--bg);border:1px solid var(--line);box-shadow:0 16px 70px #17030922;border-radius:24px;padding:20px;width:min(350px,94vw);text-align:center}#pop .community{margin-bottom:16px}.mobileNav{display:none}
+main{text-align:center;overflow:clip}section{margin:0 auto clamp(95px,12vw,190px)}.wrap{width:min(87%,1140px)}.hero{padding-top:clamp(50px,5vw,92px)}
+h1,h2,h3{font-family:Arial,sans-serif;letter-spacing:-.068em;line-height:1.01;text-wrap:balance}h1{font-size:clamp(56px,7.8vw,118px)}em{font-style:normal;color:var(--red)}h2{font-size:clamp(43px,5.8vw,84px)}h3{font-size:clamp(26px,2.6vw,42px)}
+p{font-size:clamp(18px,1.65vw,25px);line-height:1.36;letter-spacing:-.028em;opacity:.8;margin:22px auto 0;max-width:580px;text-wrap:pretty}
+.hero p{width:90%;max-width:600px}.actions,.choices,footer,.community,.pager{justify-content:center;flex-wrap:wrap}.actions{margin:30px auto 18px}.actions .pill{font-size:16px;padding:0 26px;height:54px}.discord{border:1px solid var(--line)}.discord svg{color:#6165fb}.discord:hover{background:#504ae0;color:white}.discord:hover svg{color:white}small{display:block;opacity:.68;font-size:14px}
+.devices{width:min(90%,940px);margin:62px auto 24px;display:flex;align-items:center;justify-content:space-between}
+.hardware{display:block;position:relative;container-type:inline-size;background:linear-gradient(125deg,#282527,#efeff4 9%,#777 20%,#ddd 43%,#555 63%,#eee 90%,#333);box-shadow:0 0 0 1px #7778,0 12px 24px -14px #18081455;flex:none}
+.phone{width:30%;aspect-ratio:1/2.145;border-radius:14%/6.53%}.glass{position:absolute;inset:1.4% 3%;overflow:hidden;border-radius:12%/5.6%;box-shadow:0 0 0 2.25cqw #080809;background:#000}.glass img{width:100%;height:100%;object-fit:cover}.phone:after{content:"";position:absolute;top:2%;left:48%;width:4%;aspect-ratio:1;border-radius:50%;background:#06060a;box-shadow:inset 0 0 0 1px #ffffff28}
+.front{width:36%}.pager{gap:6px}#dots{gap:0}#dots button{padding:15px 6px}#dots button:before{content:"";display:block;background:currentColor;opacity:.26;width:7px;height:7px;border-radius:9px;transition:width .4s}#dots [aria-pressed=true]:before{width:34px;opacity:1;background:var(--red)}
+.panel{width:min(94%,1420px);padding:clamp(36px,5.6vw,88px);border-radius:clamp(26px,3.3vw,54px);color:white}.split,.twins,.grid{display:grid;grid-template-columns:1fr 1fr;gap:6%;text-align:left;align-items:center}.split>*{min-width:0}.split p{margin-left:0;opacity:.93}
+#albums{transition:background-color .55s,color .5s;background:#bc1032}#albums .phone{justify-self:center;width:min(76%,340px)}strong{display:block;margin:42px 0 16px}#picks button,#rows button{overflow:hidden;border-radius:12%;aspect-ratio:1;background-size:100% auto;background-position:top center;width:min(19%,92px)}#picks [aria-pressed=true]{outline:3px solid currentColor;outline-offset:4px}#selection{margin-top:16px;opacity:1}
+#rows{margin-top:58px;mask-image:linear-gradient(90deg,transparent,#000 10% 90%,transparent);overflow:hidden}#rows div{display:flex;gap:14px;width:max-content;animation:flow 65s linear infinite}#rows div+div{margin-top:14px;animation-direction:reverse}#rows button{width:clamp(115px,13vw,220px);border-radius:7%;transition:scale .3s}#rows button:hover{scale:.94}#rows:hover div,#rows:focus-within div{animation-play-state:paused}@keyframes flow{to{transform:translateX(calc(-50% - 7px))}}
+#lyrics{background:radial-gradient(ellipse at top right,#c51a3b,#460919 87%);grid-template-columns:36% 58%}#lyrics h2{font-size:clamp(42px,4.5vw,68px)}.choices{gap:7px;margin:26px 0}.split .choices,.twins .choices{justify-content:flex-start}.panel button:is(.pill,#play),.panel .choices button{background:#ffffff20}.panel .choices [aria-pressed=true]{background:white;color:#230912}.choices button{padding:11px 16px}
+.song img{width:52px;height:52px;object-fit:cover;object-position:top;border-radius:9px}.song{font-weight:700}.song small{font-weight:400;margin-top:3px}#play{margin-left:auto}#words{height:385px;overflow:hidden;position:relative;mask-image:linear-gradient(transparent,black 22% 76%,transparent)}#verse{position:absolute;top:50%;width:100%;transition:transform .8s cubic-bezier(.2,.8,.2,1)}#verse button{display:block;text-align:left;width:100%;font:bold clamp(28px,3.3vw,52px)/1.16 Arial;letter-spacing:-.05em;opacity:.22;padding:18px 2px;filter:blur(2px);transition:opacity .5s,filter .5s}#verse .active,#verse button:hover{opacity:1;filter:none}#verse span{display:inline-block}#verse .active span{background:linear-gradient(90deg,white calc(var(--fill) - 7%),#fff6 calc(var(--fill) + 7%));background-clip:text;color:transparent}#verse b{display:block;font:500 19px/1.5 'Segoe UI',sans-serif;letter-spacing:0;margin-top:10px}#verse .sing{animation:sing var(--word) ease-in-out}#verse.paused .sing{animation-play-state:paused}@keyframes sing{45%{transform:translateY(-.105em) scale(1.02);text-shadow:0 0 .35em #fff9}}#seek{width:100%;accent-color:white}
 
-  <!-- Dial-inspired interactive rounded-square ambient grid + subtle Apple-style glow -->
-  <div class="atmosphere" aria-hidden="true">
-    <canvas id="matrix"></canvas>
-    <div class="mesh mesh-a"></div>
-    <div class="mesh mesh-b"></div>
-  </div>
+.twins,.grid{gap:20px;align-items:stretch;margin-top:54px}.twins article{padding:clamp(24px,3vw,46px);background:var(--soft);border-radius:32px;overflow:hidden}.twins p,.grid p,dd,dt,summary{font-size:17px;line-height:1.48;margin-top:12px}.twins .pill,.twins .choices button{background:var(--bg)}.twins .choices [aria-pressed=true],#animateArt,#story,.panel#replay .choices [aria-pressed=true]{background:var(--ink);color:var(--bg)}#animateArt{margin:22px 0}.loop{width:55%;margin:6px auto -49%}
+.halo{position:absolute;inset:0 0 43%;background:conic-gradient(transparent,#305aff,transparent,#d21b68,transparent);mask-image:radial-gradient(transparent 10%,black 40%,transparent 70%);mix-blend-mode:screen;animation:orbit 8s linear infinite}@keyframes orbit{to{transform:rotate(360deg)}}.still .halo{animation-play-state:paused}
+#mix{display:block;position:relative;width:100%;height:280px;border-radius:24px;margin-top:22px;background:linear-gradient(110deg,#be789f,#133f70);background-size:200%}#mix img{position:absolute;top:8%;left:50%;transform:translateX(-50%);width:min(80%,180px);aspect-ratio:1;object-fit:cover;object-position:top;border-radius:14px}#mix span{position:absolute;bottom:9%;left:0;width:100%;color:white}
+.pair{position:relative;margin:64px auto 0;width:96%}.tablet{width:86%;margin-left:auto;aspect-ratio:1.4;border-radius:4%/5.6%}.tablet .glass{inset:2.6% 1.85%;border-radius:2.5%/3.5%;box-shadow:0 0 0 1.45cqw #090909}.pair .phone{position:absolute;bottom:-4%;width:23%}
+#sound{background:#054a40}#sound .split{min-height:285px}#bars{display:flex;align-items:center;gap:1%;height:200px}#bars i{flex:1;background:#99ffda;border-radius:6px;transition:height .5s;animation:beat 1.9s infinite alternate}@keyframes beat{to{transform:scaleY(.56)}}
+.grid{grid-template-columns:repeat(4,1fr)}.grid .phone{width:100%}.grid h3{margin-top:24px;font-size:25px}
+#replay{color:#0e203a;background:#cfdef8}#replay .choices button{background:#ffffff80}.prints{position:relative}.report{width:46%;transform:rotate(-5deg)}#print{position:absolute;width:54%;right:1%;bottom:0;transform:rotate(5deg)}#print img{width:100%;border-radius:6%;box-shadow:0 15px 34px #10295838}
+#why article{background:none;padding:1.5%}dt,details{border-top:1px solid var(--line);padding:16px 0}dt,summary{font-weight:600}dd{opacity:.75;margin:0}summary{cursor:pointer;margin:0}#why h3{margin-bottom:24px}#download{width:92%}
+footer{padding:44px 4%;font-size:14px;gap:22px;border-top:1px solid var(--line)}.community{width:100%;gap:8px}.community a{height:42px;gap:7px;padding:0;width:42px}.community a:nth-child(n+4){width:158px}.community a:hover{background:var(--ink);color:var(--bg)}#pop .community a:nth-child(n+4){width:140px;font-size:13px}
+dialog{padding:16px;border:0;background:#131316;color:white;border-radius:20px}dialog::backdrop{background:#000b;backdrop-filter:blur(16px)}dialog img{display:block;max-height:76dvh;max-width:84vw;margin:auto}dialog .row{margin-top:15px;justify-content:space-around;font-size:14px}
+@media(max-width:900px){nav{display:none}.mobileNav{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:10px 0 22px}.panel{padding:5%}.grid{grid-template-columns:1fr 1fr;gap:36px 6%}.grid .phone{width:90%}.twins{gap:13px}#picks{gap:8px}.bar{gap:6px}.split h2{font-size:42px}}
+@media(max-width:700px){.split,.twins,#lyrics{grid-template-columns:100%;gap:32px}.panel{padding:35px 6%}.wrap{width:90%}.hero h1{font-size:12vw}.actions{gap:8px}.actions .pill{padding:0 14px;height:48px;font-size:14px;gap:6px}.devices{width:97%;margin-top:40px}.pager{margin-top:-6px}#albums .phone{width:min(66%,260px)}#picks button{width:20%}strong{margin-top:24px}#rows{margin-top:30px}#words{height:305px}.choices button{padding:10px 13px;font-size:13px}#languages{margin-bottom:0}.grid h3{font-size:21px}.grid p{font-size:15px}.prints{width:95%;margin:auto}#bars{height:115px}#sound small{margin-top:28px}#sound .split{min-height:0}#sound{text-align:left}#formats{justify-content:flex-start}.pair{margin-top:36px}.brand{font-size:17px;gap:5px}.brand img{width:27px;height:27px}.get{padding:9px 13px}.bar{gap:2px}.wall p{width:90%}.twins{margin-top:32px}#why{gap:44px}footer{gap:15px}.community a:nth-child(n+4){width:142px;font-size:13px}}
+@media(max-width:375px){.actions{flex-direction:column}.actions .pill{width:230px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}#rows div,#bars i,#verse .sing{animation:none}#rows{overflow:auto;mask-image:none}}
 
-  <header class="site-header">
-    <div class="wrap header-inner">
-      <a class="brand" href="#top" aria-label="OCHORD home">
-        <img src="assets/ochord-logo.png" alt="">
-        <span>OCHORD</span>
-      </a>
-      <button class="nav-toggle" aria-label="Toggle menu" aria-expanded="false" aria-controls="main-nav">
-        <span></span><span></span>
-      </button>
-      <nav id="main-nav" aria-label="Main">
-        <a href="#showcase">Mockups</a>
-        <a href="#features">Features</a>
-        <a href="#audio">Audio &amp; Defaults</a>
-        <a href="#icons">App Icons</a>
-        <a href="#faq">FAQ</a>
-        <a href="https://github.com/moaajib/OCHORD/releases" target="_blank" rel="noopener">Releases <svg><use href="#ico-ext"/></svg></a>
-      </nav>
-      <div class="header-actions">
-        <button class="icon-btn" id="theme-btn" type="button" aria-label="Switch theme (Dark / AMOLED / Light)" title="Theme: Dark">
-          <svg id="theme-icon"><use href="#ico-moon"/></svg>
-        </button>
-        <button class="icon-btn" id="motion-btn" type="button" aria-label="Pause background animation" title="Pause background animation">
-          <svg viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></svg>
-        </button>
-        <a class="btn btn-small btn-discord" href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener" aria-label="Join OCHORD Discord" title="Join OCHORD Discord">
-          <svg><use href="#ico-discord"/></svg><span class="donate-label">Discord</span>
-        </a>
-        <a class="btn btn-small btn-coffee" href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener" aria-label="Buy Me a Coffee" title="Buy Me a Coffee">
-          <svg><use href="#ico-coffee"/></svg><span class="donate-label">Coffee</span>
-        </a>
-        <a class="btn btn-small btn-donate" href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener" aria-label="Donate to Aajib's Camera Fund" title="Support Aajib's Camera Fund on Razorpay">
-          <svg><use href="#ico-heart"/></svg><span class="donate-label">Fund</span>
-        </a>
-        <a class="btn btn-small btn-glass" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
-          <svg><use href="#ico-down"/></svg>Download
-        </a>
-      </div>
-    </div>
-  </header>
+#builds{background:var(--bg);color:var(--ink);width:min(92%,490px);padding:clamp(20px,4vw,34px);border-radius:30px}
+#dismiss{position:absolute;right:19px;top:18px;background:var(--soft);border-radius:50%;width:34px;height:34px;font-size:22px}#version{margin:5px 0 22px;color:var(--red);font-size:14px}#builds p{font-size:16px;margin-top:12px}#buildList{margin:22px 0;display:grid;gap:9px}#buildList a{display:block;position:relative;background:var(--soft);border-radius:17px;padding:14px 40px 14px 17px}#buildList a:first-child{background:var(--red);color:white}#buildList a:after{content:'↓';position:absolute;right:18px;top:25%;font-size:22px}#buildList small{margin-top:3px;opacity:.9}#buildList a:hover{transform:translateX(3px)}#builds>a{display:block;text-align:center;font-size:14px}html:has(dialog[open]){overflow:hidden}
+.foot{display:grid;width:min(100%,1140px);grid-template-columns:1.3fr 1fr 1fr 325px;gap:26px}
+.foot>div{display:flex;flex-direction:column;gap:13px;align-items:flex-start}.foot .community{justify-content:flex-start}.foot .community a:nth-child(3){margin-right:95px}
+@media(max-width:930px){.foot{grid-template-columns:1fr 1fr}.foot>div:first-child,.foot>div:last-child{grid-column:1/-1}.foot .community{max-width:330px}.foot .community a:nth-child(n+4){width:calc(50% - 4px);font-size:13px}}
+@media(max-height:500px){#pop{max-height:75dvh;overflow:auto}}
+#story{background:#0e203a;color:white}
 
-  <main>
-    <!-- Hero (Dial rhythm + real transparent OCHORD Blinding Lights mockups) -->
-    <section class="hero wrap" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <div class="hero-pill">
-          <span class="dot"></span>
-          <span>v1.1 · Built for Android Phones &amp; Tablets</span>
-        </div>
-        <h1 id="hero-title">
-          <img src="assets/ochord-logo.png" alt="">
-          <span>OCHORD</span>
-        </h1>
-        <p class="hero-lead">
-          Your music, <strong>Hi-Res Lossless</strong> and <strong>Dolby Atmos</strong> — redesigned for both <strong>phones and tablets</strong> with Apple Music–inspired <strong>Tablet Mode</strong>, Top Navigation Pill, Frosted Sidebar, and up to <strong>144 Hz</strong> smoothness.
-        </p>
+</style><body id="top">
+<header><div class="bar"><a class="brand" href="#top"><img src="crimson.png" alt="">OCHORD</a>
+<nav><a href="#albums">Albums</a><a href="#lyrics">Lyrics</a><a href="#tablet">Tablet</a><a href="#sound">Audio</a><a href="#replay">Replay</a><a href="#why">FAQ</a></nav>
+<button id="menu" aria-expanded="false" aria-controls="pop" aria-label="Community and support">•••</button><button id="theme"></button><a class="get" href="#download">Download</a>
+<div hidden id="pop"><div class="mobileNav"></div><div class="community"><a href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener noreferrer" style="--dot:#858fff" title="Discord" aria-label="Discord"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 4.4 9 3l.6 1.4a16 16 0 0 1 4.8 0L15 3l4 1.4c2.7 3.7 4 8 4 13a17 17 0 0 1-6 3.4l-1.3-2.1 2.3-1.3-.6-.5a13 13 0 0 1-10.8 0l-.6.5 2.3 1.3L7 20.8a17 17 0 0 1-6-3.4c0-5 1.3-9.3 4-13Zm5.4 8.2a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Zm7.2 0a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Z"/></svg></a><a href="https://x.com/aajib_mohammad" target="_blank" rel="noopener noreferrer" style="--dot:currentColor" title="X" aria-label="X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h6.4l5 6.8L19.3 2H22l-7.4 8.5L22.7 22h-6.4l-5.6-7.8L4 22H1.3l8.2-9.5Zm3.6 1.8L17.2 20h2L7.5 3.8Z"/></svg></a><a href="https://instagram.com/aajib_mohammad" target="_blank" rel="noopener noreferrer" style="--dot:#ff517c" title="Instagram" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/></g><circle cx="17.7" cy="6.4" r="1.3"/></svg></a><a href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener noreferrer" style="--dot:#369aff" title="Razorpay" aria-label="Razorpay"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 8.5 15.6 1 10 22H5l3.9-14.4L5 10.3ZM17 1h5l-5.6 21h-5Z"/></svg>Razorpay</a><a href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener noreferrer" style="--dot:#ffbf17" title="Buy Me a Coffee" aria-label="Buy Me a Coffee"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 2h12l1 3H5ZM4 6h16v2H4Zm1.5 3h13L17 21q-5 2-10 0Zm2.4 2 .9 8.6q3.2 1 6.4 0l.9-8.6q-2.1 2-4.1.5T7.9 11Z" fill-rule="evenodd"/></svg>Buy Me a Coffee</a></div><a href="https://github.com/moaajib/OCHORD">GitHub ↗</a></div></div></header>
+<main>
+<section class="hero"><h1>Every song has<br>its own <em>color.</em></h1><p>Play YouTube Music on Android with artwork that fills the screen and lyrics that move with every word.</p><div class="actions"><a class="pill primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Download for Android</a><a class="pill discord" href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 4.4 9 3l.6 1.4a16 16 0 0 1 4.8 0L15 3l4 1.4c2.7 3.7 4 8 4 13a17 17 0 0 1-6 3.4l-1.3-2.1 2.3-1.3-.6-.5a13 13 0 0 1-10.8 0l-.6.5 2.3 1.3L7 20.8a17 17 0 0 1-6-3.4c0-5 1.3-9.3 4-13Zm5.4 8.2a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Zm7.2 0a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Z"/></svg>Join Discord</a></div><small><a href="update.html">What’s new in OCHORD 2.0 ↗</a></small>
+<div class="devices"><button class="hardware phone left"><span class="glass"><img src="screens/14.jpg" alt="OCHORD screen 14"></span></button><button class="hardware phone front"><span class="glass"><img src="screens/13.jpg" alt="OCHORD screen 13"></span></button><button class="hardware phone back"><span class="glass"><img src="screens/8.jpg" alt="OCHORD screen 8"></span></button></div>
+<div class="pager"><button id="auto" aria-label="Pause slideshow">Ⅱ</button><div id="dots"></div></div></section>
+<section id="albums" class="panel split"><article><h2>From cover<br>to controls.</h2><p>The whole album page takes its colors from the artwork, right down to the floating player.</p><strong>Pick an album</strong><div id="picks"></div><small id="selection" aria-live="polite"></small></article><button class="hardware phone chosen"><span class="glass"><img src="screens/8.jpg" alt="OCHORD screen 8"></span></button></section>
+<section class="wall"><h2>A library you can<br>recognize by sight.</h2><p>Open a cover to see the full OCHORD screen.</p><div id="rows"></div></section>
+<section class="panel split" id="lyrics"><article><h2>Follow every word.</h2><p>See the translation beneath each line. Tap a line to jump back in.</p><div id="languages" class="choices"></div></article>
+<div class="demo"><div class="song"><img src="screens/4.jpg" alt=""><div>After midnight<small>Original lyrics · Silent preview</small></div><button id="play">Ⅱ</button></div>
+<div id="words"><div id="verse"></div></div><div class="track"><input type="range" min="0" max="35999" id="seek" aria-label="Lyrics position"><output id="timer"></output></div></div></section>
+<section class="wrap"><h2>Watch the player move.</h2><div class="twins">
+<article><h3>Live Canvas</h3><p>Short videos loop behind supported tracks. Try this silent animation over The Machine.</p><button class="pill" id="animateArt">Pause preview</button><button class="hardware phone loop"><i class="key"></i><i class="key"></i><span class="glass"><img src="screens/10.jpg" alt="Preview 10" loading="lazy"><i class="halo"></i></span></button></article>
+<article><h3>Liquid Glass</h3><p>On compatible displays, High Performance requests 120 Hz. Compare two transition speeds below.</p><div id="pace" class="choices"></div><p id="paceText"></p><button id="mix" aria-label="Replay transition"><img src="screens/12.jpg" alt=""><img src="screens/7.jpg" alt=""><span>↻ &nbsp; Replay transition</span></button></article></div></section>
+<section class="wrap" id="tablet"><h2>More room for the queue.</h2><p>Keep the cover and controls in view while you rearrange tracks or read along in landscape.</p><div class="pair"><button class="hardware tablet" aria-label="Enlarge tablet screenshot"><i class="key"></i><span class="glass"><img src="screens/1.jpg" alt="Blind by SZA with the tablet queue" loading="lazy"></span></button><button class="hardware phone "><i class="key"></i><i class="key"></i><span class="glass"><img src="screens/7.jpg" alt="Preview 7" loading="lazy"></span></button></div></section>
+<section class="panel" id="sound"><h2>Hear the fine detail.</h2><div class="choices" id="formats"></div><div class="split"><article><h3 id="reading"></h3><p id="explain"></p></article><div id="bars"></div></div><small>Illustrative waveform. Quality depends on your source, subscription and output device.</small></section>
+<section class="wrap" id="features"><h2>More in OCHORD.</h2><div class="grid"><article><button class="hardware phone "><span class="glass"><img src="screens/14.jpg" alt="OCHORD screen 14"></span></button><h3>Library</h3><p>Browse recent additions while the mini player stays in reach.</p></article><article><button class="hardware phone "><span class="glass"><img src="screens/5.jpg" alt="OCHORD screen 5"></span></button><h3>Artist history</h3><p>Find your most played song and time spent with each artist.</p></article><article><button class="hardware phone "><span class="glass"><img src="screens/6.jpg" alt="OCHORD screen 6"></span></button><h3>Up next</h3><p>Reorder tracks, repeat an album or let autoplay take over.</p></article><article><button class="hardware phone "><span class="glass"><img src="screens/11.jpg" alt="OCHORD screen 11"></span></button><h3>Equalizer</h3><p>Drag across the tone grid or fine-tune individual bands.</p></article></div></section>
+<section id="replay" class="panel split"><article><h2>Your week<br>on repeat.</h2><p>Replay turns your listening history into a story. Revisit your top songs, artists and albums by week, month or year.</p><div class="choices" id="reports"></div><button class="pill" id="story">▶ Play weekly story</button></article><div class="prints"><button class="hardware phone report"><i class="key"></i><i class="key"></i><span class="glass"><img src="screens/16.jpg" alt="Preview 16" loading="lazy"></span></button><button id="print" aria-label="Next Replay print"><img src="screens/r7.png" alt="Top song" loading="lazy"></button></div></section>
+<section class="wrap twins" id="why"><article><h3>Beyond YouTube Music</h3><p>Choose OCHORD if you want more control over how your music sounds and how it looks.</p><dl><dt>Listen Together</dt><dd>Invite friends to add songs to a shared queue.</dd><dt>8D Audio</dt><dd>Adjust rotation speed, direction and reverb on headphones.</dd><dt>Downloads</dt><dd>Set separate quality limits for mobile data, Wi-Fi and offline listening.</dd></dl></article><article><h3>Questions</h3><details open><summary>Can I blend songs together?</summary><p>Crossfade blends the end of one song into the next. With Automix, the album covers can blend too, even in the mini player.</p></details>
+<details><summary>Can I listen offline?</summary><p>Save tracks for offline listening. When streaming, seamless quality upgrades can start playback at a lower quality and switch up in the background.</p></details>
+<details><summary>How does USB DAC mode work?</summary><p>Choose bit-perfect output on compatible equipment to bypass EQ, normalization and crossfade. Switch back to the processed path when you want 8D Audio or a custom sound.</p></details>
+<details><summary>Can I translate lyrics?</summary><p>Follow word-level highlighting when the lyrics include word timestamps. Use translation to read along or pronunciation to learn how a phrase sounds.</p></details></article></section>
+<section id="download"><h2>Get OCHORD.</h2><p>Free and open source for Android.</p><div class="actions"><a class="pill primary" href="#download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v13m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Download for Android</a><a class="pill discord" href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 4.4 9 3l.6 1.4a16 16 0 0 1 4.8 0L15 3l4 1.4c2.7 3.7 4 8 4 13a17 17 0 0 1-6 3.4l-1.3-2.1 2.3-1.3-.6-.5a13 13 0 0 1-10.8 0l-.6.5 2.3 1.3L7 20.8a17 17 0 0 1-6-3.4c0-5 1.3-9.3 4-13Zm5.4 8.2a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Zm7.2 0a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Z"/></svg>Join Discord</a></div></section></main>
+<footer><div class="foot">
+<div><a class="brand" href="#top"><img src="crimson.png" alt="">OCHORD</a><small>Open source for Android</small></div>
+<div><b>Project</b><a href="update.html">Upgrade to 2.0</a><a href="https://github.com/moaajib/OCHORD/releases">Releases</a><a href="https://github.com/moaajib/OCHORD">Source code</a><a href="https://github.com/kushagrasinghx/BitChord">Based on BitChord</a></div>
+<div><b>Legal</b><a href="https://moaajib.github.io/OCHORD/privacy.html">Privacy Policy</a><a href="https://moaajib.github.io/OCHORD/terms.html">Terms &amp; Conditions</a><a href="https://github.com/moaajib/OCHORD/blob/main/LICENSE">GPL v3 license</a></div>
+<div><b>Community &amp; support</b><div class="community"><a href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener noreferrer" style="--dot:#858fff" title="Discord" aria-label="Discord"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M5 4.4 9 3l.6 1.4a16 16 0 0 1 4.8 0L15 3l4 1.4c2.7 3.7 4 8 4 13a17 17 0 0 1-6 3.4l-1.3-2.1 2.3-1.3-.6-.5a13 13 0 0 1-10.8 0l-.6.5 2.3 1.3L7 20.8a17 17 0 0 1-6-3.4c0-5 1.3-9.3 4-13Zm5.4 8.2a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Zm7.2 0a2 2.3 0 1 0-4 0 2 2.3 0 1 0 4 0Z"/></svg></a><a href="https://x.com/aajib_mohammad" target="_blank" rel="noopener noreferrer" style="--dot:currentColor" title="X" aria-label="X"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M2 2h6.4l5 6.8L19.3 2H22l-7.4 8.5L22.7 22h-6.4l-5.6-7.8L4 22H1.3l8.2-9.5Zm3.6 1.8L17.2 20h2L7.5 3.8Z"/></svg></a><a href="https://instagram.com/aajib_mohammad" target="_blank" rel="noopener noreferrer" style="--dot:#ff517c" title="Instagram" aria-label="Instagram"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><rect x="2.5" y="2.5" width="19" height="19" rx="5.5"/><circle cx="12" cy="12" r="4.5"/></g><circle cx="17.7" cy="6.4" r="1.3"/></svg></a><a href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener noreferrer" style="--dot:#369aff" title="Razorpay" aria-label="Razorpay"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 8.5 15.6 1 10 22H5l3.9-14.4L5 10.3ZM17 1h5l-5.6 21h-5Z"/></svg>Razorpay</a><a href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener noreferrer" style="--dot:#ffbf17" title="Buy Me a Coffee" aria-label="Buy Me a Coffee"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 2h12l1 3H5ZM4 6h16v2H4Zm1.5 3h13L17 21q-5 2-10 0Zm2.4 2 .9 8.6q3.2 1 6.4 0l.9-8.6q-2.1 2-4.1.5T7.9 11Z" fill-rule="evenodd"/></svg>Buy Me a Coffee</a></div></div></div></footer><dialog><img alt=""><div class="row"><button id="prev">← Previous</button><span aria-live="polite"></span><button id="next">Next →</button><button id="close">Close ×</button></div></dialog><dialog id="builds" aria-labelledby="buildTitle"><button id="dismiss" aria-label="Close downloads">×</button><strong id="version"></strong><h3 id="buildTitle">Download OCHORD</h3><p>Choose the APK for your device. Updating from 1.1? Install over your existing app to keep its data.</p><div id="buildList"></div><a href="https://github.com/moaajib/OCHORD/releases/latest">View latest release on GitHub ↗</a></dialog><script>
+const $=s=>document.querySelector(s),names=['','Tablet queue','NO SZNS','Just Keep Watching','Tough','Artist history','Up next','Kill Bill','Boy in Red','Take It Slow Today','The Machine','Equalizer','Summertime Sadness','Fluently','Library','Today I Choose','Weekly Replay','Replay rankings','Replay genres']
+function show(img,id){img.src='screens/'+id+'.jpg';img.alt=names[id];if(!matchMedia('(prefers-reduced-motion:reduce)').matches)img.animate([{opacity:.45},{opacity:1}],350)}
+function controls(parent,items,action){
+const box=$(parent)
+items.forEach((item,i)=>{let b=document.createElement('button');box.append(b)
+b.textContent=item[0]
+b.onclick=()=>{for(let other of box.querySelectorAll('button'))other.setAttribute('aria-pressed',other===b);action(...item)}})
+box.firstChild.click()}
+const modal=$('dialog');let index,start
+function slide(n){index=(n+17)%18+1;show($('dialog img'),index);$('dialog span').textContent=index+' / 18'}
+document.querySelectorAll('button.hardware:not(.album,.loop)').forEach(b=>b.onclick=()=>{slide(Number(b.querySelector('img').getAttribute('src').match(/(\d+)\.jpg/)[1]));modal.showModal()})
+$('#close').onclick=()=>modal.close();$('#next').onclick=()=>slide(index+1);$('#prev').onclick=()=>slide(index-1)
+modal.onkeydown=e=>{if(e.key==='ArrowLeft')slide(index-1);if(e.key==='ArrowRight')slide(index+1)}
+modal.ontouchstart=e=>start=e.touches[0].clientX;modal.ontouchend=e=>{let d=start-e.changedTouches[0].clientX;if(Math.abs(d)>45)slide(index+Math.sign(d))}
+const poem=[
+['City lights on the river','नदी पर शहर की रोशनी','Luces de la ciudad en el río','دریا پر شہر کی روشنیاں'],
+['Your reflection moves with mine','तुम्हारा अक्स मेरे संग चलता है','Tu reflejo se mueve con el mío','تمہارا عکس میرے ساتھ چلتا ہے'],
+['We let the last train go','हमने आख़िरी ट्रेन जाने दी','Dejamos pasar el último tren','ہم نے آخری ٹرین جانے دی'],
+['Just to steal a little time','बस थोड़ा सा वक़्त चुराने के लिए','Solo para robar un poco de tiempo','بس تھوڑا سا وقت چرانے کے لیے'],
+['The bridge is humming softly','पुल धीरे से गुनगुना रहा है','El puente tararea suavemente','پل دھیرے سے گنگنا رہا ہے'],
+['And we’re still walking home','और हम अब भी घर की ओर चल रहे हैं','Y aún caminamos hacia casa','اور ہم اب بھی گھر کی طرف چل رہے ہیں']]
+;['Les lumières de la ville sur la rivière','Ton reflet bouge avec le mien','On a laissé partir le dernier train','Pour voler un peu de temps','Le pont fredonne doucement','Et on rentre encore à pied'].forEach((s,i)=>poem[i].push(s))
+const verse=$('#verse'),seek=$('#seek'),play=$('#play'),quiet=matchMedia('(prefers-reduced-motion:reduce)').matches
+let pos=4500,current=-1,playing=!quiet,visible=false,frame,last=0
+function draw(){
+let line=Math.floor(pos/6000),row=verse.children[line]
+if(line!==current){current=line;for(let r of verse.children){r.classList.toggle('active',r===row);r.classList.toggle('near',r===row.previousElementSibling||r===row.nextElementSibling);r.querySelector('.sing')?.classList.remove('sing')}verse.style.transform='translateY(-'+(row.offsetTop+row.offsetHeight/2)+'px)'}
+let words=row.querySelectorAll('span'),phase=pos%6000/6000
+let active=Math.min(words.length-1,Math.floor(phase*words.length))
+words.forEach((w,i)=>{
+let f=Math.min(1,Math.max(0,phase*words.length-i))
+if(w.classList.contains('sing')!==(i===active)){w.style.setProperty('--word',6000/words.length+'ms');w.classList.toggle('sing',i===active)}
+if(w.dataset.fixed!==String(f)){w.style.setProperty('--fill',f*100+'%');w.dataset.fixed=f}
+})
+seek.value=pos;$('#timer').value='0:'+String(Math.floor(pos/1000)).padStart(2,'0')
+}
+function tick(now){if(last)pos=(pos+now-last)%36000;last=now;draw();frame=requestAnimationFrame(tick)}
+function run(){verse.classList.toggle("paused",!playing);cancelAnimationFrame(frame);last=0;play.textContent=playing?'Ⅱ':'▶';play.setAttribute('aria-label',playing?'Pause lyrics':'Play lyrics');if(playing&&visible)frame=requestAnimationFrame(tick)}
+play.onclick=()=>{playing=!playing;run()}
+seek.oninput=()=>{pos=+seek.value;draw()}
+controls('#languages',[['Hindi',1],['Español',2],['اردو',3],['Français',4],['Off',0]],(_,lang)=>{
+verse.replaceChildren();poem.forEach((line,i)=>{let r=document.createElement('button');r.innerHTML=line[0].split(' ').map(w=>'<span>'+w+'</span>').join(' ')+(lang?'<b dir="auto" lang="'+['','hi','es','ur','fr'][lang]+'">'+line[lang]+'</b>':'');r.onclick=()=>{pos=i*6000;draw()};verse.append(r)})
+current=-1;draw()})
+new ResizeObserver(()=>{current=-1;draw()}).observe(verse)
+new IntersectionObserver(([e])=>{visible=e.isIntersecting;run()}).observe($('#words'))
+for(let i=0;i<50;i++)$('#bars').append(document.createElement('i'))
+controls('#formats',[['Hi-Res Lossless','Hi-Res Lossless','Play higher-resolution recordings from supported sources. Pair with a compatible output device to hear the track at its native resolution.',2],['Lossless','Lossless','Keep the detail in a compatible lossless source without another round of lossy compression.',1],['Streaming','160 kbps','Standard YouTube Music playback typically uses around 160 kbps. Eligible Premium accounts can access roughly 256 kbps Opus.',0],['USB DAC','Bit-perfect','Send supported tracks directly to a compatible DAC, bypassing effects and app volume controls.',3]],(_,value,copy,n)=>{
+$('#reading').textContent=value;$('#explain').textContent=copy;Array.from($('#bars').children).forEach((b,i)=>b.style.height=6+Math.abs(Math.cos(i*.41+n)*Math.sin(i*.19+n*.8))*90+'%')})
+let mix=$('#mix'),speed=320
+mix.onclick=()=>{if(quiet){mix.querySelector('img:last-of-type').hidden=!mix.querySelector('img:last-of-type').hidden;return}
+mix.getAnimations({subtree:true}).forEach(a=>a.cancel())
+mix.animate([{backgroundPosition:'0%'},{backgroundPosition:'100%'}],{duration:speed,fill:'forwards',easing:'ease-in-out'})
+mix.querySelector('img:last-of-type').animate([{opacity:0},{opacity:1}],speed)}
+controls('#pace',[['320 ms',320,'The background color boundary moves over 320 ms. Try that timing on the cover preview.'],['700 ms',700,'The player deck fades in over 700 ms. Replay it here to compare the slower fade.']],(_,ms,copy)=>{speed=ms;$('#paceText').textContent=copy;if(!quiet)mix.click()})
 
-        <div class="hero-actions">
-          <a class="btn btn-accent" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
-            <svg><use href="#ico-android"/></svg>
-            <span>Download for Android</span>
-            <svg class="chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
-          </a>
-          <a class="btn btn-outline" href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">
-            <svg><use href="#ico-github"/></svg>
-            <span>GitHub</span>
-          </a>
-        </div>
+controls('#reports',[['Overview',16],['Rankings',17],['Genres',18]],(_,n)=>show($('.report img'),n))
+let card=1,storyTimer
+function printCard(i){
+ card=i%4
+ let img=$('#print img')
+ img.src='screens/r'+(6+card)+'.png'
+ img.alt=['Minutes listened','Top song','Top artist','Top album'][card]
+ if(!quiet)img.animate([{opacity:.4,transform:'rotate(4deg)'},{opacity:1,transform:'none'}],400)
+}
+$('#print').onclick=()=>printCard(card+1)
+$('#story').onclick=()=>{
+ if(storyTimer){clearInterval(storyTimer);storyTimer=null}
+ else{printCard(0);storyTimer=setInterval(()=>card===3?$('#story').click():printCard(card+1),3200)}
+ $('#story').textContent=storyTimer?'Ⅱ Stop story':'▶ Play weekly story'
+}
+function toggleCanvas(){
+ let paused=$('.loop').classList.toggle('still')
+ $('.loop').setAttribute('aria-label',$('#animateArt').textContent=paused?'Play preview':'Pause preview')
+}
+$('.loop').onclick=$('#animateArt').onclick=toggleCanvas
+$('.loop').setAttribute('aria-label','Pause preview')
+if(quiet)toggleCanvas()
+Array.from($('#bars').children).forEach((bar,i)=>{bar.style.animationDelay=-i*.173+'s'})
 
-        <div class="hero-meta">
-          <a href="https://github.com/moaajib/OCHORD/releases/latest" data-version>v1.1</a>
-          <span class="sep"></span>
-          <span>Phone &amp; Tablet</span>
-          <span class="sep"></span>
-          <span>Android 8.0+</span>
-          <span class="sep"></span>
-          <span>Bit-Perfect USB DAC</span>
-          <span class="sep"></span>
-          <span>GPL-3.0</span>
-        </div>
-
-        <div class="accent-bar" aria-label="Preview Dynamic Color Accent">
-          <span class="accent-label"><svg><use href="#ico-palette"/></svg> Dynamic Accent</span>
-          <div class="swatches" role="group" aria-label="Accent color presets">
-            <button type="button" class="swatch active" data-accent-pick="red" style="--sw:#fa2d48" aria-label="Crimson Red" title="Crimson Red"></button>
-            <button type="button" class="swatch" data-accent-pick="gold" style="--sw:#f5b726" aria-label="After Hours Gold" title="After Hours Gold"></button>
-            <button type="button" class="swatch" data-accent-pick="blue" style="--sw:#007aff" aria-label="Default Blue" title="Default Blue"></button>
-            <button type="button" class="swatch" data-accent-pick="emerald" style="--sw:#10b981" aria-label="Emerald" title="Emerald"></button>
-            <button type="button" class="swatch" data-accent-pick="violet" style="--sw:#a855f7" aria-label="Electric Violet" title="Electric Violet"></button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Hero Showcase: real transparent OCHORD mockups + interactive app demos -->
-      <div class="showcase" role="region" aria-label="OCHORD app mockups and interactive previews" aria-roledescription="carousel" tabindex="0">
-        <div class="stage" id="carousel-stage">
-          <div class="stage-slot slot-rear" id="rear-slot" aria-hidden="true"></div>
-          <div class="stage-slot slot-front" id="front-slot">
-            <!-- Slide 0: v1.1 Phone + Tablet Hero Collage -->
-            <div class="slide is-photo is-wide-hero" data-slide="0" data-name="Phone &amp; Tablet Mode" data-caption="v1.1 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player">
-              <picture>
-                <source srcset="mockups/ochord-v1.1-hero.webp" type="image/webp">
-                <img class="real-hero-wide" src="mockups/ochord-v1.1-hero.png" alt="OCHORD Android music player showcased across phones and tablet with Artist view, Synced Lyrics, and Now Playing" fetchpriority="high" decoding="async">
-              </picture>
-            </div>
-
-            <!-- Slide 1: Real Now Playing PNG mockup -->
-            <div class="slide is-photo" data-slide="1" data-name="Now Playing" data-caption="Warm adaptive gradient · Dolby Atmos badge" hidden>
-              <img class="real-phone upright" src="mockups/now-playing-blinding-lights.png" alt="OCHORD Now Playing screen showing Blinding Lights by The Weeknd with Dolby Atmos badge" loading="eager">
-            </div>
-
-            <!-- Slide 2: Real Synced Lyrics PNG mockup -->
-            <div class="slide is-photo" data-slide="2" data-name="Synced Lyrics" data-caption="Offline lyrics saved with downloads" hidden>
-              <img class="real-phone tilted" src="mockups/lyrics-blinding-lights.png" alt="OCHORD Synced Lyrics screen for Blinding Lights showing Lyrics saved with this download" loading="eager">
-            </div>
-
-            <!-- Slide 3: Real Dolby Atmos Dialog PNG mockup -->
-            <div class="slide is-photo" data-slide="3" data-name="Audio Quality Info" data-caption="Tap the badge · E-AC-3 JOC · 768 kbps" hidden>
-              <img class="real-phone tilted" src="mockups/dolby-atmos-popup.png" alt="OCHORD Dolby Atmos info popup displaying E-AC-3 JOC 768 kbps" loading="eager">
-            </div>
-
-            <!-- Slide 4: Interactive 3x3 Speed Dial demo -->
-            <div class="slide is-framed" data-slide="4" data-name="3×3 Speed Dial" data-caption="Tap the die to roll Feeling Lucky" hidden>
-              <div class="css-phone">
-                <div class="css-notch" aria-hidden="true"></div>
-                <div class="m-page">
-                  <div class="m-topbar">
-                    <span class="m-h1">Home</span>
-                    <span class="m-avatar">M</span>
-                  </div>
-                  <div class="m-subhead">Speed Dial</div>
-                  <div class="m-dial-grid" id="demo-dial">
-                    <div class="m-dial-tile t1"><span>Sunn Raha</span></div>
-                    <div class="m-dial-tile t2"><span>Starboy</span></div>
-                    <div class="m-dial-tile t3"><span>Noor</span></div>
-                    <div class="m-dial-tile t4"><span>Faheem</span></div>
-                    <div class="m-dial-tile t5"><span>Raaz</span></div>
-                    <div class="m-dial-tile t6"><span>Ishq Risk</span></div>
-                    <div class="m-dial-tile t7"><span>Pop Hits</span></div>
-                    <div class="m-dial-tile t8"><span>Midnight</span></div>
-                    <button type="button" class="m-dial-tile m-dice-tile" id="demo-dice-btn" title="Tap to roll Feeling Lucky!">
-                      <svg><use href="#ico-dice"/></svg>
-                      <small>Lucky</small>
-                    </button>
-                  </div>
-                  <div class="m-dots"><i class="on"></i><i></i><i></i></div>
-                  <div class="m-dial-hint" id="demo-dice-status">Tap the die to roll</div>
-                  <div class="m-mini">
-                    <div class="m-mini-art spin"></div>
-                    <div class="m-mini-text"><strong>Blinding Lights</strong><span>The Weeknd</span></div>
-                    <svg><use href="#ico-pause"/></svg>
-                    <svg><use href="#ico-next"/></svg>
-                  </div>
-                  <div class="m-nav">
-                    <span class="on"><svg><use href="#ico-home"/></svg>Home</span>
-                    <span><svg><use href="#ico-grid"/></svg>Explore</span>
-                    <span><svg><use href="#ico-radio"/></svg>Radio</span>
-                    <span><svg><use href="#ico-library"/></svg>Library</span>
-                    <span><svg><use href="#ico-search"/></svg>Search</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 5: Interactive Public Playlist + Add to Library demo -->
-            <div class="slide is-framed" data-slide="5" data-name="Library &amp; Sync" data-caption="Tap + to save public playlists permanently" hidden>
-              <div class="css-phone">
-                <div class="css-notch" aria-hidden="true"></div>
-                <div class="m-page">
-                  <div class="m-topbar">
-                    <span class="m-circ">‹</span>
-                    <div class="m-top-actions"><span class="m-circ">≡</span><span class="m-circ">⋮</span></div>
-                  </div>
-                  <div class="m-search"><svg><use href="#ico-search"/></svg>Search in Playlist</div>
-                  <div class="m-pl-cover"></div>
-                  <div class="m-pl-title">In Your Eyez</div>
-                  <div class="m-pl-owner">Drew</div>
-                  <div class="m-pl-actions">
-                    <span class="m-pl-circ"><svg><use href="#ico-shuffle"/></svg></span>
-                    <span class="m-pl-play"><svg><use href="#ico-play"/></svg>Play</span>
-                    <button type="button" class="m-pl-circ m-save-btn" id="demo-save-btn" title="Tap to add public playlist to Library">
-                      <svg id="demo-save-ico"><use href="#ico-plus"/></svg>
-                    </button>
-                  </div>
-                  <div class="m-song-list">
-                    <div class="m-song"><i class="s1"></i><div><strong>In Your Eyes</strong><span>The Weeknd</span></div><small>3:58</small></div>
-                    <div class="m-song"><i class="s2"></i><div><strong>Passionfruit</strong><span>Drake</span></div><small>4:59</small></div>
-                    <div class="m-song"><i class="s3"></i><div><strong>Blinding Lights</strong><span>The Weeknd</span></div><small>3:20</small></div>
-                  </div>
-                  <div class="m-toast" id="demo-save-toast" hidden>Added to Library</div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Slide 6: Interactive Settings demo -->
-            <div class="slide is-framed" data-slide="6" data-name="Settings" data-caption="AMOLED · Keep screen on · Dynamic Accent" hidden>
-              <div class="css-phone">
-                <div class="css-notch" aria-hidden="true"></div>
-                <div class="m-page">
-                  <div class="m-topbar">
-                    <span class="m-circ">‹</span>
-                    <span class="m-h2">Settings</span>
-                  </div>
-                  <div class="m-card">
-                    <div class="m-row-top">Theme</div>
-                    <div class="m-seg">
-                      <span>System</span><span>Light</span><span class="on">Dark</span><span>AMOLED</span>
-                    </div>
-                    <div class="m-row-top spaced">Keep screen on</div>
-                    <div class="m-seg s3">
-                      <span>Off</span><span class="on">Now Playing</span><span>Always</span>
-                    </div>
-                  </div>
-                  <div class="m-card">
-                    <div class="m-srow">
-                      <svg><use href="#ico-cloud"/></svg>
-                      <div><strong>Direct Source Stream</strong><span>Highest-ranked addon first</span></div>
-                      <i class="m-sw on"></i>
-                    </div>
-                    <div class="m-srow">
-                      <svg><use href="#ico-sparkles"/></svg>
-                      <div><strong>Seamless Upgrade</strong><span>Background lossless swap</span></div>
-                      <i class="m-sw"></i>
-                    </div>
-                    <div class="m-srow">
-                      <svg><use href="#ico-palette"/></svg>
-                      <div><strong>Dynamic Color Accent</strong><span>Follows current song art</span></div>
-                      <i class="m-sw on"></i>
-                    </div>
-                  </div>
-                  <div class="m-card">
-                    <div class="m-srow">
-                      <svg><use href="#ico-lossless"/></svg>
-                      <div><strong>On Wi-Fi &amp; Mobile</strong><span>Hi-Res Lossless</span></div>
-                      <b class="m-val">›</b>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="carousel-controls">
-          <button type="button" class="round-btn prev" aria-label="Previous mockup"><svg><use href="#ico-arrow"/></svg></button>
-          <div class="carousel-label" aria-live="polite" aria-atomic="true">
-            <small id="slide-counter">01 / 07</small>
-            <strong id="slide-title">Phone &amp; Tablet Mode</strong>
-          </div>
-          <button type="button" class="round-btn next" aria-label="Next mockup"><svg><use href="#ico-arrow"/></svg></button>
-        </div>
-        <p class="carousel-caption" id="slide-caption">v1.1 · Sticky top nav pill, frosted sidebar &amp; 3-zone mini-player</p>
-      </div>
-    </section>
-
-    <!-- Core Capability Strip (pure OCHORD, no Plex/Jellyfin/RSS) -->
-    <div class="capabilities" aria-label="Core capabilities">
-      <div class="wrap cap-inner">
-        <span class="eyebrow">Built for</span>
-        <span><svg><use href="#ico-grid"/></svg>Tablet Mode</span>
-        <span><svg><use href="#ico-lossless"/></svg>Hi-Res Lossless</span>
-        <span><svg><use href="#ico-dolby"/></svg>Dolby Atmos</span>
-        <span><svg><use href="#ico-usb"/></svg>Bit-Perfect USB DAC</span>
-        <span><svg><use href="#ico-play"/></svg>YouTube Music</span>
-        <span><svg><use href="#ico-import"/></svg>Playlist Import</span>
-      </div>
-    </div>
-
-    <!-- 01 / Visual Showcase Banner (user's wide banner + 3 clickable real mockups) -->
-    <section id="showcase" class="section wrap">
-      <div class="section-head">
-        <span class="eyebrow">01 / In Action</span>
-        <h2>Hi-Res Lossless Android music player for <em>phones &amp; tablets.</em></h2>
-        <p class="section-sub">OCHORD is optimized from the ground up for Android phones and tablets — featuring a sticky Top Navigation Pill, frosted sliding sidebar, 3-zone mini-player, and 6-column adaptive grids.</p>
-      </div>
-
-      <figure class="hero-banner">
-        <picture>
-          <source srcset="mockups/ochord-v1.1-banner.webp" type="image/webp">
-          <img src="mockups/ochord-v1.1-banner.jpg" alt="OCHORD Hi-Res Lossless Android music player banner showing Artist view, Synced Lyrics, and Now Playing across phones and tablet" loading="lazy" decoding="async">
-        </picture>
-      </figure>
-
-      <div class="trio-grid">
-        <button type="button" class="trio-card" data-jump-slide="2">
-          <div class="trio-media"><img src="mockups/lyrics-blinding-lights.png" alt="Synced Lyrics mockup" loading="lazy"></div>
-          <div class="trio-copy">
-            <span class="trio-tag">Offline Ready</span>
-            <h3>Synced Lyrics</h3>
-            <p>Word-by-word lyrics saved right alongside downloaded tracks, with optional blur, translation, and romanization toggles.</p>
-          </div>
-        </button>
-
-        <button type="button" class="trio-card" data-jump-slide="1">
-          <div class="trio-media"><img src="mockups/now-playing-blinding-lights.png" alt="Now Playing mockup" loading="lazy"></div>
-          <div class="trio-copy">
-            <span class="trio-tag">20 Themes</span>
-            <h3>Apple Music–style Player</h3>
-            <p>Balanced artwork, crisp white controls, tonal circular Like &amp; overflow buttons, and silky rounded-top slide-to-mini-player motion.</p>
-          </div>
-        </button>
-
-        <button type="button" class="trio-card" data-jump-slide="3">
-          <div class="trio-media"><img src="mockups/dolby-atmos-popup.png" alt="Dolby Atmos quality popup mockup" loading="lazy"></div>
-          <div class="trio-copy">
-            <span class="trio-tag">Live Codec Info</span>
-            <h3>Tap-to-Inspect Badges</h3>
-            <p>Flat, borderless translucent pills for Dolby Atmos, Hi-Res Lossless, and Lossless — tap to inspect bitrate, codec, and sample rate.</p>
-          </div>
-        </button>
-      </div>
-    </section>
-
-    <!-- 02 / Features (all v1.0 + v1.1 features, spotlighting Tablet Mode) -->
-    <section id="features" class="section wrap bordered-top">
-      <div class="section-head">
-        <span class="eyebrow">02 / Features</span>
-        <h2>Apple Music calm. <em>Tablet &amp; phone power.</em></h2>
-        <p class="section-sub">Heavy upstream extras stripped out so OCHORD stays lightweight, audio-only, and rock-solid at up to 144 Hz on every screen size.</p>
-      </div>
-
-      <div class="feature-grid">
-        <article class="feat-card">
-          <div class="feat-demo demo-glass">
-            <div class="glass-stack">
-              <span class="g-pill">Top Nav Pill · Every Page</span>
-              <span class="g-pill g-frost">Frosted Sidebar · 6× Grid</span>
-              <span class="g-pill g-bar"><i></i><i></i><i></i></span>
-            </div>
-          </div>
-          <h3>Apple Music–style Tablet Mode</h3>
-          <p>Sticky top navigation pill across Home, Search, Library, Album, Artist, Playlist &amp; Settings, frosted sliding sidebar (<code>≡</code>), 3-zone mini-player, and separate Phone vs. Tablet bar sizing.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-player">
-            <div class="mini-np-card">
-              <div class="mini-np-art"></div>
-              <div class="mini-np-badge"><svg><use href="#ico-dolby"/></svg>Dolby Atmos</div>
-              <div class="mini-np-bars"><i></i><i></i><i></i></div>
-            </div>
-          </div>
-          <h3>20 Smooth Adaptive Themes</h3>
-          <p>Plain, vibrant gradients derived directly from each track's artwork, optional swipe-to-change track gesture, clickable codec badge with opacity slider, and Live Canvas blending.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-dac">
-            <div class="dac-stack">
-              <div class="dac-row on"><svg><use href="#ico-sparkles"/></svg><span>Seamless Quality Upgrade</span><b>ON</b></div>
-              <div class="dac-row"><svg><use href="#ico-cloud"/></svg><span>Direct Source Stream</span><b>OFF</b></div>
-              <div class="dac-row"><svg><use href="#ico-usb"/></svg><span>USB Direct · 32-bit float</span><b>BIT-EXACT</b></div>
-            </div>
-          </div>
-          <h3>Lossless &amp; Exclusive USB DAC</h3>
-          <p>Stream and download Hi-Res Lossless on Wi-Fi or mobile data with Direct Source Download. Atomic handover keeps Exclusive USB DAC output strictly Bit-Perfect.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-dial">
-            <div class="dial-mini">
-              <i></i><i></i><i></i>
-              <i></i><i></i><i></i>
-              <i></i><i></i><i class="dice"><svg><use href="#ico-dice"/></svg></i>
-            </div>
-          </div>
-          <h3>5-Page Speed Dial + Feeling Lucky</h3>
-          <p>Five left-aligned 3×3 sliding pages (plus Mixes Dial at the end) with an adaptive haptic roulette die pinned in slot 9 for instant personalized radio.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-lib">
-            <div class="lib-mini">
-              <div class="lib-mini-pins"><span></span><span></span><span></span></div>
-              <div class="lib-mini-row"><b>⇄</b><span>3× Phone · 6× Tablet grids</span></div>
-              <div class="lib-mini-row"><b>⇄</b><span>Grid / List toggle · Public sync</span></div>
-            </div>
-          </div>
-          <h3>Library v2 &amp; Universal Import</h3>
-          <p>Unlimited pins, Grid/List toggles, Edit Categories checkboxes, <code>+ Add to Library</code> sync, plus URL (Apple Music / Spotify / YouTube) &amp; <code>.csv</code>/<code>.m3u8</code> import.</p>
-        </article>
-
-        <article class="feat-card">
-          <div class="feat-demo demo-import">
-            <div class="import-pills">
-              <span>Liquid Glass</span>
-              <span>White / Grey Rim</span>
-              <span>19 Languages · RTL</span>
-              <span>In-App Updates</span>
-            </div>
-          </div>
-          <h3>Customisations &amp; 19 Languages</h3>
-          <p>Dedicated Customisations page with Rim Color, Rim Brightness, Top Nav Size &amp; Depth, Icon Size &amp; Offset sliders (20–152 dp height), plus Arabic &amp; Urdu RTL support.</p>
-        </article>
-      </div>
-    </section>
-
-    <!-- 03 / Audio & Defaults -->
-    <section id="audio" class="section wrap bordered-top">
-      <div class="section-head">
-        <span class="eyebrow">03 / Audio &amp; Defaults</span>
-        <h2>Tuned out of the <em>box.</em></h2>
-        <p class="section-sub">No setup wizard on first launch — OCHORD opens straight into your music with carefully tuned audio, display, and navigation defaults.</p>
-      </div>
-
-      <div class="bento-grid">
-        <div class="bento-card">
-          <h3>Playback Resolution Modes</h3>
-          <div class="compare-rows">
-            <div class="cmp">
-              <div class="cmp-title"><svg><use href="#ico-cloud"/></svg>Direct Source Stream</div>
-              <p>Plays directly from your highest-ranked addon first with DASH/HLS startup and persistent match caching. Falls back cleanly to YouTube Music if unavailable.</p>
-            </div>
-            <div class="cmp">
-              <div class="cmp-title"><svg><use href="#ico-sparkles"/></svg>Seamless Quality Upgrade</div>
-              <p>Starts fast and verifies a better lossless addon stream in the background — crossfading smoothly on standard outputs or swapping atomically on Exclusive DAC.</p>
-            </div>
-          </div>
-          <p class="bento-note">Mutually exclusive toggles ensure only one resolution strategy runs at a time.</p>
-        </div>
-
-        <div class="bento-card">
-          <h3>Pre-configured v1.1 Defaults</h3>
-          <table class="defaults-table">
-            <tbody>
-              <tr><th>Audio Quality</th><td><code>Hi-Res Lossless</code> (Wi-Fi / Mobile / Download)</td></tr>
-              <tr><th>Playback Mode</th><td><code>Seamless Upgrade</code> · <code>Direct Source Download</code></td></tr>
-              <tr><th>Output Mode</th><td><code>USB (Android)</code> · <code>32-bit float</code> · <code>Dolby Atmos</code></td></tr>
-              <tr><th>Theme &amp; Player</th><td><code>System</code> · <code>Apple Dynamic</code> · Swipe to skip ON</td></tr>
-              <tr><th>Glass &amp; Bars</th><td><code>Liquid Glass</code> · <code>Grey</code> rim · Rounded art · <code>120 Hz</code></td></tr>
-              <tr><th>Tablet Ready</th><td>Top Nav Pill ON by default · Independent bar sizes</td></tr>
-              <tr><th>Streamlined</th><td>Audio-only · In-app updater enabled for future builds</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <!-- 04 / App Icons -->
-    <section id="icons" class="section wrap bordered-top">
-      <div class="section-head">
-        <span class="eyebrow">04 / Personalization</span>
-        <h2>21 icons. <em>One identity.</em></h2>
-        <p class="section-sub">Click any icon to preview it inside the live launcher dock — from Liquid Glass and bold color gradients to neon glow and the 4 classic Apple Music–style icons at the end.</p>
-      </div>
-
-      <div class="icon-showcase">
-        <div class="icon-preview-box">
-          <div class="launcher-mock">
-            <div class="launcher-row">
-              <div class="launcher-app ghost"></div>
-              <div class="launcher-app selected-wrap">
-                <img id="selected-icon-img" src="assets/icons/ic_icon_preview_liquid_glass_silver.png" alt="Selected OCHORD icon preview">
-                <span id="selected-icon-name">Liquid Silver</span>
-              </div>
-              <div class="launcher-app ghost"></div>
-            </div>
-            <div class="launcher-dock">
-              <i></i><i></i><i></i><i></i>
-            </div>
-          </div>
-          <p class="icon-preview-hint" id="selected-icon-group">Liquid Glass Series</p>
-        </div>
-
-        <div class="icon-grid" id="icon-grid" role="listbox" aria-label="OCHORD app icons"></div>
-      </div>
-    </section>
-
-    <!-- 05 / FAQ -->
-    <section id="faq" class="section wrap faq-section bordered-top">
-      <div class="section-head">
-        <span class="eyebrow">05 / FAQ</span>
-        <h2>Questions<em>?</em></h2>
-        <p class="section-sub">Quick answers about downloads, addons, playlist sync, and deploying or building OCHORD.</p>
-      </div>
-      <div class="faq-list">
-        <details>
-          <summary>Is OCHORD Android music player free and open source?</summary>
-          <p>Yes. OCHORD is a free, ad-free Hi-Res Lossless Android music player licensed under GNU GPL v3.0. Inspect or build the source on <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">GitHub</a>.</p>
-        </details>
-        <details>
-          <summary>Does OCHORD support Bit-Perfect USB DAC output on Android?</summary>
-          <p>Yes. OCHORD includes exclusive <strong>Bit-Perfect USB DAC Android</strong> output preserving native sample rates and bit depths without resampling, software mixing, or EQ — plus seamless quality upgrades that stay strictly bit-exact when a USB DAC is attached.</p>
-        </details>
-        <details>
-          <summary>Which APK should I download?</summary>
-          <p>Pick <strong>ARM64</strong> (<code>arm64-v8a</code>) for most modern Android phones and tablets, or <strong>Universal</strong> if unsure. Requires Android 8.0 or later.</p>
-        </details>
-        <details>
-          <summary>What changed from upstream BitChord?</summary>
-          <p>OCHORD is an Android-only, audio-only fork tuned for speed and Apple Music–inspired UX. Automix, Karaoke, Video Playback, Connect to PC, and Wear OS were removed to keep scrolling and animations smooth up to 144 Hz.</p>
-        </details>
-        <details>
-          <summary>Can I import playlists from Apple Music or Spotify?</summary>
-          <p>Yes. Paste any public <code>music.apple.com</code>, <code>open.spotify.com/playlist</code>, or YouTube Music playlist URL — or load a <code>.csv</code>, <code>.txt</code>, or <code>.m3u</code>/<code>.m3u8</code> file — with live matching and automatic YouTube Music sync.</p>
-        </details>
-        <details>
-          <summary>How do public playlists save to my Library?</summary>
-          <p>Non-library public playlists show a circular <strong>+</strong> button beside Play and <em>Add to Library</em> in menus. Tapping it saves permanently to your signed-in YouTube Music account and immediately switches the button to Download.</p>
-        </details>
-        <details>
-          <summary>How do AMOLED, Keep screen on, and Dynamic Accent work?</summary>
-          <p>Choose <strong>System | Light | Dark | AMOLED</strong> (true <code>#000000</code> black) and <strong>Off | Now Playing | Always</strong> right on main Settings. Enable <strong>Dynamic Color Accent</strong> in Appearance to tint switches, active tabs, sliders, and badges from the current song.</p>
-        </details>
-        <details>
-          <summary>What's new in v1.1?</summary>
-          <p>v1.1 adds full <strong>Tablet Mode</strong> with a sticky Top Navigation Pill across every page, a frosted sliding Sidebar (<code>≡</code>), a 3-zone Apple Music–style Mini-Player, independent Phone vs. Tablet bar dimensions, 3× phone / 6× tablet grids, a dedicated <strong>Customisations</strong> section, Rim Color (White / Grey), Linked Top Nav Size &amp; Depth, Swipe to change track, 19 languages (including Arabic &amp; Urdu RTL), smoother Home scrolling, and automatic in-app update notifications for future releases.</p>
-        </details>
-        <details>
-          <summary>Do public music addons work out of the box?</summary>
-          <p>Yes — public addons that do not require an external BitChord verification server work out of the box. Hardware-attested addons require setting <code>ADDON_AUTH_SERVER</code> at build time.</p>
-        </details>
-      </div>
-    </section>
-
-    <!-- Closing CTA (Dial energy, OCHORD accent) -->
-    <section class="cta-band">
-      <div class="wrap cta-inner">
-        <div>
-          <span class="eyebrow">Ready to listen?</span>
-          <h2>Get <em>OCHORD</em></h2>
-        </div>
-        <div class="cta-actions">
-          <a class="btn btn-cta" href="https://github.com/moaajib/OCHORD/releases/latest" data-download>
-            <svg><use href="#ico-android"/></svg>
-            <span>Download v1.1 for Android</span>
-          </a>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="site-footer wrap">
-    <a class="brand" href="#top">
-      <img src="assets/ochord-logo.png" alt="">
-      <span>OCHORD</span>
-    </a>
-    <span class="footer-note">Open-source fork of <a href="https://github.com/kushagrasinghx/BitChord" target="_blank" rel="noopener">BitChord</a> · GNU GPL v3.0</span>
-    <div class="footer-links">
-      <a href="https://github.com/moaajib/OCHORD/releases" target="_blank" rel="noopener">Releases</a>
-      <a href="https://github.com/moaajib/OCHORD" target="_blank" rel="noopener">Source</a>
-      <a href="https://github.com/moaajib/OCHORD/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="terms.html">Terms</a>
-      <a href="https://discord.gg/gCgmFUJWJ5" target="_blank" rel="noopener">Discord</a>
-      <a href="https://buymeacoffee.com/aajib" target="_blank" rel="noopener">Buy Me a Coffee</a>
-      <a class="footer-donate" href="https://pages.razorpay.com/fundforacamerabyaajib" target="_blank" rel="noopener">Camera Fund</a>
-    </div>
-  </footer>
-
-  <!-- Release Download Dialog -->
-  <dialog id="download-dialog" aria-labelledby="download-title">
-    <form method="dialog"><button class="close-btn" aria-label="Close">×</button></form>
-    <div class="eyebrow">Android 8.0+ · <span data-version>v1.1</span></div>
-    <h2 id="download-title">Download OCHORD</h2>
-    <p class="dialog-sub">Pick the build that matches your Android phone or tablet.</p>
-    <div id="builds-list" class="builds-list"></div>
-    <div class="dialog-foot">
-      <a href="https://github.com/moaajib/OCHORD/releases/latest" target="_blank" rel="noopener">
-        View release on GitHub <svg><use href="#ico-ext"/></svg>
-      </a>
-      <span id="release-source" class="source-tag"></span>
-    </div>
-  </dialog>
-</body>
-</html>
+document.querySelectorAll('.hardware img').forEach(img=>img.alt=names[parseInt(img.src.split('/').pop())])
+const html=document.documentElement
+function theme(dark){
+ html.classList.toggle('dark',dark)
+ $('#theme').innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">'+(dark?'<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>':'<path d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z"/>')+'</svg>'
+ $('#theme').setAttribute('aria-label','Switch to '+(dark?'light':'dark')+' mode')
+ try{localStorage.ochordTheme=dark?'dark':'light'}catch{}
+}
+let dark=false
+try{dark=localStorage.ochordTheme==='dark'}catch{}
+theme(dark)
+$('#theme').onclick=()=>theme(!html.classList.contains('dark'))
+$('.mobileNav').innerHTML=$('nav').innerHTML
+function toggleMenu(open){$('#pop').hidden=!open;$('#menu').setAttribute('aria-expanded',open)}
+$('#menu').onclick=()=>toggleMenu($('#pop').hidden)
+document.addEventListener('click',e=>{if(!e.target.closest('#menu'))toggleMenu(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')toggleMenu(false)})
+const scenes=[[14,13,8],[5,7,6],[9,4,15],[2,12,14],[11,10,3]]
+let activeScene=0,auto=!quiet
+function cycle(on){
+ auto=on
+ $('#auto').textContent=on?'Ⅱ':'▶'
+ $('#auto').setAttribute('aria-label',(on?'Pause':'Play')+' slideshow')
+}
+controls('#dots',scenes.map((v,i)=>['',i]),(_,i)=>{
+ activeScene=i
+ ;['left','front','back'].forEach((c,j)=>show($('.devices .'+c+' img'),scenes[i][j]))
+})
+const dots=[...$('#dots').children]
+dots.forEach((b,i)=>{b.setAttribute('aria-label','Show '+names[scenes[i][1]]);b.addEventListener('pointerdown',()=>cycle(false))})
+cycle(auto)
+$('#auto').onclick=()=>cycle(!auto)
+setInterval(()=>{if(auto&&!document.hidden&&!modal.open&&!$('.devices').matches(':hover')&&$('.devices').getBoundingClientRect().bottom>0)dots[(activeScene+1)%dots.length].click()},6200)
+const covers=[8,9,15,13,2]
+controls('#picks',covers.map((n,i)=>['',n,['#b20c33','#f7c5d7','#d4ec6b','#220814','#dedce6'][i]]),(_,n,color)=>{
+ $('#albums').style.backgroundColor=color
+ $('#albums').style.color=[8,13].includes(n)?'white':'#1b1018'
+ $('#selection').textContent=names[n]
+ show($('.chosen img'),n)
+})
+function art(b,n){
+ b.style.backgroundImage='url(screens/'+n+'.jpg)'
+ b.setAttribute('aria-label',names[n])
+ b.title=names[n]
+ if([8,9,13,15,2,5].includes(n)){b.style.backgroundSize='145% auto';b.style.backgroundPosition='center 14%'}
+}
+Array.from($('#picks').children).forEach((b,i)=>art(b,covers[i]))
+for(let list of [[15,8,7,9,13,4,12,10,2,3,5],[12,10,4,2,15,3,5,8,13,9,7]]){
+ let row=document.createElement('div')
+ for(let n of list.concat(list)){let b=document.createElement('button');art(b,n);b.onclick=()=>{slide(n);modal.showModal()};row.append(b)}
+ $('#rows').append(row)
+}
+const download=$('#builds')
+document.querySelectorAll('a[href="#download"]').forEach(a=>a.onclick=e=>{e.preventDefault();download.showModal()})
+$('#dismiss').onclick=()=>download.close()
+for(let dlg of [download,modal])dlg.addEventListener('click',e=>{let r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dlg.close()})
+const base='https://github.com/moaajib/OCHORD/releases/download/'
+const types=[['arm64-v8a','ARM64','Recommended for most phones and tablets'],['','Universal','Larger download if you’re unsure'],['armeabi-v7a','ARM 32-bit','Older 32-bit Android phones'],['x86_64','x86-64','Intel and AMD tablets or emulators']]
+function release(tag,assets){
+ if(!/^v?\d+(\.\d+)+$/.test(tag)||parseInt(tag.replace(/^v/,''),10)<2)return
+ assets=assets.filter(url=>url.startsWith(base+tag+'/OCHORD-')&&url.endsWith('.apk'))
+ let links=types.map(([key,title,desc])=>{
+ let url=assets.find(u=>u.startsWith(base)&&u.toLowerCase().endsWith('.apk')&&(key?u.includes(key):!(/arm64|armeabi|x86/i.test(u))))
+ if(!url)return null
+ let a=document.createElement('a');a.href=url;a.innerHTML='<b>'+title+'</b><small>'+desc+'</small>';return a})
+ if(!links.some(Boolean))return
+ $('#buildList').replaceChildren(...links.filter(Boolean))
+ $('#version').textContent='Android · Public release '+tag
+}
+release('v2.0',types.map(([key])=>base+'v2.0/OCHORD-v2.0'+(key?'_'+key:'')+'.apk'))
+fetch('https://api.github.com/repos/moaajib/OCHORD/releases/latest').then(r=>r.json()).then(r=>release(r.tag_name,r.assets.map(a=>a.browser_download_url))).catch(()=>{})
+if(location.hash==='#install')download.showModal()
+</script></body></html>
