@@ -50,6 +50,13 @@ object LocalGroups {
     private const val ALBUM = "album"
     private const val ARTIST = "artist"
     private const val FOLDER = "folder"
+    private const val GENRE = "genre"
+    private const val YEAR = "year"
+    private const val ADDED = "added"
+    private const val PLAYED = "played"
+    private const val MOST = "Most played"
+    private const val RECENT = "Recently played"
+    private const val PLAYED_LIMIT = 100
 
     fun albumPageId(folderId: String, name: String): String = pageId(ALBUM, folderId, name)
 
@@ -64,7 +71,7 @@ object LocalGroups {
     private fun pageId(kind: String, folderId: String, name: String) =
         "$PREFIX$kind:${folderId.removePrefix("local:")}:$name"
 
-    private val KINDS = setOf(ALBUM, ARTIST, FOLDER)
+    private val KINDS = setOf(ALBUM, ARTIST, FOLDER, GENRE, YEAR, ADDED, PLAYED)
 
     private class Parsed(val kind: String, val folderId: String, val name: String)
 
@@ -99,6 +106,8 @@ object LocalGroups {
         val group = parse(browseId) ?: return emptyList()
         return when (group.kind) {
             ALBUM -> folderSongs.filter { it.albumName == group.name }.sortedForAlbum()
+            GENRE, YEAR, ADDED -> folderSongs.filter { it.tagName(group.kind) == group.name }.sortedByTitle()
+            PLAYED -> played(group.name, folderSongs)
             FOLDER -> folderSongs.filter { it.directory() == group.name }.sortedByTitle()
             else -> folderSongs.filter { it.artist == group.name }.sortedByTitle()
         }
@@ -163,6 +172,47 @@ object LocalGroups {
      * The Artists tab, by name. No cover of their own: a track's sleeve is not
      * a picture of whoever made it, so the page opens on a placeholder.
      */
+    fun genresOf(folderId: String, songs: List<Song>) = tagGroups(GENRE, folderId, songs).sortedBy { it.title }
+
+    fun yearsOf(folderId: String, songs: List<Song>) = tagGroups(YEAR, folderId, songs).sortedByDescending { it.title }
+
+    /** Months in which files arrived, newest first. */
+    fun addedOf(folderId: String, songs: List<Song>) = tagGroups(ADDED, folderId, songs)
+        .sortedByDescending { group -> group.songs.maxOf { LocalTags.of(it.localUri)?.added ?: 0L } }
+
+    private fun Song.tagName(kind: String): String? {
+        val tags = LocalTags.of(localUri) ?: return null
+        return when (kind) {
+            GENRE -> tags.genre?.takeIf { it.isNotBlank() }
+            YEAR -> tags.year.takeIf { it > 0 }?.toString()
+            else -> tags.added.takeIf { it > 0 }?.let { LocalTags.month(it) }
+        }
+    }
+
+    private fun tagGroups(kind: String, folderId: String, songs: List<Song>): List<LocalGroup> =
+        songs.groupBy { it.tagName(kind) }.mapNotNull { (name, group) ->
+            if (name == null) return@mapNotNull null
+            LocalGroup(pageId(kind, folderId, name), name, "", null, BrowseType.PLAYLIST, group.sortedByTitle())
+        }
+
+    fun playedOf(folderId: String, songs: List<Song>): List<LocalGroup> =
+        listOf(MOST, RECENT).mapNotNull { name ->
+            val list = played(name, songs)
+            if (list.isEmpty()) null
+            else LocalGroup(pageId(PLAYED, folderId, name), name, "", null, BrowseType.PLAYLIST, list)
+        }
+
+    private fun played(name: String, songs: List<Song>): List<Song> =
+        if (name == MOST) {
+            songs.filter { (LocalTags.played(it.videoId)?.plays ?: 0) > 0 }
+                .sortedByDescending { LocalTags.played(it.videoId)?.plays }
+                .take(PLAYED_LIMIT)
+        } else {
+            songs.filter { LocalTags.played(it.videoId) != null }
+                .sortedByDescending { LocalTags.played(it.videoId)?.last }
+                .take(PLAYED_LIMIT)
+        }
+
     fun artistsOf(folderId: String, songs: List<Song>): List<LocalGroup> =
         songs.groupBy { it.artist }
             .map { (name, group) -> artist(folderId, name, group) }
