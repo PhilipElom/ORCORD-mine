@@ -67,8 +67,7 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
         Column(
             Modifier
                 .width(ALERT_WIDTH)
-                .clip(RoundedCornerShape(ALERT_CORNER))
-                .background(MaterialTheme.colorScheme.surface),
+                .then(panelGlass(RoundedCornerShape(ALERT_CORNER))),
         ) {
             Column(
                 Modifier
@@ -288,11 +287,11 @@ private fun readFileDetails(context: android.content.Context, song: Song): List<
             add("Size", "%.2f MB".format(it.statSize / 1_000_000.0))
         }
     }
-    add("File path", song.localPath())
+    add("File path", song.devicePath())
     return rows
 }
 
-private fun Song.localPath(): String? = localUri?.let { android.net.Uri.parse(it).path }
+private fun Song.devicePath(): String? = localUri?.let { android.net.Uri.parse(it).path }
 
 /** Best MusicBrainz match by title and artist; empty when offline or unsure. */
 private fun lookUpMusicBrainz(song: Song): List<Pair<String, String>> = runCatching {
