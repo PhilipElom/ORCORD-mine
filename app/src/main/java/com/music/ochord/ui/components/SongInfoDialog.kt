@@ -52,13 +52,23 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
         value = SongInfoRepository.load(song)
     }
     val creditsScroll = rememberScrollState()
+    val brainz by produceState(emptyList<Pair<String, String>>(), song.videoId) {
+        value = emptyList()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { lookUpMusicBrainz(song) }
+    }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val fileDetails by produceState(emptyList<Pair<String, String>>(), song.localUri) {
+        value = emptyList()
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { readFileDetails(context, song) }
+    }
     val onSurface = MaterialTheme.colorScheme.onSurface
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             Modifier
                 .width(ALERT_WIDTH)
-                .then(panelGlass(RoundedCornerShape(ALERT_CORNER))),
+                .clip(RoundedCornerShape(ALERT_CORNER))
+                .background(MaterialTheme.colorScheme.surface),
         ) {
             Column(
                 Modifier
@@ -122,6 +132,10 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                             info?.credits?.takeIf { it.isNotEmpty() }?.forEach { credit ->
                                 AlertRule(Modifier.padding(start = 16.dp))
                                 SongInfoCreditRow(role = credit.role, names = credit.text)
+                            }
+                            (brainz + fileDetails).forEach { (label, value) ->
+                                AlertRule(Modifier.padding(start = 16.dp))
+                                SongInfoCreditRow(role = label, names = value)
                             }
                             if (info?.failed == true) {
                                 Text(
@@ -233,3 +247,70 @@ private fun SongInfoCreditRow(role: String, names: String) {
         )
     }
 }
+
+/** Tags and stream format of a file on the device; empty for streamed songs. */
+private fun readFileDetails(context: android.content.Context, song: Song): List<Pair<String, String>> {
+    val uri = android.net.Uri.parse(song.localUri ?: return emptyList())
+    val rows = mutableListOf<Pair<String, String>>()
+    fun add(label: String, value: String?) {
+        if (!value.isNullOrBlank()) rows += label to value
+    }
+    runCatching {
+        val tags = android.media.MediaMetadataRetriever()
+        try {
+            tags.setDataSource(context, uri)
+            fun tag(key: Int) = tags.extractMetadata(key)
+            add("Album artist", tag(android.media.MediaMetadataRetriever.METADATA_KEY_ALBUMARTIST))
+            add("Composer", tag(android.media.MediaMetadataRetriever.METADATA_KEY_COMPOSER))
+            add("Genre", tag(android.media.MediaMetadataRetriever.METADATA_KEY_GENRE))
+            add("Year", tag(android.media.MediaMetadataRetriever.METADATA_KEY_YEAR))
+            add("Track", tag(android.media.MediaMetadataRetriever.METADATA_KEY_CD_TRACK_NUMBER))
+            add("Disc", tag(android.media.MediaMetadataRetriever.METADATA_KEY_DISC_NUMBER))
+            add("Bitrate", tag(android.media.MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toIntOrNull()?.let { "${it / 1000} kbps" })
+        } finally {
+            tags.release()
+        }
+    }
+    runCatching {
+        val extractor = android.media.MediaExtractor()
+        try {
+            extractor.setDataSource(context, uri, null)
+            val format = extractor.getTrackFormat(0)
+            add("Format", format.getString(android.media.MediaFormat.KEY_MIME))
+            add("Sample rate", "${format.getInteger(android.media.MediaFormat.KEY_SAMPLE_RATE) / 1000.0} kHz")
+            add("Channels", format.getInteger(android.media.MediaFormat.KEY_CHANNEL_COUNT).toString())
+        } finally {
+            extractor.release()
+        }
+    }
+    runCatching {
+        context.contentResolver.openFileDescriptor(uri, "r")?.use {
+            add("Size", "%.2f MB".format(it.statSize / 1_000_000.0))
+        }
+    }
+    add("File path", song.localPath())
+    return rows
+}
+
+private fun Song.localPath(): String? = localUri?.let { android.net.Uri.parse(it).path }
+
+/** Best MusicBrainz match by title and artist; empty when offline or unsure. */
+private fun lookUpMusicBrainz(song: Song): List<Pair<String, String>> = runCatching {
+    fun quoted(text: String) = "\"" + text.replace("\\", " ").replace("\"", " ") + "\""
+    val query = "recording:${quoted(song.title)} AND artist:${quoted(song.artist)}"
+    val url = java.net.URL(
+        "https://musicbrainz.org/ws/2/recording?fmt=json&limit=1&query=" + java.net.URLEncoder.encode(query, "UTF-8"),
+    )
+    val connection = url.openConnection() as java.net.HttpURLConnection
+    connection.connectTimeout = 8000
+    connection.readTimeout = 8000
+    connection.setRequestProperty("User-Agent", "OCHORD/1.1 (https://github.com/moaajib/OCHORD)")
+    val body = connection.inputStream.bufferedReader().use { it.readText() }
+    val hit = org.json.JSONObject(body).getJSONArray("recordings").getJSONObject(0)
+    if (hit.optInt("score") < 90) return@runCatching emptyList<Pair<String, String>>()
+    listOf(
+        "MusicBrainz release" to (hit.optJSONArray("releases")?.optJSONObject(0)?.optString("title") ?: ""),
+        "First released" to hit.optString("first-release-date"),
+        "MusicBrainz track ID" to hit.optString("id"),
+    ).filter { it.second.isNotBlank() }
+}.getOrDefault(emptyList())
