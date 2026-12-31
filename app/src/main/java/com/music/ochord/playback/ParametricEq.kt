@@ -58,6 +58,31 @@ class ParametricEq(val preampDb: Float, val bands: List<Band>) {
             return if (bands.isEmpty()) null else ParametricEq(preamp.coerceIn(-30f, 12f), bands.take(32))
         }
 
+        /** Writes the same text format [parse] reads. */
+        fun format(preampDb: Float, bands: List<Band>): String = buildString {
+            append("Preamp: $preampDb dB\n")
+            bands.forEachIndexed { i, b ->
+                val kind = when (b.type) { Type.PEAK -> "PK"; Type.LOW_SHELF -> "LSC"; Type.HIGH_SHELF -> "HSC" }
+                append("Filter ${i + 1}: ON $kind Fc ${b.hz} Hz Gain ${b.gainDb} dB Q ${b.q}\n")
+            }
+        }
+
+        /** Combined level change of the bands at [hz], for drawing the curve. */
+        fun responseDb(bands: List<Band>, hz: Double, rate: Int = 48000): Float {
+            val w = 2 * PI * hz / rate
+            var db = 0.0
+            for (band in bands) {
+                val k = coefficients(band, rate)
+                fun power(c0: Double, c1: Double, c2: Double): Double {
+                    val re = c0 + c1 * cos(w) + c2 * cos(2 * w)
+                    val im = c1 * sin(w) + c2 * sin(2 * w)
+                    return re * re + im * im
+                }
+                db += 10 * log10(power(k[0], k[1], k[2]) / power(1.0, k[3], k[4]))
+            }
+            return db.toFloat()
+        }
+
         /** RBJ cookbook biquad as b0, b1, b2, a1, a2. */
         private fun coefficients(b: Band, rate: Int): DoubleArray {
             val a = 10.0.pow(b.gainDb / 40.0)
