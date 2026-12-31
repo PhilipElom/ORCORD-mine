@@ -423,7 +423,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
     }
 
     companion object {
-        private const val TAG = "BitChordEqualizer"
+        private const val TAG = "OchordEqualizer"
 
         private const val BYTES_PER_SAMPLE = 2
 
