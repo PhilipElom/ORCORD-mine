@@ -154,7 +154,7 @@ enum class KeepScreenOnMode(val label: String) {
  * lighter and spaces it to Apple Music's own screens; [LEGACY] is the cut the
  * app shipped with before that, every weight its own and spaced tight.
  */
-enum class AppFont { DEFAULT, LEGACY }
+enum class AppFont { DEFAULT, LEGACY, SYSTEM, SERIF, MONOSPACE, VAZIRMATN }
 
 /**
  * Which of the equaliser's two tabs is driving the sound.
@@ -290,7 +290,7 @@ object AppSettings {
     val wifiOnlyDownloads = MutableStateFlow(false)
 
     /**
-     * Keep ordinary downloads in Music/BitChord where other music apps can see
+     * Keep ordinary downloads in Music/OCHORD where other music apps can see
      * them. Off (the default) keeps downloads in this app's private storage.
      * HLS downloads always stay private because they are a playlist package,
      * not one portable audio file.
@@ -542,7 +542,7 @@ object AppSettings {
     /** Dynamically tints key UI accents from the playing track's artwork. */
     val dynamicColorAccent = MutableStateFlow(false)
 
-    /** First-open Name & Login wizard removed — users go straight in and sign in via Settings. */
+    /** Default to complete until the install state is known. */
     val onboardingComplete = MutableStateFlow(true)
 
     /** Requests sustained full hardware performance / max refresh rate (on by default). */
@@ -555,7 +555,41 @@ object AppSettings {
     val stopOnTaskRemoved = MutableStateFlow(true)
 
     /** Hides the volume slider on the main player (locked on). */
-    val hideVolumeBar = MutableStateFlow(true)
+    val hideVolumeBar = MutableStateFlow(false)
+    val sleeveMotion = MutableStateFlow(true)
+    val readingMode = MutableStateFlow(false)
+    val wordGuide = MutableStateFlow(false)
+    fun setSleeveMotion(value: Boolean) {
+        sleeveMotion.value = value
+        prefs.edit().putBoolean("sleeve_motion", value).apply()
+    }
+    fun setReadingMode(value: Boolean) {
+        readingMode.value = value
+        prefs.edit().putBoolean("lyric_reading", value).apply()
+    }
+    fun setWordGuide(value: Boolean) {
+        wordGuide.value = value
+        prefs.edit().putBoolean("word_guide", value).apply()
+    }
+    val smartQueue = MutableStateFlow(true)
+    val smartDownloads = MutableStateFlow(false)
+    val forYou = MutableStateFlow(true)
+    fun setSmartQueue(value: Boolean) {
+        smartQueue.value = value
+        prefs.edit().putBoolean("smart_queue", value).apply()
+    }
+    fun setSmartDownloads(value: Boolean) {
+        smartDownloads.value = value
+        prefs.edit().putBoolean("smart_downloads", value).apply()
+    }
+    fun setForYou(value: Boolean) {
+        val rows = homeLayout.value.sections
+        val pref = rows.firstOrNull { it.key == HomeLayout.MADE_FOR_YOU }
+        val next = pref?.copy(visible = value) ?: HomeSectionPref(HomeLayout.MADE_FOR_YOU, "Made for you", value)
+        setHomeLayout(HomeLayout(if (pref == null) rows + next else rows.map { if (it.key == next.key) next else it }))
+    }
+    val smartFade = MutableStateFlow(false)
+    val artworkGestures = MutableStateFlow(true)
 
     /** Hides the drag handle at the top of the main player (locked on). */
     val hidePlayerHandle = MutableStateFlow(true)
@@ -572,11 +606,9 @@ object AppSettings {
     /** Show previously played songs above Now playing in the queue. */
     val showQueueHistory = MutableStateFlow(true)
 
-    /** Show the Audio Output (pipeline) icon on the main player bottom bar (mutually exclusive with Cast). */
+    /** Show the Audio Output (pipeline) icon on the main player bottom bar. */
     val showAudioOutputButton = MutableStateFlow(false)
 
-    /** Show the Cast icon on the main player bottom bar (mutually exclusive with Audio Output). */
-    val showCastButton = MutableStateFlow(true)
 
     /** Swiping a song row plays it next instead of adding it to the end of the queue (locked on). */
     val swipeToPlayNext = MutableStateFlow(true)
@@ -595,19 +627,18 @@ object AppSettings {
     val hideRecents = MutableStateFlow(false)
 
     /** Music videos come off the Home feed, along with any shelf left with nothing else on it. */
+    val printArtworkTitles = MutableStateFlow(false)
+    val showCollections = MutableStateFlow(true)
+    val showDailyMix = MutableStateFlow(true)
+    val preferInstant = MutableStateFlow(false)
+    fun setOption(key: String, state: MutableStateFlow<Boolean>, value: Boolean) {
+        state.value = value
+        prefs.edit().putBoolean(key,value).apply()
+    }
     val hideHomeVideos = MutableStateFlow(true)
 
     /** Home's Top Picks for You shelf. */
     val hideTopPicks = MutableStateFlow(false)
-
-    /**
-     * Speed dial on Home: YouTube's Listen again — what the account plays
-     * most, the shelf YouTube Music's own apps now call Speed dial — drawn as
-     * a grid at the head of Home. Off keeps it as the feed sends it.
-     */
-    val homeSpeedDial = MutableStateFlow(false)
-    val homeMixesDial = MutableStateFlow(true)
-    val homeFeelingLucky = MutableStateFlow(true)
 
     /** Home's row of category chips (Podcasts, Romance, Relax…) at the top of the feed. */
     val hideHomeChips = MutableStateFlow(true)
@@ -719,6 +750,17 @@ object AppSettings {
     val menuOpacity = MutableStateFlow(DEFAULT_MENU_OPACITY)
 
     /** Mini player cover artwork shape style. */
+    val miniProgress = MutableStateFlow(true)
+    val albumAwareFade = MutableStateFlow(true)
+    fun setMiniProgress(on: Boolean) {
+        miniProgress.value = on
+        prefs.edit().putBoolean("mini_progress", on).apply()
+    }
+    fun setAlbumAwareFade(on: Boolean) {
+        albumAwareFade.value = on
+        prefs.edit().putBoolean("album_aware", on).apply()
+    }
+    private var stationaryShape = MiniPlayerArtStyle.ROUNDED
     val miniPlayerArtStyle = MutableStateFlow(MiniPlayerArtStyle.ROUNDED)
 
     /** Whether the mini player cover art rotates continuously while playing. */
@@ -728,11 +770,22 @@ object AppSettings {
      * Player open/close animation speed level (0..4):
      * 0 = Very Slow, 1 = Classic BitChord, 2 = Smooth (default), 3 = Snappy, 4 = Instant.
      */
+    val playerAnimationSpeed = MutableStateFlow(2)
     val playerSlideSpeed = MutableStateFlow(2)
     /** Normalized playlist IDs whose sync warning banner / Retry menu item were explicitly skipped by the user. */
     val dismissedSyncBanners = MutableStateFlow<Set<String>>(emptySet())
 
     /** Navigation bar tab visibility (Library stays always visible). */
+    val navOrder = MutableStateFlow((0..5).toList())
+    val navSettings = MutableStateFlow(false)
+    val offlineMotion = MutableStateFlow(false)
+    fun moveTab(index: Int, by: Int) {
+        val ids = navOrder.value.toMutableList()
+        if (index !in ids.indices || index + by !in ids.indices) return
+        ids.add(index + by, ids.removeAt(index))
+        navOrder.value = ids
+        prefs.edit().putString("tabOrder", ids.joinToString(",")).apply()
+    }
     val showNavHome = MutableStateFlow(true)
     val showNavExplore = MutableStateFlow(true)
     val showNavRadio = MutableStateFlow(true)
@@ -745,7 +798,7 @@ object AppSettings {
     val DEFAULT_HOME_LAYOUT = HomeLayout(
         sections = listOf(
             HomeSectionPref(key = "top_picks", title = "Top Picks"),
-            HomeSectionPref(key = "shelf:listen again", title = "Speed dial"),
+            HomeSectionPref(key = "made_for_you", title = "Made for you"),
             HomeSectionPref(key = "recents", title = "Recents"),
             HomeSectionPref(key = "find_your_mood", title = "Find Your Mood"),
             HomeSectionPref(key = "shelf:from your library", title = "From your library"),
@@ -876,15 +929,6 @@ object AppSettings {
     val fullBleedArtwork = MutableStateFlow(false)
 
     /**
-     * The album and playlist page's answer to [fullBleedArtwork]: the sleeve
-     * runs edge to edge off the top of the screen and dissolves into the page
-     * colour, instead of sitting framed in the middle. Everything under it —
-     * the page colour, title, credit and buttons — stays as it is. Off by
-     * default, the framed sleeve being the page's own look.
-     */
-    val fullBleedDetailArtwork = MutableStateFlow(false)
-
-    /**
      * Gives the still cover in the full-bleed player the 3:4 shape a portrait
      * animated cover has: the player's full width, a third again as tall,
      * cropped from the square. Only means anything under [fullBleedArtwork].
@@ -896,16 +940,7 @@ object AppSettings {
     val showTotalDuration = MutableStateFlow(false)
 
     /**
-     * What the main player stands on below the artwork.
-     *
-     * [PlayerTheme.DEFAULT] because that is the look people asked to have back,
-     * and because the alternatives each give something up: see
-     * [ArtworkMesh][com.music.ochord.ui.player.ArtworkMesh] for what
-     * [PlayerTheme.LEGACY]'s quantiser does to a cover that is nine-tenths black
-     * with a red stripe (a red screen), and
-     * [ArtworkMeshBackdrop][com.music.ochord.ui.player.ArtworkMeshBackdrop] for
-     * its cost (blobs that drift are a full-screen blur redrawn while they move,
-     * where a mesh is drawn once per track and then composited).
+     * Artwork finish used on the phone player.
      */
     val playerTheme = MutableStateFlow(PlayerTheme.APPLE_DYNAMIC)
 
@@ -1162,14 +1197,6 @@ object AppSettings {
      */
     val versionAlignmentInProgress = MutableStateFlow(false)
 
-    /**
-     * A temporary cap on [effectiveAudioQuality], for as long as something other
-     * than this phone's own speaker is playing — the BitChord watch app, whose
-     * audio goes over a Bluetooth link that cannot keep up with lossless. Never
-     * persisted, never shown: the listener's own settings are untouched, and
-     * apply again the moment the phone takes the music back.
-     */
-    val streamCeilingOverride = MutableStateFlow<AudioQuality?>(null)
 
     /** The ceiling that applies to a stream started right now. */
     val effectiveAudioQuality: AudioQuality
@@ -1177,23 +1204,17 @@ object AppSettings {
             wifi = audioQualityWifi.value,
             cellular = audioQualityCellular.value,
             metered = meteredConnection.value,
-            override = streamCeilingOverride.value,
         )
 
     /**
      * [effectiveAudioQuality] from values a caller already holds — a screen
-     * that collected the four flows so it recomposes when any of them moves.
+     * that collected the three flows so it recomposes when any of them moves.
      */
     fun ceilingFor(
         wifi: AudioQuality,
         cellular: AudioQuality,
         metered: Boolean?,
-        override: AudioQuality?,
-    ): AudioQuality {
-        val chosen = if (metered == true) cellular else wifi
-        val cap = override ?: return chosen
-        return if (chosen.ordinal > cap.ordinal) cap else chosen
-    }
+    ): AudioQuality = if (metered == true) cellular else wifi
 
     /**
      * Whether a download may start on the connection in hand.
@@ -1212,8 +1233,15 @@ object AppSettings {
      * one here was a measurable slice of cold start.
      */
     fun init(context: Context, authStore: AuthStore) {
-        prefs = context.getSharedPreferences("bitchord_settings", Context.MODE_PRIVATE)
+        prefs = context.getSharedPreferences("ochord_settings", Context.MODE_PRIVATE)
+        if (!prefs.contains(KEY_ONBOARDING_COMPLETE)) {
+            // Older releases never wrote this flag. Preserve those installations.
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            val existing = info.lastUpdateTime > info.firstInstallTime || prefs.contains(KEY_LAST_VERSION_CODE)
+            prefs.edit().putBoolean(KEY_ONBOARDING_COMPLETE, existing).apply()
+        }
         this.authStore = authStore
+        com.music.ochord.ui.screens.Intelligence.init(context.applicationContext)
         moveSecretsOutOfSettings()
         com.music.ochord.data.spotify.LocalPlaylistStore.init(context)
         com.music.ochord.data.OfflinePlaylists.init(
@@ -1323,6 +1351,7 @@ object AppSettings {
         downloadLikedSongs.value = prefs.getBoolean(KEY_DOWNLOAD_LIKED_SONGS, true)
         directSourceDownload.value = prefs.getBoolean(KEY_DIRECT_SOURCE_DOWNLOAD, true)
         autoDownloadPinnedPlaylists.value = prefs.getBoolean(KEY_AUTO_DOWNLOAD_PINNED_PLAYLISTS, true)
+        if (prefs.contains("fadeCurve")) prefs.edit().remove("fadeCurve").apply()
         crossfadeSeconds.value = prefs.getInt(KEY_CROSSFADE, 0)
         hapticFeedbackEnabled.value = prefs.getBoolean(KEY_HAPTIC_FEEDBACK, true)
         HapticsSettings.enabled = hapticFeedbackEnabled.value
@@ -1342,12 +1371,13 @@ object AppSettings {
         loudnessOffOnSpeaker.value = prefs.getBoolean(KEY_LOUDNESS_OFF_ON_SPEAKER, true)
         dolbyAtmos.value = prefs.getBoolean(KEY_DOLBY_ATMOS, true)
         forceDolbyAtmos.value = prefs.getBoolean(KEY_FORCE_DOLBY_ATMOS, true)
-        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, false)
+        directSourceStream.value = prefs.getBoolean(KEY_DIRECT_SOURCE_STREAM, !prefs.contains(KEY_SEAMLESS_QUALITY_UPGRADE))
         // Mutual exclusion: only Direct Source Stream OR Seamless Quality Upgrade may be ON.
         val storedSeamless = prefs.getBoolean(KEY_SEAMLESS_QUALITY_UPGRADE, true)
         seamlessQualityUpgrade.value = if (directSourceStream.value) false else storedSeamless
         bitPerfectWaitForNextTrack.value = prefs.getBoolean(KEY_BIT_PERFECT_WAIT_NEXT_TRACK, true)
         youtubePremiumAudio.value = prefs.getBoolean(KEY_YOUTUBE_PREMIUM_AUDIO, true)
+        com.music.ochord.playback.audio.OrbitAudio.init(prefs)
         spatialAudio.value = prefs.getBoolean(KEY_SPATIAL_AUDIO, false)
         equalizerEnabled.value = prefs.getBoolean(KEY_EQ_ENABLED, false)
         applyAutoEq(prefs.getString("auto_eq", null))
@@ -1383,32 +1413,36 @@ object AppSettings {
         keepScreenOnMode.value = loadedKeepMode
         keepScreenOn.value = loadedKeepMode != KeepScreenOnMode.OFF
         dynamicColorAccent.value = prefs.getBoolean(KEY_DYNAMIC_COLOR_ACCENT, false)
-        onboardingComplete.value = true
+        onboardingComplete.value = prefs.getBoolean(KEY_ONBOARDING_COMPLETE, true)
         highPerformanceMode.value = prefs.getBoolean(KEY_HIGH_PERFORMANCE_MODE, true)
         performanceRefreshRate.value = normalizePerformanceRefreshRate(
             prefs.getInt(KEY_PERFORMANCE_REFRESH_RATE, DEFAULT_PERFORMANCE_REFRESH_RATE),
         )
         stopOnTaskRemoved.value = true
-        hideVolumeBar.value = true
+        hideVolumeBar.value = prefs.getBoolean(KEY_HIDE_VOLUME_BAR, false)
+        readingMode.value = prefs.getBoolean("lyric_reading", false)
+        wordGuide.value = prefs.getBoolean("word_guide", false)
+        smartQueue.value = prefs.getBoolean("smart_queue", true)
+        smartDownloads.value = prefs.getBoolean("smart_downloads", false)
+        forYou.value = prefs.getBoolean("for_you_home", true)
+        smartFade.value = prefs.getBoolean("smart_fade", false)
+        artworkGestures.value = prefs.getBoolean("art_gestures", true)
         hidePlayerHandle.value = true
         hideStatusBarInPlayer.value = prefs.getBoolean(KEY_HIDE_STATUS_BAR_IN_PLAYER, false)
         hideSongStatus.value = true
         lyricsCardLogo.value = prefs.getBoolean(KEY_LYRICS_CARD_LOGO, true)
         showQueueHistory.value = prefs.getBoolean(KEY_SHOW_QUEUE_HISTORY, true)
         showAudioOutputButton.value = prefs.getBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, false)
-        showCastButton.value = prefs.getBoolean(KEY_SHOW_CAST_BUTTON, true)
-        if (showCastButton.value && showAudioOutputButton.value) {
-            showAudioOutputButton.value = false
-        }
         swipeToPlayNext.value = true
         dontRepeatSuggestions.value = true
         preferMusicOnly.value = prefs.getBoolean(KEY_PREFER_MUSIC_ONLY, true)
         hideRecents.value = prefs.getBoolean(KEY_HIDE_RECENTS, false)
+        printArtworkTitles.value = prefs.getBoolean("printArtworkTitles", false)
+        showCollections.value = prefs.getBoolean("showCollections",true)
+        showDailyMix.value = prefs.getBoolean("showDailyMix",true)
+        preferInstant.value = prefs.getBoolean("preferInstant",false)
         hideHomeVideos.value = prefs.getBoolean(KEY_HIDE_HOME_VIDEOS, true)
         hideTopPicks.value = prefs.getBoolean(KEY_HIDE_TOP_PICKS, false)
-        homeSpeedDial.value = prefs.getBoolean(KEY_HOME_SPEED_DIAL, false)
-        homeMixesDial.value = prefs.getBoolean(KEY_HOME_MIXES_DIAL, true)
-        homeFeelingLucky.value = prefs.getBoolean(KEY_HOME_FEELING_LUCKY, true)
         hideHomeChips.value = prefs.getBoolean(KEY_HIDE_HOME_CHIPS, true)
         hideHomeMoods.value = prefs.getBoolean(KEY_HIDE_HOME_MOODS, false)
         showLocalMusic.value = prefs.getBoolean(KEY_SHOW_LOCAL_MUSIC, false)
@@ -1445,13 +1479,22 @@ object AppSettings {
         }.getOrDefault(RimColor.GREY)
         barOpacity.value = prefs.getFloat(KEY_BAR_OPACITY, DEFAULT_BAR_OPACITY).coerceIn(0f, 1f)
         menuOpacity.value = prefs.getFloat(KEY_MENU_OPACITY, DEFAULT_MENU_OPACITY).coerceIn(0f, 1f)
-        miniPlayerArtStyle.value = runCatching {
+        miniProgress.value = prefs.getBoolean("mini_progress", true)
+        albumAwareFade.value = prefs.getBoolean("album_aware", true)
+        stationaryShape = runCatching {
             MiniPlayerArtStyle.valueOf(prefs.getString(KEY_MINI_PLAYER_ART_STYLE, null).orEmpty())
         }.getOrDefault(MiniPlayerArtStyle.ROUNDED)
         miniPlayerSpinningArt.value = prefs.getBoolean(KEY_MINI_PLAYER_SPINNING, false)
+        miniPlayerArtStyle.value = if (miniPlayerSpinningArt.value) MiniPlayerArtStyle.CIRCLE else stationaryShape
         playerSlideSpeed.value = prefs.getInt(KEY_PLAYER_SLIDE_SPEED, 2).coerceIn(0, 4)
         com.music.ochord.ui.components.AppMotion.setLevel(playerSlideSpeed.value)
+        if (!prefs.contains(KEY_PLAYER_ANIMATION)) setPlayerAnimationSpeed(playerSlideSpeed.value)
+        else playerAnimationSpeed.value = prefs.getInt(KEY_PLAYER_ANIMATION, 2).coerceIn(0, 4)
         dismissedSyncBanners.value = readDismissedSyncBanners()
+        navOrder.value = (prefs.getString("tabOrder", "").orEmpty().split(",")
+            .mapNotNull { it.toIntOrNull() }.filter { it in 0..5 } + (0..5)).distinct()
+        navSettings.value = prefs.getBoolean("tabSettings", false)
+        offlineMotion.value = prefs.getBoolean("offlineMotion", false)
         showNavHome.value = prefs.getBoolean(KEY_SHOW_NAV_HOME, true)
         showNavExplore.value = prefs.getBoolean(KEY_SHOW_NAV_EXPLORE, true)
         showNavRadio.value = prefs.getBoolean(KEY_SHOW_NAV_RADIO, true)
@@ -1461,6 +1504,19 @@ object AppSettings {
                 runCatching { homeLayoutJson.decodeFromString(HomeLayout.serializer(), stored) }.getOrNull()
             }
             ?: DEFAULT_HOME_LAYOUT
+        // Retire the grid preferences without changing saved shelf order or visibility.
+        val oldDialKeys = listOf("home_speed_dial", "home_mixes_dial", "home_feeling_lucky")
+        if (oldDialKeys.any { prefs.contains(it) }) {
+            val editor = prefs.edit()
+            oldDialKeys.forEach { editor.remove(it) }
+            editor.apply()
+        }
+        val savedHome = homeLayout.value
+        savedHome.sections.firstOrNull { it.key == HomeLayout.MADE_FOR_YOU }?.let { forYou.value = it.visible }
+        val renamed = savedHome.sections.map {
+            if (it.key == "shelf:listen again" && it.title == "Speed dial") it.copy(title = "Listen again") else it
+        }
+        if (renamed != savedHome.sections) setHomeLayout(savedHome.copy(sections = renamed))
         squareVideoThumbnails.value = prefs.getBoolean(KEY_SQUARE_VIDEO_THUMBNAILS, false)
         VideoThumbnails.square = squareVideoThumbnails.value
         smartVersionAlignment.value = true
@@ -1476,6 +1532,7 @@ object AppSettings {
         if (highPerformanceMode.value) {
             reduceDynamicBlur.value = false
         }
+        sleeveMotion.value = prefs.getBoolean("sleeve_motion", true)
         animatedCanvas.value = prefs.getBoolean(KEY_ANIMATED_CANVAS, false)
         canvasOverCellular.value = prefs.getBoolean(KEY_CANVAS_OVER_CELLULAR, true)
         disableSpotifyCanvas.value = prefs.getBoolean(KEY_DISABLE_SPOTIFY_CANVAS, false)
@@ -1484,14 +1541,9 @@ object AppSettings {
         updateEffectiveSpotifyCanvasSettings()
         fullBleedArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_ARTWORK, false)
         portraitCoverArt.value = prefs.getBoolean(KEY_PORTRAIT_COVER_ART, false)
-        fullBleedDetailArtwork.value = prefs.getBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, false)
         showTotalDuration.value = prefs.getBoolean(KEY_SHOW_TOTAL_DURATION, false)
         // The old legacy mesh switch answers until a theme has been picked.
-        playerTheme.value = runCatching {
-            PlayerTheme.valueOf(prefs.getString(KEY_PLAYER_THEME, null).orEmpty())
-        }.getOrElse {
-            if (prefs.getBoolean(KEY_LEGACY_MESH_GRADIENT, false)) PlayerTheme.LEGACY else PlayerTheme.APPLE_DYNAMIC
-        }
+        playerTheme.value = PlayerTheme.restore(prefs.getString(KEY_PLAYER_THEME, null))
         lastPlayerScreen.value = runCatching {
             LastPlayerScreen.valueOf(
                 prefs.getString(KEY_LAST_PLAYER_SCREEN, null) ?: LastPlayerScreen.MAIN.name,
@@ -1723,6 +1775,7 @@ object AppSettings {
 
     fun setCrossfadeSeconds(value: Int) {
         crossfadeSeconds.value = value
+        if (value == 0 && smartFade.value) setSmartFade(false)
         prefs.edit().putInt(KEY_CROSSFADE, value).apply()
     }
 
@@ -1901,21 +1954,6 @@ object AppSettings {
     fun setHideHomeVideos(value: Boolean) {
         hideHomeVideos.value = value
         prefs.edit().putBoolean(KEY_HIDE_HOME_VIDEOS, value).apply()
-    }
-
-    fun setHomeSpeedDial(value: Boolean) {
-        homeSpeedDial.value = value
-        prefs.edit().putBoolean(KEY_HOME_SPEED_DIAL, value).apply()
-    }
-
-    fun setHomeMixesDial(value: Boolean) {
-        homeMixesDial.value = value
-        prefs.edit().putBoolean(KEY_HOME_MIXES_DIAL, value).apply()
-    }
-
-    fun setHomeFeelingLucky(value: Boolean) {
-        homeFeelingLucky.value = value
-        prefs.edit().putBoolean(KEY_HOME_FEELING_LUCKY, value).apply()
     }
 
     fun setHideTopPicks(value: Boolean) {
@@ -2189,38 +2227,27 @@ object AppSettings {
 
     fun setShowAudioOutputButton(value: Boolean) {
         showAudioOutputButton.value = value
-        if (value && showCastButton.value) {
-            showCastButton.value = false
-            prefs.edit()
-                .putBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, true)
-                .putBoolean(KEY_SHOW_CAST_BUTTON, false)
-                .apply()
-        } else {
-            prefs.edit().putBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, value).apply()
-        }
+        prefs.edit().putBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, value).apply()
     }
 
-    fun setShowCastButton(value: Boolean) {
-        showCastButton.value = value
-        if (value && showAudioOutputButton.value) {
-            showAudioOutputButton.value = false
-            prefs.edit()
-                .putBoolean(KEY_SHOW_CAST_BUTTON, true)
-                .putBoolean(KEY_SHOW_AUDIO_OUTPUT_BUTTON, false)
-                .apply()
-        } else {
-            prefs.edit().putBoolean(KEY_SHOW_CAST_BUTTON, value).apply()
-        }
-    }
 
     fun setMiniPlayerArtStyle(value: MiniPlayerArtStyle) {
+        stationaryShape = value
+        if (value != MiniPlayerArtStyle.CIRCLE && miniPlayerSpinningArt.value) setMiniPlayerSpinningArt(false)
         miniPlayerArtStyle.value = value
         prefs.edit().putString(KEY_MINI_PLAYER_ART_STYLE, value.name).apply()
     }
 
     fun setMiniPlayerSpinningArt(value: Boolean) {
+        miniPlayerArtStyle.value = if (value) MiniPlayerArtStyle.CIRCLE else stationaryShape
         miniPlayerSpinningArt.value = value
         prefs.edit().putBoolean(KEY_MINI_PLAYER_SPINNING, value).apply()
+    }
+
+    fun setPlayerAnimationSpeed(level: Int) {
+        val clamped = level.coerceIn(0, 4)
+        playerAnimationSpeed.value = clamped
+        prefs.edit().putInt(KEY_PLAYER_ANIMATION, clamped).apply()
     }
 
     fun setPlayerSlideSpeed(level: Int) {
@@ -2275,6 +2302,8 @@ object AppSettings {
     /** Saves the listener's Home order and visibility. An empty layout restores the default. */
     fun setHomeLayout(layout: HomeLayout) {
         homeLayout.value = layout
+        forYou.value = layout.isVisible(HomeLayout.MADE_FOR_YOU)
+        prefs.edit().putBoolean("for_you_home", forYou.value).apply()
         prefs.edit()
             .putString(KEY_HOME_LAYOUT, homeLayoutJson.encodeToString(HomeLayout.serializer(), layout))
             .apply()
@@ -2291,6 +2320,22 @@ object AppSettings {
     fun setDisableBlendEffects(value: Boolean) {
         disableBlendEffects.value = value
         prefs.edit().putBoolean(KEY_DISABLE_BLEND_EFFECTS, value).apply()
+    }
+
+    fun setVolumeBarVisible(visible: Boolean) {
+        hideVolumeBar.value = !visible
+        prefs.edit().putBoolean(KEY_HIDE_VOLUME_BAR, !visible).apply()
+    }
+
+    fun setArtworkGestures(enabled: Boolean) {
+        artworkGestures.value = enabled
+        prefs.edit().putBoolean("art_gestures", enabled).apply()
+    }
+
+    fun setSmartFade(enabled: Boolean) {
+        if (enabled && crossfadeSeconds.value == 0) setCrossfadeSeconds(6)
+        smartFade.value = enabled
+        prefs.edit().putBoolean("smart_fade", enabled).apply()
     }
 
     fun setReduceDynamicBlur(value: Boolean) {
@@ -2481,11 +2526,6 @@ object AppSettings {
     fun setPortraitCoverArt(value: Boolean) {
         portraitCoverArt.value = value
         prefs.edit().putBoolean(KEY_PORTRAIT_COVER_ART, value).apply()
-    }
-
-    fun setFullBleedDetailArtwork(value: Boolean) {
-        fullBleedDetailArtwork.value = value
-        prefs.edit().putBoolean(KEY_FULL_BLEED_DETAIL_ARTWORK, value).apply()
     }
 
     fun setShowTotalDuration(value: Boolean) {
@@ -2986,7 +3026,16 @@ object AppSettings {
         return pinnedPlaylists.value.any { normalizePinnedId(it) == targetNorm }
     }
 
-    fun togglePinnedPlaylist(browseId: String): Boolean {
+    fun pinnedAlbums(ids: List<String>): List<com.music.ochord.data.model.ShelfItem> = ids.mapNotNull { id ->
+        val data = prefs.getString("pinnedAlbum:$id", null) ?: return@mapNotNull null
+        runCatching {
+            val json = org.json.JSONObject(data)
+            com.music.ochord.data.model.ShelfItem(json.getString("title"), json.optString("subtitle"),
+                json.optString("thumbnail").ifBlank { null }, null, id)
+        }.getOrNull()
+    }
+
+    fun togglePinnedPlaylist(browseId: String, album: com.music.ochord.data.model.ShelfItem? = null): Boolean {
         val current = pinnedPlaylists.value
         val targetNorm = normalizePinnedId(browseId)
         val alreadyPinned = current.any { normalizePinnedId(it) == targetNorm }
@@ -2994,8 +3043,12 @@ object AppSettings {
             alreadyPinned -> current.filterNot { normalizePinnedId(it) == targetNorm }
             else -> current + browseId
         }
+        val editor = prefs.edit().putString(KEY_PINNED_PLAYLISTS, updated.joinToString(","))
+        if (alreadyPinned) editor.remove("pinnedAlbum:$browseId")
+        else if (album != null) editor.putString("pinnedAlbum:$browseId", org.json.JSONObject()
+            .put("title", album.title).put("subtitle", album.subtitle).put("thumbnail", album.thumbnailUrl).toString())
+        editor.apply()
         pinnedPlaylists.value = updated
-        prefs.edit().putString(KEY_PINNED_PLAYLISTS, updated.joinToString(",")).apply()
         return !alreadyPinned
     }
 
@@ -3244,16 +3297,12 @@ object AppSettings {
     private const val KEY_LYRICS_CARD_LOGO = "lyrics_card_logo"
     private const val KEY_SHOW_QUEUE_HISTORY = "show_queue_history"
     private const val KEY_SHOW_AUDIO_OUTPUT_BUTTON = "show_audio_output_button"
-    private const val KEY_SHOW_CAST_BUTTON = "show_cast_button"
     private const val KEY_SWIPE_TO_PLAY_NEXT = "swipe_to_play_next"
     private const val KEY_DONT_REPEAT_SUGGESTIONS = "dont_repeat_suggestions"
     private const val KEY_PREFER_MUSIC_ONLY = "prefer_music_only"
     private const val KEY_HIDE_RECENTS = "hide_recents"
     private const val KEY_HIDE_HOME_VIDEOS = "hide_home_videos"
     private const val KEY_HIDE_TOP_PICKS = "hide_top_picks"
-    private const val KEY_HOME_SPEED_DIAL = "home_speed_dial"
-    private const val KEY_HOME_MIXES_DIAL = "home_mixes_dial"
-    private const val KEY_HOME_FEELING_LUCKY = "home_feeling_lucky"
     private const val KEY_HIDE_HOME_CHIPS = "hide_home_chips"
     private const val KEY_HOME_LAYOUT = "home_layout"
     private const val KEY_HIDE_HOME_MOODS = "hide_home_moods"
@@ -3298,6 +3347,7 @@ object AppSettings {
     private const val KEY_MENU_OPACITY = "menu_opacity"
     private const val KEY_MINI_PLAYER_ART_STYLE = "mini_player_art_style"
     private const val KEY_MINI_PLAYER_SPINNING = "mini_player_spinning_art"
+    private const val KEY_PLAYER_ANIMATION = "player_animation_speed"
     private const val KEY_PLAYER_SLIDE_SPEED = "player_slide_speed"
     private const val KEY_DISMISSED_SYNC_BANNERS = "dismissed_sync_banners"
     private const val KEY_SHOW_NAV_SEARCH = "show_nav_search"
@@ -3318,7 +3368,6 @@ object AppSettings {
     private const val KEY_PRIORITIZE_SPOTIFY_CANVAS = "prioritize_spotify_canvas"
     private const val KEY_FULL_BLEED_ARTWORK = "full_bleed_artwork"
     private const val KEY_PORTRAIT_COVER_ART = "portrait_cover_art"
-    private const val KEY_FULL_BLEED_DETAIL_ARTWORK = "full_bleed_detail_artwork"
     private const val KEY_SHOW_TOTAL_DURATION = "show_total_duration"
     private const val KEY_PLAYER_THEME = "player_theme"
     private const val KEY_LEGACY_MESH_GRADIENT = "legacy_mesh_gradient"
