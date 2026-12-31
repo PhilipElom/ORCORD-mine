@@ -984,6 +984,16 @@ fun SettingsScreen(
             // Dolby or Dirac panel has something BitChord cannot reproduce and
             // keeps its row — but one level in, at the foot of the equaliser
             // screen, rather than as a second equaliser entry alongside ours.
+            row("Soulseek", "search", "download") {
+                var soulseekOpen by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                if (soulseekOpen) SoulseekDialog { soulseekOpen = false }
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = "Soulseek",
+                    subtitle = "Log in and search",
+                    onClick = { soulseekOpen = true },
+                )
+            }
             val equalizerTitle = stringResource(R.string.equalizer)
             row(equalizerTitle, "eq", "bass", "treble") {
                 BypassedByBitPerfect(bitPerfectReady) {
