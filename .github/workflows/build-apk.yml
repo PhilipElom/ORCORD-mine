@@ -1,0 +1,19 @@
+name: Build my APK
+on:
+  workflow_dispatch:
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+          cache: gradle
+      - run: bash ./gradlew :app:assembleDevRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ochord-apk
+          path: app/build/outputs/apk/dev/release/*.apk
+          if-no-files-found: error
