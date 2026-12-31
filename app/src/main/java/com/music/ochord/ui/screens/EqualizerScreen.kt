@@ -106,16 +106,16 @@ fun EqualizerScreen(
     val haptics = rememberHaptics()
 
     val autoEqBands by AppSettings.autoEqBands.collectAsStateWithLifecycle()
-    val context = androidx.compose.ui.platform.LocalContext.current
+    val profileContext = androidx.compose.ui.platform.LocalContext.current
     val pickProfile = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
     ) { uri ->
         uri?.let {
             val text = runCatching {
-                context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() }
+                profileContext.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() }
             }.getOrNull()
             if (text == null || com.music.ochord.playback.ParametricEq.parse(text) == null) {
-                android.widget.Toast.makeText(context, "Not an AutoEQ ParametricEQ.txt file", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(profileContext, "Not an AutoEQ ParametricEQ.txt file", android.widget.Toast.LENGTH_LONG).show()
             } else {
                 AppSettings.setAutoEq(text)
             }
