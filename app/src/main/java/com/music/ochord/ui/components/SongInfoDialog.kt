@@ -1,5 +1,7 @@
 package com.music.ochord.ui.components
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +54,11 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
         value = SongInfoRepository.load(song)
     }
     val creditsScroll = rememberScrollState()
+    var analysing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val localUri = song.localUri
+    var editing by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    if (editing && localUri != null) TagEditorDialog(localUri) { editing = false }
+    if (analysing && localUri != null) AudioAnalysisDialog(localUri) { analysing = false }
     val brainz by produceState(emptyList<Pair<String, String>>(), song.videoId) {
         value = emptyList()
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { lookUpMusicBrainz(song) }
@@ -108,7 +115,9 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                 val rowsHeight = subcompose("rows") { SongInfoStandardRows(info, song) }
                     .first().measure(constraints).height
                 val body = subcompose("content") {
-                    Box(Modifier.fillMaxWidth().height(rowsHeight.toDp())) {
+                    val tall = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp * 0.62f
+                    val bodyHeight = if (fileDetails.isEmpty()) rowsHeight.toDp() else maxOf(rowsHeight.toDp(), tall)
+                    Box(Modifier.fillMaxWidth().height(bodyHeight)) {
                         Column(
                             Modifier
                                 .fillMaxSize()
@@ -131,6 +140,14 @@ internal fun SongInfoDialog(song: Song, onDismiss: () -> Unit) {
                             info?.credits?.takeIf { it.isNotEmpty() }?.forEach { credit ->
                                 AlertRule(Modifier.padding(start = 16.dp))
                                 SongInfoCreditRow(role = credit.role, names = credit.text)
+                            }
+                            if (localUri != null) {
+                                androidx.compose.material3.TextButton(onClick = { editing = true }) {
+                                    androidx.compose.material3.Text("Edit tags")
+                                }
+                                androidx.compose.material3.TextButton(onClick = { analysing = true }) {
+                                    androidx.compose.material3.Text("Audio analysis")
+                                }
                             }
                             (brainz + fileDetails).forEach { (label, value) ->
                                 AlertRule(Modifier.padding(start = 16.dp))
