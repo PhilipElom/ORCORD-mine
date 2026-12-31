@@ -105,6 +105,7 @@ fun EqualizerScreen(
 
     val haptics = rememberHaptics()
 
+    var showHeadphones by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val autoEqBands by AppSettings.autoEqBands.collectAsStateWithLifecycle()
     val profileContext = androidx.compose.ui.platform.LocalContext.current
     val pickProfile = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -165,7 +166,15 @@ fun EqualizerScreen(
             label = "equalizerEnabled",
         )
         Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
+            if (showHeadphones) HeadphonePicker { showHeadphones = false }
             SettingsGroup(header = "AutoEQ") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = "Find your headphones",
+                    onClick = { showHeadphones = true },
+                    enabled = enabled,
+                )
+                RowDivider()
                 SettingsRow(
                     icon = SfIcons.Tune,
                     title = "Import headphone profile",
