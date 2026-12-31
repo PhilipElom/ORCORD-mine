@@ -105,6 +105,23 @@ fun EqualizerScreen(
 
     val haptics = rememberHaptics()
 
+    val autoEqBands by AppSettings.autoEqBands.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val pickProfile = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        uri?.let {
+            val text = runCatching {
+                context.contentResolver.openInputStream(it)?.bufferedReader()?.use { r -> r.readText() }
+            }.getOrNull()
+            if (text == null || com.music.ochord.playback.ParametricEq.parse(text) == null) {
+                android.widget.Toast.makeText(context, "Not an AutoEQ ParametricEQ.txt file", android.widget.Toast.LENGTH_LONG).show()
+            } else {
+                AppSettings.setAutoEq(text)
+            }
+        }
+    }
+
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -148,6 +165,19 @@ fun EqualizerScreen(
             label = "equalizerEnabled",
         )
         Column(modifier = Modifier.graphicsLayer { alpha = settingsAlpha }) {
+            SettingsGroup(header = "AutoEQ") {
+                SettingsRow(
+                    icon = SfIcons.Tune,
+                    title = "Import headphone profile",
+                    value = if (autoEqBands > 0) "$autoEqBands filters" else "None",
+                    onClick = { pickProfile.launch(arrayOf("text/*")) },
+                    enabled = enabled,
+                )
+                if (autoEqBands > 0) {
+                    RowDivider()
+                    DestructiveRow(label = "Remove profile", enabled = enabled) { AppSettings.setAutoEq(null) }
+                }
+            }
             Spacer(Modifier.height(18.dp))
             SegmentedControl(
                 options = EqualizerMode.entries.map { it.localizedLabel() },
