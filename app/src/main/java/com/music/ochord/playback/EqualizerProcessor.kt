@@ -98,6 +98,15 @@ class EqualizerProcessor : BaseAudioProcessor() {
 
     private val limiter = PeakLimiter()
 
+    private var parametric: ParametricEq.Filter? = null
+
+    private fun parametricFor(tuning: Tuning): ParametricEq.Filter? {
+        val eq = if (tuning === Tuning.OFF) null else ParametricEq.active
+        if (eq == null) parametric = null
+        else if (parametric?.matches(eq) != true) parametric = ParametricEq.Filter(eq, sampleRate, channelCount)
+        return parametric
+    }
+
     /**
      * Whether the last float block came out altered. Read by [DspChain] on the
      * audio thread to keep the end-of-chain limiter engaged for as long as
@@ -139,6 +148,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
             frame = FloatArray(channelCount)
         }
         running.fill(false)
+        parametric = null
         limiter.configure(sampleRate)
         snapToTarget()
     }
@@ -152,7 +162,8 @@ class EqualizerProcessor : BaseAudioProcessor() {
         if (frameCount == 0 || channelCount < 1 || sampleRate <= 0) return
 
         val tuning = target
-        if (isFlat(tuning) && isSettled(tuning)) {
+        val extra = parametricFor(tuning)
+        if (extra == null && isFlat(tuning) && isSettled(tuning)) {
             isShaping = false
             return
         }
@@ -174,6 +185,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
                         sample = section(activeSlots[index], channel, sample)
                     }
                     // Headroom is preserved: sample is stored directly as Float
+                    if (extra != null) sample = extra.process(sample, channel)
                     block.samples[baseIdx + channel] = sample * channelGain[channel]
                 }
             }
@@ -201,6 +213,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
 
     override fun onFlush() {
         state.fill(0f)
+        parametric = null
         running.fill(false)
         limiter.reset()
         snapToTarget()
@@ -225,7 +238,8 @@ class EqualizerProcessor : BaseAudioProcessor() {
         val outputBuffer = replaceOutputBuffer(frameCount * bytesPerFrame)
 
         val tuning = target
-        if (isFlat(tuning) && isSettled(tuning)) {
+        val extra = parametricFor(tuning)
+        if (extra == null && isFlat(tuning) && isSettled(tuning)) {
             limiter.reset()
             outputBuffer.put(inputBuffer)
             outputBuffer.flip()
@@ -250,6 +264,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
                     for (index in 0 until active) {
                         sample = section(activeSlots[index], channel, sample)
                     }
+                    if (extra != null) sample = extra.process(sample, channel)
                     sample *= channelGain[channel]
                     frame[channel] = sample
                     if (abs(sample) > peak) peak = abs(sample)
@@ -408,7 +423,7 @@ class EqualizerProcessor : BaseAudioProcessor() {
     }
 
     companion object {
-        private const val TAG = "OchordEqualizer"
+        private const val TAG = "BitChordEqualizer"
 
         private const val BYTES_PER_SAMPLE = 2
 
