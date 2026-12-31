@@ -200,6 +200,9 @@ object LocalMediaRepository {
             return@withContext extraLocalMusic?.invoke(context, emptyList()) ?: emptyList()
         }
 
+        LocalTags.refresh(context)
+        LocalTags.refreshPlays()
+
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 30 && AppSettings.localMusicFolderUri.value.isNullOrBlank()) runCatching {
             val volumes = MediaStore.getExternalVolumeNames(context).sorted()
             listOf(volumes.map { Triple(it, MediaStore.getVersion(context, it), MediaStore.getGeneration(context, it)) },
