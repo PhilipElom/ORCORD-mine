@@ -1,5 +1,6 @@
 package com.music.ochord.ui.screens
 
+import androidx.compose.foundation.horizontalScroll
 import com.music.ochord.ui.components.OchordTextButton
 
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -165,6 +166,10 @@ enum class LocalFolderTab {
 
     /** The device's own directories, as a file manager shows them. */
     FOLDERS,
+    GENRES,
+    YEARS,
+    ADDED,
+    PLAYED,
     ;
 
     companion object {
@@ -250,6 +255,10 @@ fun rememberLocalFolderGroups(
         LocalFolderTab.ALBUMS -> LocalGroups.albumsOf(browseId, songs, folder.collections).filter { it.matches() }
         LocalFolderTab.PLAYLISTS -> folder.playlists.filter { it.matches() }
         LocalFolderTab.FOLDERS -> LocalGroups.foldersOf(browseId, songs).filter { it.matches() }
+        LocalFolderTab.GENRES -> LocalGroups.genresOf(browseId, songs).filter { it.matches() }
+        LocalFolderTab.YEARS -> LocalGroups.yearsOf(browseId, songs).filter { it.matches() }
+        LocalFolderTab.ADDED -> LocalGroups.addedOf(browseId, songs).filter { it.matches() }
+        LocalFolderTab.PLAYED -> LocalGroups.playedOf(browseId, songs).filter { it.matches() }
     }
 }
 
@@ -316,7 +325,15 @@ internal fun LazyListScope.localFolderItems(
             options = tabs.map { it.label() },
             selectedIndex = tabs.indexOf(state.tab).coerceAtLeast(0),
             onSelect = { state.tab = tabs[it] },
-            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp),
+            modifier = Modifier.padding(start = PAGE_GUTTER, end = PAGE_GUTTER, bottom = 14.dp)
+                // Too many tabs for one screen's width scroll sideways.
+                .then(
+                    if (tabs.size > 5) {
+                        Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).width((tabs.size * 92).dp)
+                    } else {
+                        Modifier
+                    },
+                ),
         )
     }
 
@@ -417,7 +434,8 @@ internal fun LazyListScope.localFolderItems(
             }
         }
 
-        LocalFolderTab.ALBUMS, LocalFolderTab.PLAYLISTS, LocalFolderTab.FOLDERS -> if (grid) {
+        LocalFolderTab.ALBUMS, LocalFolderTab.PLAYLISTS, LocalFolderTab.FOLDERS,
+        LocalFolderTab.GENRES, LocalFolderTab.YEARS, LocalFolderTab.ADDED, LocalFolderTab.PLAYED -> if (grid) {
             gridRows(groups, columns, key = { it.browseId }) { group ->
                 AlbumGridCard(
                     group = group,
@@ -443,15 +461,17 @@ internal fun LazyListScope.localFolderItems(
 }
 
 @Composable
-private fun LocalFolderTab.label(): String = stringResource(
-    when (this) {
-        LocalFolderTab.SONGS -> R.string.songs
-        LocalFolderTab.ARTISTS -> R.string.artists
-        LocalFolderTab.ALBUMS -> R.string.albums
-        LocalFolderTab.PLAYLISTS -> R.string.playlists
-        LocalFolderTab.FOLDERS -> R.string.folders
-    },
-)
+private fun LocalFolderTab.label(): String = when (this) {
+    LocalFolderTab.SONGS -> stringResource(R.string.songs)
+    LocalFolderTab.ARTISTS -> stringResource(R.string.artists)
+    LocalFolderTab.ALBUMS -> stringResource(R.string.albums)
+    LocalFolderTab.PLAYLISTS -> stringResource(R.string.playlists)
+    LocalFolderTab.FOLDERS -> stringResource(R.string.folders)
+    LocalFolderTab.GENRES -> "Genres"
+    LocalFolderTab.YEARS -> "Years"
+    LocalFolderTab.ADDED -> "Added"
+    LocalFolderTab.PLAYED -> "Played"
+}
 
 @Composable
 private fun NewPlaylistRow(palette: ArtworkPalette, onClick: () -> Unit) {
